@@ -10,12 +10,21 @@
   const enc = new TextEncoder();
   const dec = new TextDecoder();
 
-  /* ترتيب الأوقات الليلية: ما قبل الظهر يُعد بعد منتصف الليل */
-  function timeKey(t) {
+  /* مستويات القضايا، بالترتيب الذي تُعرض به */
+  const LEVELS = [
+    { id: 'easy', label: 'مبتدئ', about: 'مشتبه بهم أقل وأدلة أقل، وكذبة واضحة تقود إلى الحل. بداية مناسبة لمن يلعب أول مرة.' },
+    { id: 'medium', label: 'متوسط', about: 'دليل مضلِّل واحد على الأقل، ويحتاج الحل قراءة سجل أو منحنى بعناية ومقارنته بروايات الأشخاص.' },
+    { id: 'hard', label: 'صعب', about: 'أكثر من دليل مضلِّل، والدليل الحاسم لا يظهر إلا بربط مصدرين أو أكثر.' }
+  ];
+
+  /* ترتيب أوقات اليوم: ما قبل ساعة البداية (الظهر افتراضياً) يُعد بعد منتصف الليل.
+     القضايا النهارية تمرّر ساعة بداية أبكر، مثل 5 */
+  function timeKey(t, dayStart) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
     if (!m) return Number.MAX_SAFE_INTEGER;
+    const pivot = Number.isInteger(dayStart) && dayStart >= 0 && dayStart <= 23 ? dayStart : 12;
     let h = Number(m[1]);
-    if (h < 12) h += 24;
+    if (h < pivot) h += 24;
     return h * 60 + Number(m[2]);
   }
 
@@ -213,7 +222,7 @@
     }
     const uniq = new Map();
     for (const f of facts) if (!uniq.has(f.id)) uniq.set(f.id, f);
-    return Array.from(uniq.values()).sort((a, b) => timeKey(a.t) - timeKey(b.t));
+    return Array.from(uniq.values()).sort((a, b) => timeKey(a.t, cs.dayStart) - timeKey(b.t, cs.dayStart));
   }
 
   function countAllFacts(cs) {
@@ -230,7 +239,7 @@
   }
 
   return {
-    ITERATIONS, RULES, timeKey, normalizeDigits, formatClock, sha256hex, partHash,
+    ITERATIONS, RULES, LEVELS, timeKey, normalizeDigits, formatClock, sha256hex, partHash,
     sealSolution, openDebrief, checkVerdict, verdictDelta, rankFor, shuffled,
     defaultState, mergeState, isUnlocked, collectFacts, countAllFacts, toB64, fromB64
   };

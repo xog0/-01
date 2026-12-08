@@ -11,9 +11,18 @@ const secret = {
 };
 
 test('timeKey orders a night: evening before after-midnight', () => {
-  const order = ['20:30', '23:58', '00:10', '01:56', '06:10'].map(C.timeKey);
+  const order = ['20:30', '23:58', '00:10', '01:56', '06:10'].map((t) => C.timeKey(t));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.equal(C.timeKey('bad'), Number.MAX_SAFE_INTEGER);
+});
+
+test('timeKey orders a day when the case starts its day early', () => {
+  const order = ['07:40', '11:15', '12:30', '16:05', '23:50', '01:10'].map((t) => C.timeKey(t, 5));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.equal(C.timeKey('11:00', 99), C.timeKey('11:00'), 'a bad day start falls back to noon');
+  const cs = { dayStart: 5, evidence: [{ id: 'e', facts: [{ id: 'b', t: '14:00', text: 'b' }, { id: 'a', t: '09:30', text: 'a' }] }], scene: { notes: [] }, people: [] };
+  const got = C.collectFacts(cs, { seen: { 'ev:e': true }, asked: {} }).map((f) => f.id);
+  assert.deepEqual(got, ['a', 'b']);
 });
 
 test('normalizeDigits accepts Arabic-Indic and Persian digits', () => {

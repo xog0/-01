@@ -6,7 +6,7 @@
   const view = document.getElementById('view');
   const TABS = [['brief', 'الملف'], ['scene', 'المكان'], ['lab', 'الأدلة'], ['people', 'الأشخاص'], ['time', 'الخط الزمني'], ['board', 'اللوحة'], ['verdict', 'الاتهام']];
   const PICKS = ['suspect', 'motive', 'evidence'];
-  const ui = { confirm: null, codeMsg: null, busy: false, flash: null };
+  const ui = { confirm: null, codeMsg: null, busy: false, flash: null, library: false, level: 'all' };
   let CS = null;
   let SEALED = null;
   let S = C.defaultState();
@@ -26,6 +26,10 @@
   const findEv = (id) => allEvidence().find((e) => e.id === id) || null;
   const factsWord = (n) => (n === 1 ? 'واقعة جديدة' : n === 2 ? 'واقعتان جديدتان' : n <= 10 ? `${n} وقائع جديدة` : `${n} واقعة جديدة`);
   const caseById = (id) => CASES.find((c) => c.id === id) || null;
+  const levelOf = (cs) => C.LEVELS.find((l) => l.id === cs.level) || C.LEVELS[1];
+  const levelTag = (cs) => `<span class="lvl lvl-${esc(levelOf(cs).id)}">${esc(levelOf(cs).label)}</span>`;
+  const ordered = () => C.LEVELS.flatMap((l) => CASES.filter((c) => levelOf(c).id === l.id));
+  const stateOf = (cs) => (CS && cs.id === CS.id ? S : peek(cs));
 
   /* ---------- الحفظ ---------- */
   function peek(cs) {
@@ -206,7 +210,10 @@
         g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#ffffff" stroke-opacity=".08"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}${K.unit}</text>`;
       }
       const step = tight ? 120 : 60;
-      for (let v = 0; v <= maxX; v += step) g += `<text x="${x(v)}" y="${H - 9}" text-anchor="middle">${clock(v)}</text>`;
+      for (let v = 0; v <= maxX; v += step) {
+        const edge = x(v) > W - m.r - 18;
+        g += `<text x="${edge ? W - 2 : x(v)}" y="${H - 9}" text-anchor="${edge ? 'end' : 'middle'}">${clock(v)}</text>`;
+      }
       if (K.threshold) {
         const th = K.threshold;
         const col = th.tone === 'alarm' ? '#ff5a47' : '#f3e8dc';
@@ -218,7 +225,8 @@
       g += `<path d="${line}" fill="none" stroke="${LINE}" stroke-width="2.5" stroke-linejoin="round"/>`;
       for (const mk of arr(K.markers)) {
         g += `<line x1="${x(mk.at)}" x2="${x(mk.at)}" y1="${m.t - 18}" y2="${y(K.yMin)}" stroke="#f3e8dc" stroke-opacity=".5" stroke-dasharray="2 4"/>`;
-        g += `<text class="lab" x="${x(mk.at) + 5}" y="${m.t - 10}" direction="rtl" text-anchor="end">${esc(tight ? mk.short : mk.label)} ${clock(mk.at)}</text>`;
+        const flip = x(mk.at) > m.l + pw * 0.55;
+        g += `<text class="lab mk" x="${x(mk.at) + (flip ? -5 : 5)}" y="${m.t - 10}" direction="rtl" text-anchor="${flip ? 'start' : 'end'}">${esc(tight ? mk.short : mk.label)} ${clock(mk.at)}</text>`;
       }
       if (K.peak) {
         const pk = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -226,6 +234,12 @@
       }
       g += `<g id="hov" style="display:none"><line id="hovL" y1="${m.t}" y2="${y(K.yMin)}" stroke="#f3e8dc" stroke-opacity=".7"/><circle id="hovC" r="5" fill="#1a120e" stroke="${LINE}" stroke-width="2.5"/></g>`;
       svg.innerHTML = g;
+      const mks = [...svg.querySelectorAll('text.mk')];
+      for (let i = 1; i < mks.length; i++) {
+        const a = mks[i - 1].getBBox();
+        const b = mks[i].getBBox();
+        if (a.y === b.y && a.x < b.x + b.width + 6 && b.x < a.x + a.width + 6) mks[i].setAttribute('y', m.t - 23);
+      }
       geo = { x, y, m, pw };
     };
     const hide = () => {
@@ -271,7 +285,7 @@
 
   function brief() {
     return `<section class="case-head">
-      <span class="muted">القضية ${tx(CS.no)}، ${tx(CS.date)}</span>
+      <span class="muted">القضية ${tx(CS.no)} · ${levelTag(CS)} · ${tx(CS.date)}</span>
       <h1>${tx(CS.title)}</h1>
       <p class="sub">${tx(CS.subtitle)}</p>
     </section>
@@ -441,7 +455,7 @@
     const total = C.countAllFacts(CS);
     let crossed = false;
     const items = facts.map((f) => {
-      const late = C.timeKey(f.t) >= 24 * 60;
+      const late = C.timeKey(f.t, CS.dayStart) >= 24 * 60;
       let sep = '';
       if (late && !crossed) { crossed = true; sep = '<li class="mid">بعد منتصف الليل</li>'; }
       return `${sep}<li class="${late ? 'night' : ''}"><span class="tt">${esc(f.t)}</span><div>${tx(f.text)}<span class="src">${tx(f.label)}</span></div></li>`;
@@ -499,7 +513,7 @@
     </section>
     <div class="grid2">
       <div>
-        <h2>ما حدث تلك الليلة</h2>
+        <h2>${tx(CS.text.story || 'ما حدث تلك الليلة')}</h2>
         ${arr(d.summary).map((p) => `<p>${tx(p)}</p>`).join('')}
         <h3>مفاتيح الحل</h3>
         <ul class="keys">${arr(d.keys).map((k) => `<li>${tx(k)}</li>`).join('')}</ul>
@@ -507,11 +521,11 @@
         <div class="excl">${arr(d.exclusions).map((e) => `<div class="panel"><h3>${tx(e.who)}</h3><p style="margin:0">${tx(e.why)}</p></div>`).join('')}</div>
       </div>
       <aside>
-        <h2>الليلة كما وقعت</h2>
+        <h2>${tx(CS.text.timeline || 'الليلة كما وقعت')}</h2>
         <ol class="tl">${arr(d.timeline).map(([t, x]) => `<li><span class="tt">${esc(t)}</span><div>${tx(x)}</div></li>`).join('')}</ol>
       </aside>
     </div>
-    <div class="row" style="margin-top:20px"><button type="button" class="btn" data-act="reset">العب القضية من جديد</button>${CASES.filter((c) => c.id !== CS.id).map((c) => `<button type="button" class="btn main" data-case="${esc(c.id)}">انتقل إلى القضية ${tx(c.no)}: ${tx(c.title)}</button>`).join('')}</div>`;
+    <div class="row" style="margin-top:20px">${nextCase() ? `<button type="button" class="btn main" data-case="${esc(nextCase().id)}">القضية التالية: ${tx(nextCase().no)} ${tx(nextCase().title)}</button>` : ''}<button type="button" class="btn" data-act="library">كل القضايا</button><button type="button" class="btn" data-act="reset">العب القضية من جديد</button></div>`;
   }
 
   function verdict() {
@@ -533,11 +547,56 @@
   function renderChrome() {
     const n = C.collectFacts(CS, S).length;
     document.getElementById('tabs').innerHTML = TABS.map(([id, label]) => `<button type="button" data-tab="${id}"${S.tab === id ? ' aria-current="page"' : ''}>${label}${id === 'time' && n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
-    document.getElementById('cases').innerHTML = CASES.map((c) => {
-      const st = c.id === CS.id ? S : peek(c);
-      const done = !!(st && st.solved);
-      return `<button type="button" data-case="${esc(c.id)}" aria-pressed="${c.id === CS.id}" title="${esc(c.title)}"><b>${esc(c.no)}</b><span class="nm">${tx(c.title)}</span>${done ? '<span class="done" aria-label="محلولة">✓</span>' : ''}</button>`;
-    }).join('');
+    const tabs = document.getElementById('tabs');
+    tabs.hidden = ui.library;
+    document.querySelector('.stats').hidden = ui.library;
+    document.querySelector('.foot .link').hidden = ui.library;
+    const solvedN = CASES.filter((c) => { const st = stateOf(c); return !!(st && st.solved); }).length;
+    const libBtn = `<button type="button" data-act="library" aria-pressed="${ui.library}" title="كل القضايا"><span class="ico" aria-hidden="true">☰</span><span class="nm">القضايا</span><span class="cnt t">${solvedN}/${CASES.length}</span></button>`;
+    const cur = ui.library ? '' : `<span class="cur"><b>${esc(CS.no)}</b><span class="nm">${tx(CS.title)}</span>${levelTag(CS)}</span>`;
+    document.getElementById('cases').innerHTML = libBtn + cur;
+  }
+
+  /* القضية التالية المقترحة: أول قضية لم تُحل، بترتيب المستويات */
+  function nextCase() {
+    return ordered().find((c) => c.id !== CS.id && !((stateOf(c) || {}).solved)) || null;
+  }
+
+  /* ---------- ملفات القضايا ---------- */
+  function libCard(c) {
+    const st = stateOf(c);
+    const facts = Object.fromEntries(c.facts);
+    let state = '<span class="state">لم تبدأ</span>';
+    if (st && st.solved) state = `<span class="state done">محلولة ✓ ${esc(st.score)} نقطة، ${tx(C.rankFor(st.score))}</span>`;
+    else if (st && (st.seconds > 0 || Object.keys(st.seen || {}).length)) state = `<span class="state going">قيد التحقيق: ${esc(st.score)} نقطة</span>`;
+    return `<button type="button" class="libcard" data-case="${esc(c.id)}">
+      <span class="thumb" aria-hidden="true">${c.hero}</span>
+      <span class="body">
+        <span class="hd"><span class="code">${esc(c.no)}</span>${levelTag(c)}</span>
+        <b>${tx(c.title)}</b>
+        <small>${tx(c.subtitle)}</small>
+        <span class="meta">${tx(facts['الوقت المتوقع'] || '')} · ${tx(facts['المشتبه بهم'] || '')} مشتبه بهم</span>
+        ${state}
+      </span>
+    </button>`;
+  }
+
+  function library() {
+    const counts = Object.fromEntries(C.LEVELS.map((l) => [l.id, CASES.filter((c) => levelOf(c).id === l.id).length]));
+    const chip = (id, label, n) => `<button type="button" class="chip" data-level="${id}" aria-pressed="${ui.level === id}">${label} <span class="t">${n}</span></button>`;
+    const groups = C.LEVELS.filter((l) => counts[l.id] && (ui.level === 'all' || ui.level === l.id)).map((l) => `
+      <section class="lvlgroup">
+        <h2>${levelTag({ level: l.id })} ${tx(l.label)}</h2>
+        <p class="muted">${tx(l.about)}</p>
+        <div class="libgrid">${CASES.filter((c) => levelOf(c).id === l.id).map(libCard).join('')}</div>
+      </section>`).join('');
+    return `<section class="case-head">
+      <span class="muted">ملفات أثَر</span>
+      <h1>اختر قضيتك</h1>
+      <p class="sub">${CASES.length === 2 ? 'قضيتان' : `${CASES.length} قضايا`} في ثلاثة مستويات. لكل قضية نقاطها ووقتها وتقدّمها المحفوظ وحدها في هذا المتصفح.</p>
+    </section>
+    <div class="chips" role="group" aria-label="تصفية حسب المستوى">${chip('all', 'الكل', CASES.length)}${C.LEVELS.map((l) => chip(l.id, l.label, counts[l.id])).join('')}</div>
+    ${groups}`;
   }
 
   function render() {
@@ -547,8 +606,8 @@
     const resetBar = ui.confirm === 'reset'
       ? `<div class="verdict-msg" style="margin:0 0 20px"><b>سيُمحى تقدّمك في هذه القضية كله.</b><div class="confirm"><button type="button" class="btn warn" data-act="reset-yes">نعم، ابدأ من جديد</button><button type="button" class="btn" data-act="cancel">تراجع</button></div></div>`
       : '';
-    view.innerHTML = resetBar + (views[S.tab] || brief)();
-    mountChart();
+    view.innerHTML = ui.library ? library() : resetBar + (views[S.tab] || brief)();
+    if (!ui.library) mountChart();
     renderChrome();
     hud();
     save();
@@ -564,14 +623,29 @@
     window.scrollTo(0, 0);
   }
 
+  function setHash(h) {
+    if (location.hash === '#' + h) return;
+    try { history.replaceState(null, '', '#' + h); } catch (e) { location.hash = h; }
+  }
+
   function switchCase(id) {
-    if (!caseById(id) || (CS && CS.id === id)) return;
-    useCase(id);
+    if (!caseById(id)) return;
+    const same = CS && CS.id === id;
+    if (same && !ui.library) return;
+    if (!same) useCase(id);
+    ui.library = false;
     render();
     window.scrollTo(0, 0);
-    if (location.hash !== '#' + id) {
-      try { history.replaceState(null, '', '#' + id); } catch (e) { location.hash = id; }
-    }
+    setHash(id);
+  }
+
+  function showLibrary() {
+    save();
+    ui.library = true;
+    ui.confirm = null;
+    render();
+    window.scrollTo(0, 0);
+    setHash('cases');
   }
 
   function openEv(id) {
@@ -655,6 +729,11 @@
     if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.case) return switchCase(d.case);
+    if (d.level) {
+      if (d.level !== 'all' && !C.LEVELS.some((l) => l.id === d.level)) return;
+      ui.level = d.level;
+      return render();
+    }
     if (d.tab) return go(d.tab);
     if (d.ev) return openEv(d.ev);
     if (d.evOpen) return openEv(d.evOpen);
@@ -695,6 +774,7 @@
       return;
     }
     switch (d.act) {
+      case 'library': return showLibrary();
       case 'hint': ui.confirm = 'hint'; return render();
       case 'hint-yes':
         if (S.hint) return;
@@ -750,7 +830,7 @@
   });
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  window.addEventListener('hashchange', () => switchCase(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => (location.hash === '#cases' ? showLibrary() : switchCase(location.hash.slice(1))));
 
   /* ---------- التشغيل ---------- */
   function start(data) {
@@ -760,13 +840,14 @@
     }
     const hotOk = data && typeof data === 'object' && caseById(data.caseId) && data.state && typeof data.state === 'object';
     const fromHash = caseById(location.hash.slice(1));
-    const id = hotOk ? data.caseId : fromHash ? fromHash.id : CASES[CASES.length - 1].id;
+    const id = hotOk ? data.caseId : fromHash ? fromHash.id : ordered()[0].id;
     useCase(id, hotOk ? data.state : null);
-    if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ caseId: CS.id, state: S }));
+    ui.library = hotOk ? data.library === true : !fromHash;
+    if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ caseId: CS.id, state: S, library: ui.library }));
     render();
     let n = 0;
     setInterval(() => {
-      if (document.hidden || S.solved) return;
+      if (document.hidden || S.solved || ui.library) return;
       S.seconds += 1;
       document.getElementById('clock').textContent = C.formatClock(S.seconds);
       if (++n % 10 === 0) save();

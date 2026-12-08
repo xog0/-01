@@ -5,6 +5,7 @@ window.ATHAR_CASES = window.ATHAR_CASES || [];
 window.ATHAR_CASES.push({
   id: 'case-02',
   no: '02',
+  level: 'hard',
   storageKey: 'athar.case-02.v1',
   title: 'قمرٌ متأخر',
   subtitle: 'مؤسس مخيم لرصد النجوم ميتاً أسفل صخرة في صحراء العلا',

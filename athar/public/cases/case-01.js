@@ -4,6 +4,7 @@ window.ATHAR_CASES = window.ATHAR_CASES || [];
 window.ATHAR_CASES.push({
   id: 'case-01',
   no: '01',
+  level: 'medium',
   storageKey: 'athar.case-01.v1',
   title: 'برودة كاذبة',
   subtitle: 'مالك مصانع واحة الجبر للتمور ميتاً داخل غرفة التبريد رقم 3',

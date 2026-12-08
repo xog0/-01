@@ -30,7 +30,34 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-with
 .cases button[aria-pressed=true]{border-color:var(--ice);color:var(--ink);background:color-mix(in srgb,var(--ice) 10%,var(--panel))}
 .cases b{font:700 16px Changa,sans-serif;color:var(--ice)}
 .cases .nm{font-size:14px}
-.cases .done{color:var(--ok);font-weight:700}
+.cases .ico{font-size:18px;line-height:1}
+.cases .cnt{font-size:13px;color:var(--muted)}
+.cases .cur{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 4px}
+.cases .cur>b{font:700 16px Changa,sans-serif;color:var(--ice)}
+[hidden]{display:none!important}
+/* المستويات */
+.lvl{display:inline-block;padding:0 8px;border-radius:6px;border:1px solid;font:700 13px/22px Changa,sans-serif;white-space:nowrap;vertical-align:middle}
+.lvl-easy{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.lvl-medium{color:var(--date);border-color:color-mix(in srgb,var(--date) 55%,transparent);background:color-mix(in srgb,var(--date) 12%,transparent)}
+.lvl-hard{color:var(--seal);border-color:color-mix(in srgb,var(--seal) 55%,transparent);background:color-mix(in srgb,var(--seal) 12%,transparent)}
+/* ملفات القضايا */
+.lvlgroup{margin-top:32px}
+.lvlgroup h2{display:flex;align-items:center;gap:10px}
+.lvlgroup h2 .lvl{font-size:15px;line-height:26px}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin-top:12px}
+.libcard{display:grid;grid-template-rows:auto 1fr;padding:0;overflow:hidden;text-align:start;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.libcard:hover{border-color:var(--ice)}
+.libcard .thumb{position:relative;display:block;aspect-ratio:12/5;overflow:hidden;background:#0d1416;border-bottom:1px solid var(--line)}
+.libcard .thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.libcard .body{display:grid;align-content:start;gap:6px;padding:14px 16px 16px}
+.libcard .hd{display:flex;align-items:center;gap:8px}
+.libcard .code{font-size:20px;color:var(--ice)}
+.libcard b{font:700 21px/1.2 Changa,sans-serif}
+.libcard small{color:var(--muted);font-size:15px}
+.libcard .meta{color:var(--muted);font-size:14px}
+.libcard .state{font-size:14px;font-weight:600;color:var(--muted)}
+.libcard .state.going{color:var(--ice)}
+.libcard .state.done{color:var(--ok)}
 .stats{display:flex;gap:18px}
 .stat{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .stat small{font-size:13px;color:var(--muted)}
@@ -210,6 +237,7 @@ textarea{width:100%;min-height:220px;padding:12px;border-radius:12px;border:1px 
   .brand>b{font-size:24px}
   .brand{gap:8px}
   .cases .nm{display:none}
+  .cases .cur{gap:6px}
   .cases button{padding:6px 10px}
   .stats{gap:12px}
   .board td:first-child small{display:none}
