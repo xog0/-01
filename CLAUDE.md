@@ -31,3 +31,7 @@ When a task would clearly benefit from a parked item:
 Suggest at most one or two items per task, and only when the fit is concrete. Do not suggest items for tasks the active tooling already covers.
 
 ECC's hooks (GateGuard, quality checks, cost tracking) are saved in `.claude/ecc-library/settings.hooks.json`. They are off. Restoring them means merging that file's `hooks` key back into `.claude/settings.json`; the hook scripts live in `.claude/ecc-library/scripts/`, so the paths inside would need updating first.
+
+## Athar game (`athar/`)
+
+- Owner rule, always: never put a clue note for a lock code (such as «الرمز: ...») on a safe or box in any case. The lock shows only its title, body and input; help comes only from the paid code hints. `athar/tests/cases.test.mjs` enforces this.

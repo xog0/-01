@@ -98,7 +98,6 @@ main{flex:1;width:100%;max-width:1240px;margin:0 auto;padding:24px max(4vw,16px)
 .slate li{display:grid;grid-template-columns:3.4em 1fr;gap:12px}
 .slate li b{font-family:Changa,sans-serif;color:#ffe9a8;font-variant-numeric:tabular-nums;direction:ltr;text-align:end}
 .safe{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--panel2)}
-.sticky-note{display:inline-block;margin:6px 0 12px;padding:10px 14px;background:#e8d27a;color:#2a2207;border-radius:4px;transform:rotate(-1.5deg);font-weight:600}
 .codein{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .codein input{width:7.5em;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#120d0a;color:var(--ink);font:700 22px Changa,sans-serif;letter-spacing:.2em;text-align:center;direction:ltr}
 .msg{margin-top:10px;font-weight:500}

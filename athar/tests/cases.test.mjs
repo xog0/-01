@@ -119,6 +119,13 @@ for (const cs of win.ATHAR_CASES) {
     assert.ok(cs.archive.code.includes(pz.answer.slice(-3)), 'archive code echoes the answer');
   });
 
+  test(label('the lock carries no clue note (owner rule)'), () => {
+    const pz = cs.scene.puzzle;
+    assert.ok(!('note' in pz), 'no note on the lock');
+    assert.ok(!/الرمز\s*:/.test(pz.body), 'the body does not spell out a clue');
+    assert.ok(!/[:：]\s*$/.test(pz.body.trim()), 'the body does not lead into a note');
+  });
+
   test(label('exactly one answer opens the sealed debrief'), async () => {
     let hits = 0;
     let found = null;

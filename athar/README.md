@@ -45,7 +45,7 @@ npm test             # اختبارات المنطق وسلامة بيانات �
 
 ## تعديل الحل أو إضافة قضية
 
-1. اكتب المحتوى في `public/cases/case-XX.js` على نمط القضيتين الحاليتين. الملف يضيف القضية إلى `window.ATHAR_CASES`، ويصف بنفسه مخطط المكان (`scene.plan`) واللوحة (`scene.board`) والرسم البياني (`chart`) ونصوص الأقسام (`text`).
+1. اكتب المحتوى في `public/cases/case-XX.js` على نمط القضيتين الحاليتين. الملف يضيف القضية إلى `window.ATHAR_CASES`، ويصف بنفسه مخطط المكان (`scene.plan`) واللوحة (`scene.board`) والرسم البياني (`chart`) ونصوص الأقسام (`text`). **قاعدة ثابتة:** لا توضع على الخزانة أو الصندوق المقفل ورقة تلمّح إلى الرمز (مثل «الرمز: ...»)؛ يظهر القفل وحده، والمساعدة تأتي من التلميحات المدفوعة فقط. اختبار في `tests/cases.test.mjs` يمنع ذلك.
 2. اكتب الحل في `authoring/case-XX.secret.json` (الحقول: `case`، `solution`، `debrief`). داخل `debrief`: `culprit`، `headline`، `notOthers`، `summary`، `keys`، `exclusions`، `timeline`.
 3. اختم: `node tools/seal.mjs case-XX`
 4. أضف الملفين إلى `public/index.html` قبل `app.js`، وأضف رقم القضية إلى `IDS` في `tests/cases.test.mjs`.

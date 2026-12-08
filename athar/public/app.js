@@ -326,7 +326,6 @@
     return `<div class="safe">
       <h3>${tx(pz.title)}</h3>
       <p>${tx(pz.body)}</p>
-      <span class="sticky-note">${tx(pz.note)}</span>
       <form id="codeForm" class="codein" autocomplete="off">
         <label for="codeInput" class="sr">الرمز</label>
         <input id="codeInput" name="code" inputmode="numeric" maxlength="5" placeholder="····">
