@@ -1,0 +1,3 @@
+# الحل الصريح لا يُرفع إلى المستودع العام أبداً
+authoring/*.secret.json
+node_modules/
