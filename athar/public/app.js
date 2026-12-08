@@ -16,8 +16,15 @@
   let avN = 0;
 
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  /* نص للعرض: يعزل الأرقام ذات علامة الدرجة حتى لا تنقلب في السطر العربي */
-  const tx = (v) => esc(v).replace(/(-?\d+(?:\.\d+)?°)/g, '<span class="t">$1</span>');
+  /* نص للعرض: الأوقات بنظام 12 ساعة، وتُعزل الأرقام ذات النقطتين أو علامة الدرجة حتى لا تنقلب في السطر العربي */
+  const tx = (v) => esc(C.times12(v))
+    .replace(/(?<![\d:])(\d{1,2}:\d{2})(?![\d:])/g, '<span class="t">$1</span>')
+    .replace(/(-?\d+(?:\.\d+)?°)/g, '<span class="t">$1</span>');
+  /* وقت الخط الزمني: الرقم كبير والإشارة (ص/م) صغيرة بجانبه */
+  const tt = (t) => {
+    const [hm, ap] = C.to12(t).split('\u00a0');
+    return `<span class="t">${esc(hm)}</span>${ap ? `<small class="ap">${esc(ap)}</small>` : ''}`;
+  };
   const arr = (v) => (Array.isArray(v) ? v : []);
   const suspects = () => CS.people.filter((p) => p.kind === 'suspect');
   const fem = (p) => String((p.avatar || {}).wear || '').startsWith('shayla');
@@ -188,9 +195,9 @@
     const pts = K.series;
     const maxX = pts[pts.length - 1][0];
     const [h0, m0] = K.start.split(':').map(Number);
-    const clock = (v) => {
+    const clock = (v, compact) => {
       const t = (h0 * 60 + m0 + v) % 1440;
-      return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+      return C.to12(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`, compact);
     };
     const LINE = '#26a9c8';
     let geo = null;
@@ -199,7 +206,9 @@
       const H = svg.clientHeight;
       if (!W || !H) return;
       const tight = W < 520;
-      const m = { l: 40, r: 14, t: 34, b: 30 };
+      const yLabels = [];
+      for (let v = Math.ceil(K.yMin / K.yStep) * K.yStep; v <= K.yMax; v += K.yStep) yLabels.push(`${v}${K.unit}`);
+      const m = { l: Math.max(40, Math.round(10 + 6.4 * Math.max(...yLabels.map((t) => t.length)))), r: 14, t: 34, b: 30 };
       const pw = W - m.l - m.r;
       const ph = H - m.t - m.b;
       const x = (v) => m.l + (v / maxX) * pw;
@@ -212,13 +221,13 @@
       const step = tight ? 120 : 60;
       for (let v = 0; v <= maxX; v += step) {
         const edge = x(v) > W - m.r - 18;
-        g += `<text x="${edge ? W - 2 : x(v)}" y="${H - 9}" text-anchor="${edge ? 'end' : 'middle'}">${clock(v)}</text>`;
+        g += `<text x="${edge ? W - 2 : x(v)}" y="${H - 9}" text-anchor="${edge ? 'end' : 'middle'}">${clock(v, true)}</text>`;
       }
       if (K.threshold) {
         const th = K.threshold;
         const col = th.tone === 'alarm' ? '#ff5a47' : '#f3e8dc';
         g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(th.v)}" y2="${y(th.v)}" stroke="${col}" stroke-opacity="${th.tone === 'alarm' ? 1 : 0.55}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
-        g += `<text class="${th.tone === 'alarm' ? 'alarm' : 'lab'}" x="${W - m.r}" y="${y(th.v) - 8}" direction="rtl" text-anchor="start">${esc(th.label)} ⁦${th.v}${K.unit}⁩</text>`;
+        g += `<text class="${th.tone === 'alarm' ? 'alarm' : 'lab'}" x="${W - m.r}" y="${y(th.v) - 8}" direction="rtl" text-anchor="start">${esc(th.label)} \u2068${th.v}${K.unit}\u2069</text>`;
       }
       const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('');
       g += `<path d="${line}L${x(maxX)} ${y(K.yMin)}L${x(0)} ${y(K.yMin)}Z" fill="${LINE}" opacity=".1"/>`;
@@ -238,7 +247,7 @@
       for (let i = 1; i < mks.length; i++) {
         const a = mks[i - 1].getBBox();
         const b = mks[i].getBBox();
-        if (a.y === b.y && a.x < b.x + b.width + 6 && b.x < a.x + a.width + 6) mks[i].setAttribute('y', m.t - 23);
+        if (a.y === b.y && a.x < b.x + b.width + 24 && b.x < a.x + a.width + 24) mks[i].setAttribute('y', m.t - 23);
       }
       geo = { x, y, m, pw };
     };
@@ -377,7 +386,7 @@
 
   function detailHtml(ev) {
     const chart = CS.chart && CS.chart.ev === ev.id
-      ? `<div class="fig" id="caseFig"><svg role="img" aria-label="${esc(CS.chart.aria)}"></svg><div class="tip" aria-hidden="true"></div></div>`
+      ? `<div class="fig" id="caseFig"><svg role="img" aria-label="${esc(C.times12(CS.chart.aria))}"></svg><div class="tip" aria-hidden="true"></div></div>`
       : '';
     return `<article class="panel detail">
       <h2><span class="code">${tx(ev.code)}</span>${tx(ev.title)}</h2>
@@ -421,7 +430,7 @@
     const day = (d) => `${Number(String(d).split('/')[1]) || esc(d)} ${esc(R.month)}`;
     const money = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n).toLocaleString('en-US')}`;
     const bank = arr(p.bank).map((r) => `<tr><td class="t">${day(r.d)}</td><td>${tx(r.desc)}</td><td class="num t ${r.amt > 0 ? 'pos' : 'neg'}">${money(r.amt)}</td></tr>`).join('');
-    const calls = arr(p.calls).map((r) => `<tr><td class="t">${tx(r.t)}</td><td>${tx(r.who)}</td><td>${tx(r.dir)}</td><td class="t">${tx(r.dur)}</td></tr>`).join('');
+    const calls = arr(p.calls).map((r) => `<tr><td class="hm">${tx(r.t)}</td><td>${tx(r.who)}</td><td>${tx(r.dir)}</td><td class="t">${esc(r.dur)}</td></tr>`).join('');
     return `<div class="tables">
       <div><h3>كشف الحساب (ريال)</h3><div class="scroll"><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="num">المبلغ</th></tr></thead><tbody>${bank}</tbody></table></div></div>
       <div><h3>${tx(R.calls)}</h3><div class="scroll"><table><thead><tr><th>الوقت</th><th>الطرف</th><th>النوع</th><th>المدة</th></tr></thead><tbody>${calls}</tbody></table></div></div>
@@ -458,7 +467,7 @@
       const late = C.timeKey(f.t, CS.dayStart) >= 24 * 60;
       let sep = '';
       if (late && !crossed) { crossed = true; sep = '<li class="mid">بعد منتصف الليل</li>'; }
-      return `${sep}<li class="${late ? 'night' : ''}"><span class="tt">${esc(f.t)}</span><div>${tx(f.text)}<span class="src">${tx(f.label)}</span></div></li>`;
+      return `${sep}<li class="${late ? 'night' : ''}"><span class="tt">${tt(f.t)}</span><div>${tx(f.text)}<span class="src">${tx(f.label)}</span></div></li>`;
     }).join('');
     const pct = Math.round((facts.length / total) * 100);
     return `<h2>الخط الزمني</h2>
@@ -522,7 +531,7 @@
       </div>
       <aside>
         <h2>${tx(CS.text.timeline || 'الليلة كما وقعت')}</h2>
-        <ol class="tl">${arr(d.timeline).map(([t, x]) => `<li><span class="tt">${esc(t)}</span><div>${tx(x)}</div></li>`).join('')}</ol>
+        <ol class="tl">${arr(d.timeline).map(([t, x]) => `<li><span class="tt">${tt(t)}</span><div>${tx(x)}</div></li>`).join('')}</ol>
       </aside>
     </div>
     <div class="row" style="margin-top:20px">${nextCase() ? `<button type="button" class="btn main" data-case="${esc(nextCase().id)}">القضية التالية: ${tx(nextCase().no)} ${tx(nextCase().title)}</button>` : ''}<button type="button" class="btn" data-act="library">كل القضايا</button><button type="button" class="btn" data-act="reset">العب القضية من جديد</button></div>`;

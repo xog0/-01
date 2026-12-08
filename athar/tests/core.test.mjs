@@ -88,3 +88,32 @@ test('shuffled keeps every item and does not mutate', () => {
   assert.deepEqual([...out].sort(), src);
   assert.deepEqual(src, [1, 2, 3, 4, 5]);
 });
+
+test('to12 shows a clock time in 12-hour form', () => {
+  const NB = ' ';
+  assert.equal(C.to12('21:40'), `9:40${NB}م`);
+  assert.equal(C.to12('00:44'), `12:44${NB}ص`);
+  assert.equal(C.to12('12:05'), `12:05${NB}م`);
+  assert.equal(C.to12('07:00'), `7:00${NB}ص`);
+  assert.equal(C.to12('19:00', true), `7${NB}م`);
+  assert.equal(C.to12('19:30', true), `7:30${NB}م`);
+  assert.equal(C.to12('bad'), 'bad');
+  assert.equal(C.to12('25:00'), '25:00');
+});
+
+test('times12 rewrites times inside text and leaves durations alone', () => {
+  const NB = ' ';
+  assert.equal(C.times12('بين 22:30 و23:30'), `بين 10:30${NB}م و11:30${NB}م`);
+  assert.equal(C.times12('13:42–13:46'), `1:42${NB}م–1:46${NB}م`);
+  assert.equal(C.times12('(22:10)'), `(10:10${NB}م)`);
+  // already carries a day part: only the hour changes
+  assert.equal(C.times12('06:05 فجراً'), '6:05 فجراً');
+  assert.equal(C.times12('20:45 مساءً'), '8:45 مساءً');
+  assert.equal(C.times12('«11:42 مساءً»'), '«11:42 مساءً»');
+  assert.equal(C.times12('اجتماع 7:00 ص».'), 'اجتماع 7:00 ص».');
+  assert.equal(C.times12('20:30 من المساء'), `8:30${NB}م من المساء`);
+  // not clock times
+  assert.equal(C.times12('1:30:12'), '1:30:12');
+  assert.equal(C.times12('مقياس 1:50000'), 'مقياس 1:50000');
+  assert.equal(C.times12(null), '');
+});

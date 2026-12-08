@@ -35,6 +35,28 @@
       .trim();
   }
 
+  /* عرض الوقت بنظام 12 ساعة. بيانات القضايا تبقى بنظام 24 ساعة للترتيب والاختبارات */
+  const NBSP = '\u00a0';
+  const DAY_PART = /^\s*(?:صباح|مساء|فجر|ظهر|عصر|ليل|[صم](?![\u0621-\u064A]))/;
+  const hour12 = (h) => (h % 12 === 0 ? 12 : h % 12);
+  function to12(t, compact) {
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(t == null ? '' : t).trim());
+    if (!m || Number(m[1]) > 23) return String(t == null ? '' : t);
+    const h = Number(m[1]);
+    const suffix = h < 12 ? 'ص' : 'م';
+    return compact && m[2] === '00' ? `${hour12(h)}${NBSP}${suffix}` : `${hour12(h)}:${m[2]}${NBSP}${suffix}`;
+  }
+  /* يحوّل كل وقت داخل نص حر. إن تلاه «صباحاً» أو «مساءً» أو «ص/م» يكتفي بتصحيح الساعة */
+  function times12(text) {
+    const s = String(text == null ? '' : text);
+    return s.replace(/(^|[^\d:])(\d{1,2}):([0-5]\d)(?![\d:])/g, (all, pre, hh, mm, at) => {
+      const h = Number(hh);
+      if (h > 23) return all;
+      if (DAY_PART.test(s.slice(at + all.length))) return `${pre}${hour12(h)}:${mm}`;
+      return `${pre}${hour12(h)}:${mm}${NBSP}${h < 12 ? 'ص' : 'م'}`;
+    });
+  }
+
   function formatClock(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
     const h = Math.floor(sec / 3600);
@@ -239,7 +261,7 @@
   }
 
   return {
-    ITERATIONS, RULES, LEVELS, timeKey, normalizeDigits, formatClock, sha256hex, partHash,
+    ITERATIONS, RULES, LEVELS, timeKey, to12, times12, normalizeDigits, formatClock, sha256hex, partHash,
     sealSolution, openDebrief, checkVerdict, verdictDelta, rankFor, shuffled,
     defaultState, mergeState, isUnlocked, collectFacts, countAllFacts, toB64, fromB64
   };
