@@ -27,9 +27,86 @@ window.ATHAR_CASES.push({
     cost: 15,
     text: 'التقدير الحراري لوقت الوفاة صحيح حسابياً، لكنه مبني على افتراض واحد: أن حرارة الغرفة بقيت 2 درجة طوال الليل. افحص هذا الافتراض أولاً، ثم اسأل: من يستطيع أن يغيّر حرارة الغرفة دون أن تصفّر الإنذارات، ومن ختم الباب قبل أن يغادر؟'
   },
+  heroAlt: 'باب غرفة التبريد رقم 3 مغلق بختم تصدير أحمر، وشاشة الحرارة بجانبه تقرأ 2.1 درجة',
+  hero: (function () {
+    let wall = '';
+    for (let x = 0; x <= 1200; x += 48) wall += `<line x1="${x}" y1="56" x2="${x}" y2="318"/>`;
+    let boxes = '';
+    const stack = (x0, y0, cols, rows, op) => {
+      boxes += `<g opacity="${op}"><rect x="${x0 - 6}" y="${y0 + 44}" width="${cols * 74 + 8}" height="12" fill="#6e5130"/><rect x="${x0 - 6}" y="${y0 + 44}" width="${cols * 74 + 8}" height="3" fill="#a07a4a"/>`;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = x0 + c * 74;
+          const y = y0 - r * 46;
+          boxes += `<rect x="${x}" y="${y}" width="70" height="44" rx="3" fill="url(#box1)"/><rect x="${x}" y="${y}" width="70" height="7" fill="#000" opacity=".2"/><rect x="${x + 18}" y="${y + 17}" width="34" height="13" rx="2" fill="#efe0c4" opacity=".8"/><rect x="${x + 56}" y="${y}" width="14" height="44" fill="#000" opacity=".14"/>`;
+        }
+      }
+      boxes += '</g>';
+    };
+    stack(64, 262, 3, 5, 0.95);
+    stack(936, 262, 3, 3, 0.7);
+    return `<svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="wallG1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2c30"/><stop offset="1" stop-color="#0e1618"/></linearGradient>
+        <linearGradient id="floorG1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#162022"/><stop offset="1" stop-color="#080c0d"/></linearGradient>
+        <linearGradient id="doorG1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#66777b"/><stop offset="1" stop-color="#36444a"/></linearGradient>
+        <linearGradient id="coneG1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8fbff" stop-opacity=".22"/><stop offset="1" stop-color="#e8fbff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="frostG1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad7ea" stop-opacity="0"/><stop offset="1" stop-color="#bff2ff" stop-opacity=".45"/></linearGradient>
+        <linearGradient id="box1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6a3a"/><stop offset="1" stop-color="#6f4826"/></linearGradient>
+      </defs>
+      <rect width="1200" height="400" fill="url(#wallG1)"/>
+      <g stroke="#ffffff" stroke-opacity=".05" stroke-width="2">${wall}</g>
+      <rect y="30" width="1200" height="14" fill="#24363a"/><rect y="30" width="1200" height="3" fill="#ffffff" opacity=".08"/>
+      <rect x="300" y="64" width="128" height="58" rx="6" fill="#203034"/><circle cx="338" cy="93" r="20" fill="#121c1e"/><circle cx="338" cy="93" r="6" fill="#33464a"/><rect x="370" y="78" width="44" height="6" rx="3" fill="#33464a"/><rect x="370" y="92" width="44" height="6" rx="3" fill="#33464a"/>
+      <rect y="318" width="1200" height="82" fill="url(#floorG1)"/>
+      <line x1="0" y1="336" x2="1200" y2="336" stroke="#c9a227" stroke-opacity=".45" stroke-width="5" stroke-dasharray="40 26"/>
+      ${boxes}
+      <polygon points="560,48 640,48 800,318 400,318" fill="url(#coneG1)"/>
+      <rect x="556" y="44" width="88" height="10" rx="5" fill="#dff7ff"/>
+      <rect x="478" y="58" width="244" height="260" fill="#0b1112"/>
+      <rect x="490" y="68" width="220" height="250" fill="url(#doorG1)"/>
+      <rect x="490" y="68" width="3" height="250" fill="#ffffff" opacity=".25"/>
+      <rect x="508" y="86" width="184" height="214" rx="4" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="2"/>
+      <text x="584" y="166" text-anchor="middle" font-family="Changa, sans-serif" font-weight="700" font-size="88" fill="#e4eef0" opacity=".85">3</text>
+      <rect x="490" y="276" width="220" height="42" fill="url(#frostG1)"/>
+      <ellipse cx="600" cy="326" rx="200" ry="14" fill="#7ad7ea" opacity=".16"/>
+      <rect x="676" y="166" width="12" height="86" rx="6" fill="#c9d3d5"/><rect x="684" y="166" width="4" height="86" rx="2" fill="#000" opacity=".25"/>
+      <rect x="650" y="196" width="52" height="20" rx="3" fill="#2a3437"/>
+      <path d="M672 216q-8 20 4 34" stroke="#ff5a47" stroke-width="3" fill="none"/>
+      <g transform="translate(650 246) rotate(-9)"><rect width="92" height="36" rx="5" fill="#ff5a47"/><rect width="92" height="5" rx="2" fill="#ffffff" opacity=".25"/><circle cx="12" cy="18" r="4.5" fill="#3a120d"/><text x="54" y="25" text-anchor="middle" font-family="Changa, sans-serif" font-weight="700" font-size="18" fill="#1a0d09">A-30418</text></g>
+      <text x="800" y="110" text-anchor="middle" font-family="IBM Plex Sans Arabic, sans-serif" font-size="16" fill="#9fb6ba">غرفة 3</text>
+      <rect x="744" y="118" width="112" height="60" rx="6" fill="#071012" stroke="#2b5c66" stroke-width="2"/>
+      <text x="792" y="161" text-anchor="middle" font-family="Changa, sans-serif" font-weight="700" font-size="34" fill="#7ad7ea">2.1°</text>
+      <circle cx="842" cy="130" r="4.5" fill="#7ee0a1"/>
+    </svg>`;
+  })(),
+  text: {
+    step1: 'عاين المكان، وحاول فتح خزانة أرشيف الكاميرات.',
+    lab: 'سبعة تقارير من فريق التحقيق، وثامن مقفل. اقرأ كل تقرير بعناية: التفاصيل الصغيرة تحسم القضية.',
+    people: 'ثلاثة شهود وخمسة مشتبه بهم. الأسئلة مجانية؛ قارن كل رواية بالأدلة والسجلات.'
+  },
+  records: { month: 'سبتمبر', calls: 'سجل الهاتف: ليلة 15 سبتمبر وصباح 16' },
 
   scene: {
     caption: 'مخطط الطابق الأرضي كما رسمه فريق المعاينة صباح الأربعاء',
+    plan: {
+      label: 'مخطط الطابق الأرضي للمصنع',
+      cols: 'minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr)',
+      rows: ['dock r1 r2 r3', 'dock cor cor cor', 'lab lab off off', 'gate yard yard yard'],
+      phoneCols: 'repeat(3,minmax(0,1fr))',
+      phoneRows: ['r1 r2 r3', 'cor cor cor', 'dock lab off', 'gate yard yard'],
+      cells: [
+        { area: 'r1', cls: 'cold', title: 'غرفة التبريد 1', sub: 'حُمّلت منها شحنة الليلة' },
+        { area: 'r2', cls: 'cold', title: 'غرفة التبريد 2', sub: 'مخزون الموسم' },
+        { area: 'r3', cls: 'cold hot', title: 'غرفة التبريد 3', sub: 'موضع الجثة', note: 'n-room3', tag: 'A-30418' },
+        { area: 'cor', cls: '', title: 'ممر غرف التبريد', sub: 'عربة العينات متروكة، والكاميرا معطّلة', note: 'n-corridor' },
+        { area: 'dock', cls: 'open', title: 'الرصيف 2', sub: 'شاحنة التبريد 21:20–22:12' },
+        { area: 'lab', cls: '', title: 'مختبر الجودة', sub: 'فحص الرطوبة عصر اليوم' },
+        { area: 'off', cls: '', title: 'مكتب المالك', sub: 'العشاء، ولوحة التاريخ، والخزانة', note: 'n-office' },
+        { area: 'gate', cls: '', title: 'البوابة', sub: 'كشك الحارس ولوحة الإنذارات' },
+        { area: 'yard', cls: 'open', title: 'ساحة المواقف', sub: 'سيارة الحاج ما زالت في مكانها' }
+      ]
+    },
     notes: [
       {
         id: 'n-room3',
@@ -56,13 +133,17 @@ window.ATHAR_CASES.push({
         facts: []
       }
     ],
-    plaque: [
+    board: {
+      title: 'لوحة تاريخ المصنع (مكتب المالك)',
+      style: 'brass',
+      rows: [
       ['1398هـ', 'غرس أول أربعين نخلة خلاص في مزرعة الجبر.'],
       ['1407هـ', 'تشغيل أول غرفة تبريد في المصنع، وسمّاها الحاج «حارس التمر».'],
       ['1415هـ', 'افتتاح خط التغليف الأول.'],
       ['1421هـ', 'أول شحنة تصدير إلى ماليزيا.'],
       ['1444هـ', 'شهادة سلامة الغذاء الدولية.']
-    ],
+      ]
+    },
     puzzle: {
       title: 'خزانة أرشيف الكاميرات المحيطية',
       body: 'تسجيلات كاميرات السور والشارع محفوظة في خزانة رقمية في مكتب المالك، تُفتح برمز من 4 أرقام. على الخزانة ورقة لاصقة بخط الحاج منصور:',
@@ -108,7 +189,6 @@ window.ATHAR_CASES.push({
     {
       id: 'cl07', code: 'CL-07', dept: 'أنظمة التبريد', title: 'سجل منصة CoolLink — الغرفة 3',
       summary: 'الضاغط أُوقف عن بُعد 21:51 وأُعيد تشغيله 01:56 من الحساب نفسه.',
-      chart: true,
       points: [
         ['21:51', 'أمر إيقاف الضاغط عن بُعد بـ«وضع الصيانة» الذي يكتم الإنذارات. المستخدم: r.khalidi — الجهاز: iPhone-RK — الشبكة: Wi-Fi المصنع.'],
         ['01:56', 'أمر تشغيل الضاغط عن بُعد. المستخدم: r.khalidi — الجهاز: iPhone-RK — الشبكة: 4G، برج حي الياسمين.'],
@@ -184,6 +264,7 @@ window.ATHAR_CASES.push({
 
   archive: {
     id: 'arc1407', code: 'ARC-1407', dept: 'الأرشيف المحيطي', title: 'أرشيف الكاميرات المحيطية',
+    lockedHint: 'يُفتح برمز الخزانة في مكتب المالك (قسم المكان)',
     summary: 'لا دخول من خارج السجل؛ بندر وحمد بعيدان عن المصنع وقت الجريمة.',
     points: [
       ['السور', 'كاميرات السور والأبواب الجانبية لم تسجّل أي دخول خارج سجل البوابة طوال الليل.'],
@@ -193,11 +274,18 @@ window.ATHAR_CASES.push({
     facts: [{ id: 'f-arc-bandar', t: '21:12', text: 'كاميرا الشارع: سيارة بندر متجهة إلى الهفوف' }]
   },
 
-  temp: {
+  chart: {
+    ev: 'cl07',
+    aria: 'حرارة الغرفة 3 من 20:00 إلى 06:30: ثابتة عند درجتين حتى 21:51، ثم ترتفع حتى 14.3 درجة عند 01:56، ثم تعود إلى درجتين قبل الخامسة',
     start: '20:00',
-    threshold: 8,
-    off: 111,
-    on: 356,
+    unit: '°',
+    yMin: 0,
+    yMax: 16,
+    yStep: 4,
+    threshold: { v: 8, label: 'حد الإنذار', tone: 'alarm' },
+    band: { from: 111, to: 356 },
+    markers: [{ at: 111, label: 'إيقاف عن بُعد', short: 'إيقاف' }, { at: 356, label: 'تشغيل عن بُعد', short: 'تشغيل' }],
+    peak: true,
     series: [[0, 2], [10, 2], [20, 2], [30, 2], [40, 2], [50, 2], [60, 2], [70, 4.1], [80, 3.3], [90, 2.3], [100, 2.1], [110, 2], [111, 2], [120, 2.6], [130, 3.3], [140, 3.9], [150, 4.6], [160, 5.2], [170, 5.8], [180, 6.4], [190, 6.9], [200, 7.5], [210, 8], [220, 8.5], [230, 9], [240, 9.5], [250, 10], [260, 10.5], [270, 10.9], [280, 11.4], [290, 11.8], [300, 12.2], [310, 12.6], [320, 13], [330, 13.4], [340, 13.8], [350, 14.1], [356, 14.3], [360, 13.1], [370, 10.5], [380, 8.6], [390, 7], [400, 5.9], [410, 5], [420, 4.3], [430, 5], [440, 4.1], [450, 3.2], [460, 2.9], [470, 2.6], [480, 2.5], [490, 2.4], [500, 2.3], [510, 2.2], [520, 2.2], [530, 2.1], [540, 2.1], [550, 2.1], [560, 2.1], [570, 2], [580, 2], [590, 2], [600, 2], [610, 3.1], [620, 2.5], [630, 2.3]]
   },
 

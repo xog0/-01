@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>أثَر: برودة كاذبة</title>
-<meta name="claude:search" content="لعبة تحقيق جنائي عربية تفاعلية: يفحص اللاعب مسرح جريمة في مصنع تمور، ويقرأ تقارير الأدلة وسجل حرارة غرفة تبريد، ويستجوب الشهود والمشتبه بهم، ويراجع كشوف الحسابات والمكالمات، ثم يقدّم اتهاماً من ثلاثة أجزاء. واجهة ليلية بلون التمر الداكن والأزرق الجليدي، فيها مخطط للمصنع وخط زمني ولوحة ربط ونقاط ومؤقت. من نوع ألغاز الجريمة وملفات القضايا مثل ألعاب «اكشف القاتل».">
+<title>قضايا أثَر</title>
+<meta name="claude:search" content="لعبة تحقيق جنائي عربية تفاعلية بقضيتين: جريمة في غرفة تبريد بمصنع تمور، وموت في مخيم صحراوي لرصد النجوم. يفحص اللاعب المكان، ويقرأ تقارير الأدلة ومنحنياتها، ويستجوب الشهود والمشتبه بهم، ويراجع الحسابات والمكالمات، ثم يقدّم اتهاماً من ثلاثة أجزاء. واجهة ليلية بلون التمر الداكن والأزرق الجليدي، فيها مخططات وخط زمني ولوحة ربط ونقاط ومؤقت. من نوع ألغاز الجريمة وملفات القضايا مثل ألعاب «اكشف القاتل».">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Changa:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="chrome">
 <header class="top">
-  <div class="brand"><b>أثَر</b><span id="caseName">القضية 01</span></div>
+  <div class="brand"><b>أثَر</b><nav class="cases" id="cases" aria-label="القضايا"></nav></div>
   <div class="stats">
     <span class="stat"><small>النقاط</small><b id="score">100</b></span>
     <span class="stat"><small>الوقت</small><b id="clock">00:00</b></span>
   </div>
 </header>
 <nav class="tabs scroll" id="tabs" aria-label="أقسام القضية"></nav>
+</div>
 <main id="view" tabindex="-1">
   <p class="loading">جارٍ فتح ملف القضية…</p>
 </main>
@@ -30,6 +32,8 @@
 <script src="core.js"></script>
 <script src="cases/case-01.js"></script>
 <script src="cases/case-01.sealed.js"></script>
+<script src="cases/case-02.js"></script>
+<script src="cases/case-02.sealed.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
