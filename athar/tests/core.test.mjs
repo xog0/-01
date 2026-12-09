@@ -101,6 +101,14 @@ test('to12 shows a clock time in 12-hour form', () => {
   assert.equal(C.to12('25:00'), '25:00');
 });
 
+test('dayMonth names the month of each bank row', () => {
+  assert.equal(C.dayMonth('12/03', 'نوفمبر'), '3 ديسمبر');
+  assert.equal(C.dayMonth('11/28', 'ديسمبر'), '28 نوفمبر');
+  assert.equal(C.dayMonth('09/01'), '1 سبتمبر');
+  assert.equal(C.dayMonth('13/01', 'مارس'), '1 مارس');
+  assert.equal(C.dayMonth('أمس', 'مارس'), 'أمس');
+});
+
 test('times12 rewrites times inside text and leaves durations alone', () => {
   const NB = ' ';
   assert.equal(C.times12('بين 22:30 و23:30'), `بين 10:30${NB}م و11:30${NB}م`);

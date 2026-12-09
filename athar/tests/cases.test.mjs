@@ -19,7 +19,8 @@ const IDS = (await readdir(path.join(root, 'public/cases')))
 const SPEC = {
   easy: { suspects: [3, 3], witnesses: [2, 2], options: [4, 4], files: [4, 5], rows: 4, questions: [5, 6] },
   medium: { suspects: [4, 5], witnesses: [3, 3], options: [5, 5], files: [6, 7], rows: 5, questions: [6, 7] },
-  hard: { suspects: [5, 5], witnesses: [3, 3], options: [5, 5], files: [7, 7], rows: 5, questions: [7, 7] }
+  hard: { suspects: [5, 5], witnesses: [3, 3], options: [5, 5], files: [7, 7], rows: 5, questions: [7, 7] },
+  expert: { suspects: [6, 6], witnesses: [3, 4], options: [6, 6], files: [8, 8], rows: 6, questions: [7, 8] }
 };
 const within = (n, [a, b]) => n >= a && n <= b;
 const sandbox = { window: {} };
@@ -305,4 +306,99 @@ test('case-07: the tide decides when the prints on the flat could be made', () =
   // the boot with the cut heel: same size as the diver, so the size alone does not decide it
   const fp = cs.evidence.find((e) => e.id === 'fp03');
   assert.ok(fp.points.some(([, v]) => v.includes('زياد 44') && v.includes('سلطان 44')));
+});
+
+test('case-08: the vault air counts the breaths and finds the moment one stopped', () => {
+  const cs = win.ATHAR_CASES.find((c) => c.id === 'case-08');
+  const ch = cs.chart;
+  const fact = (id) => allFactsOf(cs).find((f) => f.id === id);
+  const x = (t) => minutes(t) - minutes(ch.start);
+  const at = (m) => ch.series.find(([v]) => v === m)[1];
+  const slope = (a, b) => (at(b) - at(a)) / (b - a);
+  const enter = x(fact('f-card-ibrahim').t);
+  const door1 = x(fact('f-door-1').t);
+  const door2 = x(fact('f-door-2').t);
+  const death = 86; // 22:26: the slope halves with no door event
+  assert.ok(Math.abs(slope(0, enter)) < 0.5, 'empty vault is flat');
+  const one = slope(enter, door1);
+  assert.ok(one > 5 && one < 7, `one person ≈ 6/min (${one})`);
+  assert.ok(slope(door1, death) > 1.8 * one, 'two people after the door opened');
+  assert.ok(Math.abs(slope(death, door2) - one) < 1, 'back to one breath before the door opens again');
+  assert.ok(slope(door2, x(fact('f-card-salman').t)) <= 0.5, 'nobody breathing after the second opening');
+  assert.deepEqual(Array.from(ch.markers, (m) => m.at), [door1, door2]);
+  // no door event at the moment the slope halves
+  const doorTimes = cs.evidence.find((e) => e.id === 'dr03').facts.map((f) => f.t);
+  assert.ok(!doorTimes.includes(clockFrom(ch.start, death)));
+  // the card holder came after the death
+  assert.ok(x(fact('f-card-salman').t) > death);
+  // the phone was in range for the whole visit, and only two people own that model
+  assert.ok(minutes(fact('f-wifi-on').t) < minutes(fact('f-door-1').t));
+  assert.ok(minutes(fact('f-wifi-off').t) > minutes(fact('f-door-2').t));
+  const ph = cs.evidence.find((e) => e.id === 'ph05');
+  assert.equal(ph.points.filter(([, v]) => v.startsWith('Galaxy S24 Ultra')).length, 2);
+  // the other owner of that model was in Buraydah during the visit
+  assert.ok(minutes(fact('f-aziz-photo').t) > minutes(fact('f-door-1').t) && minutes(fact('f-aziz-photo').t) < minutes(fact('f-door-2').t));
+});
+
+test('case-09: the sugar curve dates the injection, and only one man stood still in that window', () => {
+  const cs = win.ATHAR_CASES.find((c) => c.id === 'case-09');
+  const ch = cs.chart;
+  const fact = (id) => {
+    const f = allFactsOf(cs).find((v) => v.id === id);
+    assert.ok(f, id);
+    return f;
+  };
+  const x = (t) => (minutes(t) - minutes(ch.start) + 1440) % 1440;
+  const at = (m) => ch.series.find(([v]) => v === m)[1];
+  const slope = (a, b) => (at(b) - at(a)) / (b - a);
+  const onset = 195; // the curve breaks here
+  assert.equal(clockFrom(ch.start, onset), '23:15');
+  // a gentle evening decline before the break, then a fall that speeds up every reading
+  const before = slope(onset - 35, onset);
+  assert.ok(before < 0 && before > -0.6, `slow decline before the break (${before})`);
+  const steps = [];
+  const lo = ch.series.find(([, v]) => v === ch.yMin)[0]; // the sensor reads LO from here on
+  for (let m = onset; m + 5 < lo; m += 5) steps.push(slope(m, m + 5));
+  assert.ok(steps[0] < 2 * before, 'the fall starts at the break');
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i] < steps[i - 1], `the fall speeds up at ${clockFrom(ch.start, onset + 5 * i)}`);
+  // the two marked doses are the ones the smart pens logged
+  assert.deepEqual(Array.from(ch.markers, (m) => m.at), [x(fact('f-pen-dinner').t), x(fact('f-pen-night').t)]);
+  // the phone alarms fire where the curve reaches 70 and 55
+  assert.equal(ch.threshold.v, 70);
+  assert.equal(at(x(fact('f-alarm-low').t)), 70);
+  assert.equal(at(x(fact('f-alarm-urgent').t)), 55);
+  assert.ok(x(fact('f-reem-alarm').t) === x(fact('f-alarm-urgent').t));
+  // fast insulin shows on the sensor 10–20 minutes after the injection
+  const md = cs.evidence.find((e) => e.id === 'md01');
+  assert.ok(md.points.some(([, v]) => v.includes('10 إلى 20 دقيقة')));
+  const from = onset - 20;
+  const to = onset - 10;
+  // the man in the reflective vest was in the tent during the window
+  assert.ok(x(fact('f-tc-vest-in').t) <= to && x(fact('f-tc-vest-out').t) >= from);
+  // Nawaf's watch paused for exactly that visit, inside a walk he says had no stop
+  assert.equal(fact('f-walk-pause').t, fact('f-tc-vest-in').t);
+  assert.equal(fact('f-walk-resume').t, fact('f-tc-vest-out').t);
+  assert.ok(x(fact('f-walk-start').t) < from && x(fact('f-walk-end').t) > to);
+  assert.ok(x(fact('f-nawaf-claim').t) === x(fact('f-walk-start').t));
+  const wt = cs.evidence.find((e) => e.id === 'wt05');
+  const pulse = wt.points.find(([k]) => k === 'النبض')[1].match(/\d+/g).map(Number);
+  assert.ok(Math.min(pulse[2], pulse[3]) > Math.max(pulse[0], pulse[1]), 'the pulse rose while he stood still');
+  // everyone else is placed elsewhere
+  assert.ok(x(fact('f-tc-abaya-out').t) < from, 'the woman with the bag had left');
+  assert.ok(x(fact('f-tc-abaya-out').t) + 20 < onset, 'an injection before she left would break the curve earlier');
+  assert.ok(x(fact('f-tc-white-in').t) > onset, 'the son came after the curve broke');
+  assert.ok(x(fact('f-majlis').t) <= from && x(fact('f-badr-walk').t) > to, 'Badr in the majlis');
+  assert.ok(x(fact('f-gate-adel-out').t) < from && x(fact('f-gate-adel-in').t) > to, 'Adel outside the camp');
+  assert.ok(x(fact('f-adel-fuel').t) >= from && x(fact('f-adel-fuel').t) <= to, 'Adel 20 km away');
+  const call = cs.people.find((p) => p.id === 'lama').calls.find((c) => c.fact && c.fact.id === 'f-lama-oncall');
+  const [mm, ss] = call.dur.split(':').map(Number);
+  assert.ok(x(call.t) <= from && x(call.t) + mm + ss / 60 >= to, 'Lama on a call');
+  // the bedtime dose was the slow pen, the fast pen was last used at dinner
+  const pn = cs.evidence.find((e) => e.id === 'pn07');
+  assert.ok(pn.points.some(([k, v]) => k.startsWith('السريع') && v.includes('20:25') && v.includes('لا شيء بعدها')));
+  // the alarms were silenced during the second visit, after Reem called Nawaf
+  const hush = x(fact('f-alarm-silenced').t);
+  assert.ok(hush > x(fact('f-tc-vest2-in').t) && hush < x(fact('f-tc-vest2-out').t));
+  assert.ok(x(fact('f-reem-nawaf').t) < x(fact('f-tc-vest2-in').t));
+  assert.ok(x(fact('f-reem-msg').t) > x(fact('f-tc-vest2-out').t));
 });

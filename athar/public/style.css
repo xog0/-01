@@ -40,6 +40,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-with
 .lvl-easy{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent)}
 .lvl-medium{color:var(--date);border-color:color-mix(in srgb,var(--date) 55%,transparent);background:color-mix(in srgb,var(--date) 12%,transparent)}
 .lvl-hard{color:var(--seal);border-color:color-mix(in srgb,var(--seal) 55%,transparent);background:color-mix(in srgb,var(--seal) 12%,transparent)}
+.lvl-expert{color:#c9a7ff;border-color:color-mix(in srgb,#c9a7ff 55%,transparent);background:color-mix(in srgb,#c9a7ff 12%,transparent)}
 /* ملفات القضايا */
 .lvlgroup{margin-top:32px}
 .lvlgroup h2{display:flex;align-items:center;gap:10px}

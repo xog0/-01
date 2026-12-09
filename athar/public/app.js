@@ -208,7 +208,14 @@
       const tight = W < 520;
       const yLabels = [];
       for (let v = Math.ceil(K.yMin / K.yStep) * K.yStep; v <= K.yMax; v += K.yStep) yLabels.push(`${v}${K.unit}`);
-      const m = { l: Math.max(40, Math.round(10 + 6.4 * Math.max(...yLabels.map((t) => t.length)))), r: 14, t: 34, b: 30 };
+      /* هامش يسار يتسع لأعرض عنوان على المحور، بقياس النص نفسه بخط الرسم */
+      const labelW = (t) => {
+        const cx = (draw.cx = draw.cx || document.createElement('canvas').getContext('2d'));
+        if (!cx) return 7.2 * t.length;
+        cx.font = '13px "IBM Plex Sans Arabic", sans-serif';
+        return cx.measureText(t).width;
+      };
+      const m = { l: Math.max(40, Math.ceil(14 + Math.max(...yLabels.map(labelW)))), r: 14, t: 34, b: 30 };
       const pw = W - m.l - m.r;
       const ph = H - m.t - m.b;
       const x = (v) => m.l + (v / maxX) * pw;
@@ -227,7 +234,9 @@
         const th = K.threshold;
         const col = th.tone === 'alarm' ? '#ff5a47' : '#f3e8dc';
         g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(th.v)}" y2="${y(th.v)}" stroke="${col}" stroke-opacity="${th.tone === 'alarm' ? 1 : 0.55}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
-        g += `<text class="${th.tone === 'alarm' ? 'alarm' : 'lab'}" x="${W - m.r}" y="${y(th.v) - 8}" direction="rtl" text-anchor="start">${esc(th.label)} \u2068${th.v}${K.unit}\u2069</text>`;
+        /* side: 'left' يضع العنوان في بداية المحور إن كان المنحنى يعبر الخط قرب نهايته */
+        const thLeft = th.side === 'left';
+        g += `<text class="${th.tone === 'alarm' ? 'alarm' : 'lab'}" x="${thLeft ? m.l + 6 : W - m.r}" y="${y(th.v) - 8}" direction="rtl" text-anchor="${thLeft ? 'end' : 'start'}">${esc(th.label)} \u2068${th.v}${K.unit}\u2069</text>`;
       }
       const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('');
       g += `<path d="${line}L${x(maxX)} ${y(K.yMin)}L${x(0)} ${y(K.yMin)}Z" fill="${LINE}" opacity=".1"/>`;
@@ -281,6 +290,7 @@
     chartObs = new ResizeObserver(draw);
     chartObs.observe(svg);
     draw();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw).catch(() => {});
   }
 
   /* ---------- الأقسام ---------- */
@@ -427,7 +437,7 @@
 
   function records(p) {
     const R = CS.records;
-    const day = (d) => `${Number(String(d).split('/')[1]) || esc(d)} ${esc(R.month)}`;
+    const day = (d) => esc(C.dayMonth(d, R.month));
     const money = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n).toLocaleString('en-US')}`;
     const bank = arr(p.bank).map((r) => `<tr><td class="t">${day(r.d)}</td><td>${tx(r.desc)}</td><td class="num t ${r.amt > 0 ? 'pos' : 'neg'}">${money(r.amt)}</td></tr>`).join('');
     const calls = arr(p.calls).map((r) => `<tr><td class="hm">${tx(r.t)}</td><td>${tx(r.who)}</td><td>${tx(r.dir)}</td><td class="t">${esc(r.dur)}</td></tr>`).join('');

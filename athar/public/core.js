@@ -14,7 +14,8 @@
   const LEVELS = [
     { id: 'easy', label: 'مبتدئ', about: 'مشتبه بهم أقل وأدلة أقل، وكذبة واضحة تقود إلى الحل. بداية مناسبة لمن يلعب أول مرة.' },
     { id: 'medium', label: 'متوسط', about: 'دليل مضلِّل واحد على الأقل، ويحتاج الحل قراءة سجل أو منحنى بعناية ومقارنته بروايات الأشخاص.' },
-    { id: 'hard', label: 'صعب', about: 'أكثر من دليل مضلِّل، والدليل الحاسم لا يظهر إلا بربط مصدرين أو أكثر.' }
+    { id: 'hard', label: 'صعب', about: 'أكثر من دليل مضلِّل، والدليل الحاسم لا يظهر إلا بربط مصدرين أو أكثر.' },
+    { id: 'expert', label: 'خبير', about: 'ستة مشتبه بهم، وأكاذيب نصفها صحيح، وأكثر من شخص يبدو مذنباً. الحل يحتاج استنتاجاً من منحنى وربط ثلاثة مصادر أو أكثر.' }
   ];
 
   /* ترتيب أوقات اليوم: ما قبل ساعة البداية (الظهر افتراضياً) يُعد بعد منتصف الليل.
@@ -55,6 +56,15 @@
       if (DAY_PART.test(s.slice(at + all.length))) return `${pre}${hour12(h)}:${mm}`;
       return `${pre}${hour12(h)}:${mm}${NBSP}${h < 12 ? 'ص' : 'م'}`;
     });
+  }
+
+  const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  /* «12/03» ← «3 ديسمبر». يأخذ الشهر من التاريخ نفسه، وإلا استعمل الشهر الاحتياطي */
+  function dayMonth(d, fallback) {
+    const m = /^(\d{1,2})\/(\d{1,2})$/.exec(String(d == null ? '' : d).trim());
+    if (!m) return String(d == null ? '' : d);
+    const month = MONTHS[Number(m[1]) - 1] || fallback || '';
+    return `${Number(m[2])} ${month}`.trim();
   }
 
   function formatClock(sec) {
@@ -261,7 +271,7 @@
   }
 
   return {
-    ITERATIONS, RULES, LEVELS, timeKey, to12, times12, normalizeDigits, formatClock, sha256hex, partHash,
+    ITERATIONS, RULES, LEVELS, timeKey, to12, times12, dayMonth, normalizeDigits, formatClock, sha256hex, partHash,
     sealSolution, openDebrief, checkVerdict, verdictDelta, rankFor, shuffled,
     defaultState, mergeState, isUnlocked, collectFacts, countAllFacts, toB64, fromB64
   };
