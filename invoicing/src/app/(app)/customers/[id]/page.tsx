@@ -35,6 +35,7 @@ export default async function CustomerPage({ params, searchParams }: {
         title={customer.name_ar}
         subtitle={<span className="flex gap-2"><Badge tone="blue">{CUSTOMER_TYPE[customer.type]}</Badge>{customer.vat_number && <span className="num">ر.ض {customer.vat_number}</span>}</span>}
         actions={<>
+          <Link href={`/customers/${id}/statement`} className="btn-secondary">كشف حساب</Link>
           <Link href={`/quotes/new?customer=${id}`} className="btn-secondary">عرض سعر جديد</Link>
           <Link href={`/invoices/new?customer=${id}`} className="btn-primary">فاتورة جديدة</Link>
         </>}

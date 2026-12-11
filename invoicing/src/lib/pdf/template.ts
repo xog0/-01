@@ -265,6 +265,7 @@ function wrap(fonts: string, docTitle: string, body: string, opts: RenderOptions
 export interface StatementLine {
   entry_date: string;
   doc_type: "opening" | "invoice" | "payment" | "credit_note";
+  doc_id?: string | null;
   doc_number: string | null;
   description: string | null;
   debit: number;
