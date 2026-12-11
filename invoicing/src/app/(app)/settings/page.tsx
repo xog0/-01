@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/auth";
 import { Field, Flash, PageHeader } from "@/components/ui";
 import { getSettings } from "@/lib/documents";
 import { logoDataUrl } from "@/lib/pdf/load";
-import { removeLogo, saveCompany, uploadLogo } from "./actions";
+import { removeLogo, saveCompany, saveReminders, uploadLogo } from "./actions";
 
 export const metadata = { title: "الإعدادات" };
 
@@ -68,6 +68,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
 
         <button className="btn-primary">حفظ الإعدادات</button>
+      </form>
+
+      <form action={saveReminders} className="card mt-8 grid gap-4 p-6 md:grid-cols-2">
+        <div className="md:col-span-2">
+          <h2 className="font-semibold">التذكير التلقائي بالدفع</h2>
+          <p className="text-sm text-slate-500">يُرسل بالبريد يوميًا (6:00 صباحًا بتوقيت الرياض) لعملاء الفواتير غير المدفوعة. يمكن إيقافه لعميل معيّن من صفحة العميل.</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="reminders_enabled" defaultChecked={s.reminders_enabled} className="h-4 w-4" /> تفعيل التذكيرات</label>
+        <Field label="تذكير قبل الاستحقاق بـ (أيام، 0 = بدون)"><input name="reminder_days_before" type="number" min={0} max={60} defaultValue={s.reminder_days_before} className="input num" /></Field>
+        <Field label="تذكيرات بعد الاستحقاق (أيام مفصولة بفواصل)"><input name="reminder_days_after" defaultValue={(s.reminder_days_after ?? []).join(", ")} placeholder="3, 7, 14" className="input num" dir="ltr" /></Field>
+        <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="reminder_on_due_date" defaultChecked={s.reminder_on_due_date} className="h-4 w-4" /> تذكير في يوم الاستحقاق نفسه</label>
+        <div><button className="btn-primary">حفظ إعدادات التذكير</button></div>
       </form>
     </>
   );

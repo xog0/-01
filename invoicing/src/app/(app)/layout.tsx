@@ -7,6 +7,8 @@ const MAIN: NavItem[] = [
   { href: "/invoices", label: "الفواتير", icon: "▤" },
   { href: "/credit-notes", label: "الإشعارات الدائنة", icon: "↺" },
   { href: "/payments", label: "الدفعات", icon: "﷼" },
+  { href: "/recurring", label: "الفواتير المتكررة", icon: "⟳" },
+  { href: "/reports", label: "التقارير", icon: "▥" },
   { href: "/customers", label: "العملاء", icon: "☺" },
   { href: "/products", label: "المنتجات", icon: "▣" },
 ];

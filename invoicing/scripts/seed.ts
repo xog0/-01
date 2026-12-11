@@ -134,6 +134,18 @@ async function main() {
 
   await seedPayments({ sara, khalid }, { inv1, inv2, inv3 });
 
+  // المرحلة 3: قالب فاتورة شهرية (تُنشأ كمسودة أول كل شهر)
+  const rec = await sara.from("recurring_invoices").select("id").limit(1);
+  if (!rec.error) {
+    console.log("• فاتورة متكررة");
+    const now = new Date();
+    const firstNext = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+    must(await sara.from("recurring_invoices").insert({
+      title: "توريد مياه شهري للمكاتب", customer_id: customers[0].id, frequency: "monthly", start_date: firstNext,
+      due_days: 15, auto_send: false, items: [item(products[6], 30)], notes: "توريد شهري حسب العقد",
+    }), "قالب متكرر");
+  }
+
   console.log("\n✓ تمت البيانات التجريبية. الدخول:");
   for (const u of USERS) console.log(`  ${u.role === "admin" ? "مدير " : "مندوب"}  ${u.email}  /  ${PASSWORD}`);
 }

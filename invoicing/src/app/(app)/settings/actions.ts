@@ -58,3 +58,22 @@ export async function removeLogo() {
   if (old?.logo_path) await supabase.storage.from("logos").remove([old.logo_path]);
   redirect(withMessage("/settings", "ok", "تم حذف الشعار"));
 }
+
+const remindersSchema = z.object({
+  reminders_enabled: z.preprocess((v) => v === "on", z.boolean()),
+  reminder_days_before: z.coerce.number().int().min(0, "أيام التذكير المسبق بين 0 و60").max(60, "أيام التذكير المسبق بين 0 و60"),
+  reminder_on_due_date: z.preprocess((v) => v === "on", z.boolean()),
+  reminder_days_after: z.string().trim()
+    .transform((v) => (v === "" ? [] : v.split(/[،,\s]+/).filter(Boolean).map(Number)))
+    .refine((a) => a.length <= 10 && a.every((n) => Number.isInteger(n) && n >= 1 && n <= 365), "أيام ما بعد الاستحقاق: أرقام من 1 إلى 365 مفصولة بفواصل (10 كحد أقصى)")
+    .transform((a) => [...new Set(a)].sort((x, y) => x - y)),
+});
+
+export async function saveReminders(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const parsed = remindersSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect(withMessage("/settings", "error", parsed.error.issues[0].message));
+  const { error } = await supabase.from("company_settings").update(parsed.data).eq("id", true);
+  if (error) redirect(withMessage("/settings", "error", dbError(error)));
+  redirect(withMessage("/settings", "ok", "تم حفظ إعدادات التذكير"));
+}
