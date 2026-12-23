@@ -14,6 +14,21 @@
      ============================================================ -->
 
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTExIDEzaDEwbC01IDE2eiIgZmlsbD0iI0E5NjQwRiIvPjxwYXRoIGQ9Ik04IDVoMTZsNSA4LTEzIDE2TDMgMTN6IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQzQ2NDAiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTMgMTNoMjZNOCA1bDMgOE0yNCA1bC0zIDhNMTEgMTNsNSAxNk0yMSAxM2wtNSAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUM0NjQwIiBzdHJva2Utd2lkdGg9IjEuMSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==">
+<!-- ============================================================
+     إعلانات جوجل — تتبّع الإحالات الناجحة
+     ------------------------------------------------------------
+     ضع معرّف الحساب ورمزَي الإحالة في ثلاثة مواضع معلَّمة بـ ضع-هنا
+     (موضع واحد هنا، وموضعان في الجافاسكربت أسفل الصفحة).
+     التتبّع معطّل تلقائياً ما دامت القيم لم تُملأ، ولا يؤثر على الموقع.
+     ============================================================ -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=ضع-هنا-AW-XXXXXXXXXX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){ dataLayer.push(arguments); }
+  gtag('js', new Date());
+  gtag('config', 'ضع-هنا-AW-XXXXXXXXXX');
+</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Almarai:wght@300;400;700;800&display=swap" rel="stylesheet">
@@ -834,6 +849,31 @@
       apply();
       if (!open) grid.scrollIntoView({ block: 'start' });
     });
+  })();
+
+  // ===== إعلانات جوجل: تسجيل إحالة ناجحة عند التواصل =====
+  (function () {
+    // ضع-هنا: معرّف الحساب ورمز كل إحالة، من إعلانات جوجل
+    const ADS = {
+      whatsapp: 'AW-XXXXXXXXXX/XXXXXXXXXXXXXXXXXXX',
+      call:     'AW-XXXXXXXXXX/XXXXXXXXXXXXXXXXXXX'
+    };
+
+    // ما دامت القيم لم تُملأ، لا يُرسل شيء
+    const ready = id => typeof gtag === 'function' && id && !/^AW-X/.test(id);
+
+    document.addEventListener('click', function (e) {
+      const link = e.target.closest('a[href]');
+      if (!link) return;
+
+      const href = link.getAttribute('href') || '';
+      let id = null;
+      if (href.indexOf('wa.me/') > -1)       id = ADS.whatsapp;
+      else if (href.indexOf('tel:') === 0)   id = ADS.call;
+      if (!ready(id)) return;
+
+      gtag('event', 'conversion', { send_to: id, value: 1, currency: 'SAR' });
+    }, true);
   })();
 
   // زر واتساب: يحمل نص الطلب الذي كتبه الزائر
