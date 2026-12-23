@@ -17,16 +17,16 @@
 <!-- ============================================================
      إعلانات جوجل — تتبّع الإحالات الناجحة
      ------------------------------------------------------------
-     ضع معرّف الحساب ورمزَي الإحالة في ثلاثة مواضع معلَّمة بـ ضع-هنا
-     (موضع واحد هنا، وموضعان في الجافاسكربت أسفل الصفحة).
-     التتبّع معطّل تلقائياً ما دامت القيم لم تُملأ، ولا يؤثر على الموقع.
+     معرّف الحساب AW-16773505585 مثبّت. بقي رمز كل إحالة (conversion label)
+     في الجافاسكربت أسفل الصفحة — انظر GOOGLE-ADS.md.
+     تسجيل الإحالات معطّل حتى يوضع رمز صحيح، ولا يؤثر على الموقع.
      ============================================================ -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=ضع-هنا-AW-XXXXXXXXXX"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-16773505585"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){ dataLayer.push(arguments); }
   gtag('js', new Date());
-  gtag('config', 'ضع-هنا-AW-XXXXXXXXXX');
+  gtag('config', 'AW-16773505585');
 </script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -853,14 +853,16 @@
 
   // ===== إعلانات جوجل: تسجيل إحالة ناجحة عند التواصل =====
   (function () {
-    // ضع-هنا: معرّف الحساب ورمز كل إحالة، من إعلانات جوجل
+    // ضع-هنا: رمز كل إحالة (conversion label) بعد الشرطة المائلة
     const ADS = {
-      whatsapp: 'AW-XXXXXXXXXX/XXXXXXXXXXXXXXXXXXX',
-      call:     'AW-XXXXXXXXXX/XXXXXXXXXXXXXXXXXXX'
+      whatsapp: 'AW-16773505585/ضع-رمز-إحالة-واتساب',
+      call:     'AW-16773505585/ضع-رمز-إحالة-الاتصال'
     };
 
-    // ما دامت القيم لم تُملأ، لا يُرسل شيء
-    const ready = id => typeof gtag === 'function' && id && !/^AW-X/.test(id);
+    // لا يُرسل شيء إلا برمز إحالة حقيقي — صيغته حروف وأرقام بعد الشرطة
+    const ready = id => typeof gtag === 'function'
+      && /^AW-\d+\/[A-Za-z0-9_-]{10,}$/.test(id)
+      && !/X{4,}/.test(id);
 
     document.addEventListener('click', function (e) {
       const link = e.target.closest('a[href]');
