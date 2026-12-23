@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>جارٍ فتح واتساب — جمانة الذهبية</title>
+<meta name="robots" content="noindex, nofollow">
+
+<!-- ============================================================
+     صفحة تحويل إلى واتساب.
+     وظيفتها: تسجيل الإحالة الناجحة في إعلانات جوجل لحظة الضغط،
+     ثم التحويل إلى محادثة واتساب فوراً.
+     قاعدة الرابط في إعلانات جوجل: يساوي
+       https://goldenjumanah.com/whatsapp.html
+     ============================================================ -->
+
+<script async id="gtagjs" src="https://www.googletagmanager.com/gtag/js?id=AW-16773505585"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){ dataLayer.push(arguments); }
+  gtag('js', new Date());
+  gtag('config', 'AW-16773505585');
+</script>
+
+<style>
+  :root{ --glass-d:#123430; --edge:#8FB5AC; --wa:#1FA855; }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background:var(--glass-d); color:#EDF1EF; text-align:center; padding:24px;
+    font-family:'Segoe UI',Tahoma,system-ui,sans-serif; line-height:1.9;
+  }
+  .box{max-width:340px;}
+  .mark{width:52px; height:52px; margin:0 auto 20px;}
+  h1{font-size:1.15rem; font-weight:700; margin-bottom:8px; color:#fff;}
+  p{font-size:.9rem; color:var(--edge); margin-bottom:22px;}
+  .go{
+    display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    background:var(--wa); color:#fff; text-decoration:none;
+    padding:14px 26px; border-radius:3px; font-weight:700; font-size:1rem;
+  }
+  .dots span{
+    display:inline-block; width:7px; height:7px; margin:0 3px; border-radius:50%;
+    background:var(--edge); animation:b 1.2s infinite ease-in-out both;
+  }
+  .dots span:nth-child(2){animation-delay:.15s;}
+  .dots span:nth-child(3){animation-delay:.3s;}
+  @keyframes b{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+  @media (prefers-reduced-motion:reduce){ .dots span{animation:none; opacity:.6;} }
+</style>
+</head>
+<body>
+  <div class="box">
+    <svg class="mark" viewBox="0 0 32 32" role="img" aria-label="شعار مؤسسة جمانة الذهبية للزجاج السيكوريت">
+      <path d="M11 13h10l-5 16z" fill="#D08C2A"/>
+      <path d="M8 5h16l5 8-13 16L3 13z" fill="none" stroke="#8FB5AC" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M3 13h26M8 5l3 8M24 5l-3 8M11 13l5 16M21 13l-5 16" fill="none" stroke="#8FB5AC" stroke-width="1.1" stroke-linejoin="round"/>
+    </svg>
+
+    <h1>جارٍ فتح واتساب…</h1>
+    <p class="dots"><span></span><span></span><span></span></p>
+
+    <a class="go" id="go" href="https://wa.me/966554594581">
+      <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+        <path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2z"/>
+      </svg>
+      افتح المحادثة
+    </a>
+    <p style="margin:18px 0 0"><a href="/" style="color:var(--edge); font-size:.82rem;">رجوع إلى الموقع</a></p>
+  </div>
+
+<noscript><meta http-equiv="refresh" content="0;url=https://wa.me/966554594581"></noscript>
+<script>
+  (function () {
+    var NUMBER = '966554594581';
+    var DEFAULT_MSG = 'السلام عليكم، أرغب في طلب معاينة وعرض سعر.';
+
+    var text = DEFAULT_MSG;
+    try {
+      var t = new URLSearchParams(location.search).get('text');
+      if (t && t.trim()) text = t.trim();
+    } catch (e) {}
+
+    var target = 'https://wa.me/' + NUMBER + '?text=' + encodeURIComponent(text);
+    document.getElementById('go').href = target;
+
+    // ننتظر وسم جوجل حتى يسجّل الإحالة، ثم نحوّل — وبسقف زمني لئلا ينتظر الزائر
+    var done = false;
+    function go() { if (done) return; done = true; location.replace(target); }
+
+    var tag = document.getElementById('gtagjs');
+    if (tag) tag.addEventListener('load', function () { setTimeout(go, 350); });
+    setTimeout(go, 2000);
+  })();
+</script>
+</body>
+</html>
