@@ -1,0 +1,17 @@
+# إعدادات النشر على Netlify
+[build]
+  command = "bash tools/build-site.sh"
+  publish = "site"
+
+# ترويسات أمان وتخزين مؤقت
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# الصور والشعار لا تتغيّر — خزّنها سنة في متصفح الزائر
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
