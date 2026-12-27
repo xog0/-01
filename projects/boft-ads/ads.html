@@ -1,0 +1,138 @@
+<!doctype html><meta charset=utf-8><style>@font-face{font-family:Changa;src:url(assets/Changa.ttf);font-weight:200 800}@font-face{font-family:Outfit;src:url(assets/Outfit.ttf);font-weight:100 900}body{margin:0;background:#000}</style><canvas id=c width=1920 height=1080></canvas>
+<script src=lib.js></script><script>
+const D=20,M2='#5a1a32',Y2='#ffe465',K2='#eec3e1';
+const L=(s,x,y,z,c,o)=>txt(s,x,y,z,c,o),O={f:'Outfit',w:900};
+function pop(d,x,y,f,o={}){if(d<=0)return;const k=spring(d,o.f||11,o.d||8);A(pr(d,0,.08),()=>at(x+(1-k)*(o.dx||0),y+(1-k)*(o.dy||0),o.z?k:1+.06*wob(d),o.z?k:1-.09*wob(d),o.r||0,f))}
+function slam(d,x,y,f,z=2.6){if(d<=-.1)return;const e=eo(pr(d,-.1,0)),s=lerp(z,1,e);A(e*1.5,()=>at(x,y,s*(1+.08*wob(d)),s*(1-.12*wob(d)),0,f))}
+function sh(t,a=18){const e=t<0?0:Math.exp(-t*7)*a;g.translate(Math.sin(t*95)*e,Math.cos(t*83)*e)}
+function clipDraw(path,f){g.save();g.beginPath();path();g.clip();f();g.restore()}
+function burger(im,cx,base,s,o={}){if(o.sh!==0)shadow(cx,base-4,im.width*s*.47,30,o.sh||.45);at(cx,base,s*(1+(o.sq||0)*.5),s*(1-(o.sq||0)),o.r||0,()=>g.drawImage(im,-im.width/2,-im.height+4))}
+const crumbs=(t,x,y,n,seed,v=900)=>{if(t<0||t>1.3)return;for(let i=0;i<n;i++){const a=rnd(seed+i)*TAU,q=(1-Math.exp(-3*t))/3,sp=v*(.5+rnd(seed+i+40)*1.6),s=7+rnd(seed+i+80)*20;A(1-pr(t,.8,1.3),()=>at(x+Math.cos(a)*sp*q,y+Math.sin(a)*sp*q*.8+900*t*t-200*t,1,1,a+t*9,()=>{g.fillStyle=['#d98b2b','#b8651a','#f0b050'][i%3];g.beginPath();for(let k=0;k<7;k++){const b=k/7*TAU,R=s*(.65+.5*rnd(seed+i*7+k));g.lineTo(Math.cos(b)*R,Math.sin(b)*R)}g.fill()}))}};
+const pepper=(t,n)=>{for(let i=0;i<n;i++){const x=rnd(i+3)*1130,sp=90+rnd(i+9)*160,y=((rnd(i+5)*1200+t*sp)%1200)-60,s=4+rnd(i+1)*9;at(x,y,1,.7,t*(rnd(i)-.5)*5+i,()=>{g.fillStyle='rgba(40,14,20,.8)';g.beginPath();for(let k=0;k<6;k++){const b=k/6*TAU,R=s*(.6+.6*rnd(i*6+k));g.lineTo(Math.cos(b)*R,Math.sin(b)*R)}g.fill()})}};
+
+// ================= A : triple
+const bA=.625;
+const rowsWipe=(p,f)=>clipDraw(()=>{for(let i=0;i<3;i++){const e=eio(cl((p-i*.14)/.72));if(i%2)g.rect(0,i*360,W*e,361);else g.rect(W-W*e,i*360,W*e,361)}},f);
+const HX=575,HS=.87,HB=1010; // hero burger pose
+const cuts=[640,815]; // png y between tiers
+function A1(t){ // t may be negative (loop lead-in)
+  g.fillStyle=M;g.fillRect(0,0,W,H);
+  const cols=[Y,K,CR],w=['واحد','اثنين','ثلاثة'],im=I.triple,land=[0,1.25,2.5],m=eio(pr(t,3.75,4.375));
+  g.save();for(const q of land)if(t>=q&&t<q+.6)sh(t-q,14);
+  if(m>0){g.save();g.globalAlpha=m;g.fillStyle=K;g.fillRect(0,0,W,H);g.restore()}
+  for(let i=0;i<3;i++){const d=t-land[i],e=i==0&&t<0?1:eo(pr(d,-.28,0));if(e<=0)continue;const y=i*360,dir=i%2?1:-1;
+    // word plate
+    const px=1180+(1-e)*dir*-0+(1-e)*900+m*900;g.fillStyle=cols[i];g.fillRect(px,y,W,360.5);
+    if(i==0&&t<0)L(w[i],px+370,y+178,228,M);else at(px+370,y+178,1+.1*wob(d),1-.16*wob(d),0,()=>L(w[i],0,0,228,M));
+    // photo strip morphing into its slice of the hero burger
+    const S0=1.5,cxs=lerp(470,790,pr(t,land[i]-1,4.6)),cys=[592,752,868][i];
+    const s=lerp(S0,HS,m),ox=lerp(590-cxs*S0,HX-im.width*HS/2,m)-(1-e)*1300,oy=lerp(y+180-cys*S0,HB-im.height*HS,m);
+    const hy=[-200,HB-(im.height-cuts[0])*HS,HB-(im.height-cuts[1])*HS,1300];
+    g.save();g.beginPath();g.rect(lerp(0,-100,m)-(1-e)*1300,lerp(y,hy[i],m),lerp(1180,1400,m),lerp(360.5,hy[i+1]-hy[i]+.6,m));g.clip();
+    g.drawImage(im,ox,oy,im.width*s,im.height*s);g.restore()}
+  if(m<=0){g.fillStyle=M;for(let i=1;i<3;i++)g.fillRect(0,i*360-6,W,12)}
+  g.restore()}
+function A2(t){const d=t-4.375,sw=t-7.5;bg(K,K2,.8,t);
+  const im=I.triple;g.save();sh(d,30);pepper(t,22);ring(d,HX,620,M,1500);
+  const sq=.22*Math.exp(-6*d)*Math.cos(19*d);burger(im,HX,HB,HS+.02*pr(t,5,10)+.008*beatN(t,bA),{sq});steam(t,HX,200,.6*pr(d,.5,1.2));g.restore();
+  const o=pr(t,7.3,7.5);
+  if(o<1)A(1-o,()=>{g.save();g.translate(o*300,0);pop(t-5,1525,300,()=>L('ثلاثة أضعاف',0,0,190,M,{max:670}),{dx:500});slam(t-5.625,1530,610,()=>L('المزاج',0,0,340,M,{sh:Y,shx:12,max:650}));g.restore()});
+  pop(sw,1530,255,()=>L('تربل',0,0,330,M),{dx:500});pop(sw-.3125,1530,565,()=>L('بيبر جام برجر',0,0,190,M,{max:660}),{dx:500});pop(sw-.625,1530,750,()=>L('Triple Pepper Jam Burger',0,0,80,M,{f:'Outfit',max:660}),{dx:400})}
+const beatN=(t,b)=>{const p=((t%b)+b)%b;return Math.exp(-p*8)};
+function A3(t){const d=t-10;bg(Y,Y2,.8,t);const k=spring(d-.05,8,6);
+  g.save();sh(t-10.625,24);burger(I.triple,1400+(1-k)*900,1015,.80+.008*beatN(t,bA),{r:(1-k)*.3});
+  ring(t-10.625,520,400,M,1100);slam(t-10.625,500,300,()=>L('27',0,0,600,M,O),2.2);
+  pop(t-11.25,500,640,()=>L('ريال',0,0,210,M),{dy:200});g.restore();
+  const z=t-12.5;if(z>0)at(500,915,spring(z,10,7)*(1+.035*beatN(t,bA)),spring(z,10,7)*(1+.035*beatN(t,bA)),0,()=>pill('اطلبه الآن',0,0,140,M,Y))}
+function A4(t){const d=t-15,c=[Y,K,M];g.fillStyle=M;g.fillRect(0,0,W,H);
+  for(let i=0;i<3;i++){g.fillStyle=c[i];g.fillRect(0,i*360,W,361)}
+  slam(d-.3125,960,180,()=>img(I.logoM,0,0,290/I.logo.height),1.5);
+  pop(d-.625,960,540,()=>L('BURGER WITH ATTITUDE',0,0,150,M,{...O,max:1700}),{dx:-700});
+  const z=1+.03*beatN(t,bA);pop(d-1.25,960,895,()=>at(0,0,z,z,0,()=>L('اطلبه الآن',0,0,230,Y)),{dx:700})}
+const adA=t=>{const S=[[0,A1],[4.375,A2],[10,A3],[15,A4],[20,x=>A1(x-20)]];seq(t,S,(p,f)=>rowsWipe(p,f),{4.375:0,10:.42,15:.42,20:.5})};
+function seq(t,S,w,len){let i=0;while(i<S.length-2&&t>=S[i+1][0])i++;S[i][1](t);const n=S[i+1],l=len[n[0]];if(l&&t>n[0]-l)w((t-n[0]+l)/l,()=>n[1](t),n[0])}
+
+// ================= B : the switch
+const bB=5/9,B=n=>n*bB;
+// k: 0 knob on the right, 1 knob on the left
+function toggle(cx,cy,w,h,k,track,knob,label,o={}){const r=h/2-20,x=cx+lerp(1,-1,k)*(w/2-h/2);
+  rr(cx-w/2+12,cy-h/2+16,w,h,h/2,'rgba(67,16,34,.22)');rr(cx-w/2,cy-h/2,w,h,h/2,track);g.save();rr(cx-w/2,cy-h/2,w,h,h/2);g.clip();label&&label(cx,cy,w,h);g.restore();
+  g.fillStyle=o.kc||CR;g.beginPath();g.arc(x,cy,r,0,TAU);g.fill();g.save();g.translate(x,cy);knob(r);g.restore();return x}
+const TG=[960,650,1300,460];
+function moodKnob(k,spin){return r=>{const im=k<.5?I.crusty:I.chicken,s=r*2.42/im.width;at(0,-8,s*Math.max(.04,Math.abs(Math.cos(pr(k,.3,.7)*Math.PI))),s*(1+.0*spin),0,()=>img(im,0,0))}}
+const flip=t=>{ // hesitation, then the flip
+  let k=.16*Math.sin(Math.PI*pr(t,B(2)-.15,B(2)+.35))+.22*Math.sin(Math.PI*pr(t,B(4)-.15,B(4)+.4));const q=t-B(6)+.18;if(q>0)k=q<.2?ei(q/.2)*1:1+.05*wob(q-.2,20,8);return k};
+function moodLabel(k){return(cx,cy,w,h)=>{A(1-pr(k,.35,.5),()=>L('لحم',cx-w*.18,cy-10,230,Y));A(pr(k,.5,.65),()=>L('تشيكن',cx+w*.17,cy-10,230,M))}}
+function B1(t){bg(K,K2,.8,t);band(1040,40,K,M,t,1);const k=flip(t);
+  L('وش مزاجك اليوم؟',960,190+6*Math.sin(t*Math.PI*1.8),215,M);
+  const z=1+.012*beatN(t,bB)+.05*wob(t-B(6),24,7);
+  at(TG[0],TG[1],z,z,-.0,()=>toggle(0,0,TG[2],TG[3],k,mix(M,Y,pr(k,.35,.65)),moodKnob(cl(k),0),moodLabel(k)));
+  if(t>B(6)){const x=TG[0]-(TG[2]/2-TG[3]/2);crumbs(t-B(6)-.02,x,TG[1],34,11,1000)}}
+function B2(t){const d=t-B(8);const mac=t>=B(10)&&t<B(12);
+  if(mac){const e=t-B(10),im=I.chicken,h2=t>=B(11),w=(h2?900:1080)-60*e,hh=w*9/16,cx=h2?980:560,cy=600;
+    g.fillStyle=Y;g.fillRect(0,0,W,H);g.save();sh(t-(h2?B(11):B(10)),26);g.drawImage(im,cl(cx-w/2,20,im.width-w-20),cy-hh/2,w,hh,-40,-24,W+80,H+48);g.restore();crumbs(t-(h2?B(11):B(10)),960,540,46,h2?90:50,1500);return}
+  bg(Y,Y2,.8,t);band(1040,40,Y,M,t,1);const late=t>=B(12),e=late?t-B(12):d,k=late?1:spring(d,8,6);
+  const cx=late?590:lerp(TG[0]-(TG[2]/2-TG[3]/2),960,cl(k));
+  g.save();if(late)sh(e,16);burger(I.chicken,cx,late?985:lerp(TG[1]+165,1000,cl(k)),late?.76+.006*beatN(t,bB):lerp(.32,.90,k),{sq:late?.1*Math.exp(-6*e)*Math.cos(20*e):0});g.restore();
+  if(late){pop(e-.02,1520,300,()=>L('للي مزاجه',0,0,215,M,{max:700}),{dx:500});slam(t-B(13),1520,620,()=>L('تشيكن',0,0,340,M,{sh:K,shx:12,max:720}))}
+  crumbs(d,960,560,30,33,1200)}
+function B3(t){const d=t-B(16);bg(M,M2,.5,t);band(1040,40,M,K,t,1);
+  const k=spring(d-.05,8,6);const gl=g.createRadialGradient(560,560,0,560,560,720);gl.addColorStop(0,'rgba(255,190,90,.30)');gl.addColorStop(1,'rgba(255,190,90,0)');g.fillStyle=gl;g.fillRect(0,0,1400,H);
+  burger(I.chicken,565-(1-k)*900,985,.73+.006*beatN(t,bB),{r:(1-k)*-.3,sh:.7});steam(t,565,230,.5);
+  pop(t-B(17),1500,195,()=>L('أوريجنال',0,0,230,Y,{max:740}),{dx:500});pop(t-B(17.5),1500,410,()=>L('تشيكن برجر',0,0,190,CR,{max:740}),{dx:500});pop(t-B(18),1500,570,()=>L('Original Chicken Burger',0,0,72,K,{f:'Outfit',max:720}),{dx:400});
+  const q=t-B(19);if(q>0){const z=spring(q,9,7),kk=1-eio(pr(t,B(20)-.12,B(20)+.1)),hit=t-B(20);const zz=z*(1+.10*Math.exp(-5*Math.max(0,hit))*Math.cos(18*Math.max(0,hit))*(hit>0));
+    ring(hit,1660,805,Y,700);
+    at(1500,805,zz,zz,0,()=>toggle(0,0,760,300,kk,mix(K,Y,1-kk),r=>{if(kk<.5)L('24',0,4,158,Y,O)},(cx,cy)=>A(1-pr(kk,.1,.5),()=>L('ريال',cx-140,cy-8,185,M)),{kc:M}))}}
+function B4(t){const d=t-B(24),out=eio(pr(t,B(32)-.1,B(32)+.45));bg(K,K2,.8,t);band(1040,40,K,M,t,1);
+  const ls=290/I.logo.height;if(out<1)A(1-out,()=>slam(d-B(1),960,205-out*300,()=>img(I.logoM,0,0,ls),1.6));
+  const ti=spring(t-B(33)+.1,10,8);if(t>B(33)-.1)L('وش مزاجك اليوم؟',960,190-(1-ti)*320+6*Math.sin((t-20)*Math.PI*1.8)*cl(ti),215,M);
+  // knob: arrives left with the CTA, then rolls home to the right for the loop
+  const q=t-B(34)+.2,k=q<0?1:q<.2?1-ei(q/.2):-.05*wob(q-.2,20,8);const z=(d<.6?spring(d-.02,9,7):1)*(1+(t<B(32)?.022:.012)*beatN(t,bB));
+  const cta=1-pr(t,B(33),B(33.25)),lb=pr(t,B(33.25),B(33.5));
+  at(TG[0],TG[1],z,z,0,()=>toggle(0,0,TG[2],TG[3],k,mix(M,Y,pr(k,.35,.65)),moodKnob(cl(k),0),(cx,cy,w)=>{A(cta,()=>L('اطلبه الآن',cx+w*.17,cy-10,200,M,{max:760}));if(lb>0)A(lb,()=>moodLabel(k)(cx,cy,w))}));
+  if(d>B(2)&&out<1)A((1-out)*pr(d,B(2),B(2)+.15),()=>L('BURGER WITH ATTITUDE',960,955,92,M,O))}
+const circ=(x,y)=>(p,f)=>clipDraw(()=>g.arc(x,y,ei(p)*2050+eo(p)*0+190*pr(p,0,.05),0,TAU),f);
+const adB=t=>{const S=[[0,B1],[B(8),B2],[B(16),B3],[B(24),B4],[20,x=>B1(x-20)]];const at_={[B(8)]:[310,650],[B(16)]:[590,560],[B(24)]:[1730,805]};
+  seq(t,S,(p,f,n)=>circ(...at_[n])(p,f),{[B(8)]:.3,[B(16)]:.34,[B(24)]:.34,20:0})};
+
+// ================= C : can't choose — ring of panels
+const bC=5/11,C=n=>n*bC;const MENU=[['crusty','كريستي','سماش برجر','21',M,M2,Y,CR,K],['triple','تربل','بيبر جام برجر','27',K,K2,M,M,M],['chicken','أوريجنال','تشيكن برجر','24',Y,Y2,M,M,M]];
+const SLOT=[1580,960,340];
+function C0(t){bg(Y,Y2,.8,t);band(1040,40,Y,M,t,1);const h=t-C(8);
+  // shell-game shuffle: every 2 beats two burgers trade places
+  let pos=[0,1,2],swaps=[[0,1],[1,2],[0,2],[0,1]];const cur=[];for(let i=0;i<3;i++)cur[i]={x:SLOT[i],y:0,z:0};
+  let order=[0,1,2];for(let s=0;s<4;s++){const p=pr(t,C(s*2)+.05,C(s*2)+.05+C(1.35)),[a,b]=swaps[s];if(p<=0)break;const A_=order[a],B_=order[b],e=eio(p);
+    if(p<1){for(let i=0;i<3;i++)cur[order[i]]={x:SLOT[i],y:0,z:0};cur[A_]={x:lerp(SLOT[a],SLOT[b],e),y:-Math.sin(p*Math.PI)*150,z:-1};cur[B_]={x:lerp(SLOT[b],SLOT[a],e),y:Math.sin(p*Math.PI)*26,z:1};order=[...order];break}
+    [order[a],order[b]]=[order[b],order[a]];for(let i=0;i<3;i++)cur[order[i]]={x:SLOT[i],y:0,z:0}}
+  const out=ei(pr(t,C(8)-.18,C(8)));
+  [0,1,2].sort((a,b)=>cur[a].z-cur[b].z).forEach(i=>{const im=I[MENU[i][0]],c=cur[i],s=570/im.width*(1+.10*c.z);burger(im,c.x+(c.x-960)*out*1.6,985+c.y+out*(c.x==960?900:0),s*(1+.02*beatN(t,bC)),{sh:.4*(1-out)})});
+  if(h<-.1)L('تقدر تختار؟',960,230,310,M,{sh:K,shx:12});
+  else{A(pr(h,-.1,0),()=>{g.fillStyle=M;g.fillRect(0,0,W,H)});g.save();sh(h,26);band(0,60,M,K,t,2,-1);band(960,60,M,K,t,2);slam(h,960,520,()=>L('صعبة',0,0,640,Y,{sh:'rgba(0,0,0,.4)'}),2.4);g.restore()}}
+const Cn=(i,n)=>t=>{const m=MENU[i],d=t-C(n);bg(m[4],m[5],i?.8:.5,t);band(1040,40,m[4],i?M:K,t,1);const im=I[m[0]],k=spring(d+.12,8,6),s=(i==1?.80:.70);
+  const x=lerp(960,570,cl(k));burger(im,x,992,s*(1+.012*beatN(t,bC)),{sq:.12*Math.exp(-6*Math.max(0,d))*Math.cos(20*d),sh:i?.42:.7});
+  pop(d-.02,1500,185,()=>L(m[1],0,0,250,m[6],{max:740}),{dx:420});pop(d-C(.5),1500,400,()=>L(m[2],0,0,180,m[7],{max:740}),{dx:420});
+  const h=d-C(1.5);ring(h,1500,740,m[6],800);slam(h,1485,730,()=>{L(m[3],165,0,385,m[6],O);L('ريال',-235,42,148,m[7])},2.1)};
+function C4(t){const d=t-C(30),cols=[Y,K,CR];g.fillStyle=M;g.fillRect(0,0,W,H);
+  const tx=[1600,960,320];for(let i=0;i<3;i++){const e=spring(d-i*C(.5)+.1,8,7);g.fillStyle=cols[i];const y=230+(1-cl(e,0,1.05))*900;g.fillRect(tx[i]-320,y,640.5,1000);
+    const m=MENU[i],im=I[m[0]],b=1+.03*Math.max(0,beatN(t-i*bC,bC*3));at(0,y-230,1,1,0,()=>{burger(im,tx[i],660,500/im.width*b*(i==1?.9:1));L(m[1],tx[i],728,108,M);L(m[2],tx[i],853,80,M,{max:560});
+      const z=spring(d-C(2+i*.5),11,7);if(z>0.01)at(tx[i],980,z,z,0,()=>{rr(-205,-62,410,124,62,M);L(m[3],88,2,112,Y,O);L('ريال',-88,-2,82,CR)})})}
+  pop(d+.05,960,102,()=>L('اختر على مزاجك',0,0,155,Y),{dy:-250})}
+function C5(t){const d=t-C(38);bg(M,M2,.55,t);band(960,60,M,K,t,2);band(0,60,M,K,t,2,-1);
+  ring(d,960,380,Y,1200);slam(d,960,340,()=>img(I.logo,0,0,380/I.logo.height),1.6);pop(d-C(1),960,625,()=>L('BURGER WITH ATTITUDE',0,0,108,K,O),{dy:100});
+  const q=d-C(1.5);if(q>0){const z=spring(q,10,7)*(1+.04*beatN(t,bC));at(960,810,z,z,0,()=>pill('اطلب الآن',0,0,140,Y,M))}}
+const PAN=.34,CS=[[0,C0],[C(12),Cn(0,12)],[C(18),Cn(1,18)],[C(24),Cn(2,24)],[C(30),C4],[C(38),C5],[20,x=>C0(x-20)]];
+const adC=t=>{let i=0;while(i<5&&t>=CS[i+1][0])i++;const n=CS[i+1],p=pr(t,n[0]-PAN,n[0]);if(p<=0)return CS[i][1](t);
+  const e=eio(p)*W;clipDraw(()=>g.rect(e,0,W-e,H),()=>{g.translate(e,0);CS[i][1](t)});clipDraw(()=>g.rect(0,0,e,H),()=>{g.translate(e-W,0);n[1](t)})};
+
+const ADS={a:[adA,[[1.25,-.3,.15],[2.5,-.3,.15],[3.75,0,.95],[5,0,.15],[5.625,-.1,.1],[7.3,0,1],[9.55,0,1.8],[12.5,0,.2],[14.55,0,1.9],[19.45,0,.6]],[4.375]],
+ b:[adB,[[B(2),-.2,.4],[B(4),-.2,.4],[B(6),-.25,.6],[B(8),-.35,.5],[B(10),0,.3],[B(11),0,.3],[B(12),0,.2],[B(13),-.12,.1],[B(16),-.36,1.6],[B(20),-.2,.3],[B(24),-.36,1.1],[B(32),-.12,1.3]],[B(8),B(10),B(11),B(12)]],
+ c:[adC,[[0,0,C(8)-.0],[C(8),-.2,.2],...[12,18,24,30,38].flatMap(n=>[[C(n),-PAN-.02,.05,18],[C(n),0,1]]),[C(30),0,1.7],[20,-PAN-.02,0,18]],[]]};
+let FN,WIN,CUT;
+function frame(f,N=8){const t=f/30,n=WIN.reduce((m,[c,a,b,k])=>t>=c+a-.03&&t<=c+b?Math.max(m,k||N):m,1);out.globalAlpha=1;
+  for(let i=0;i<n;i++){let u=t+(i/n)*.55/30;for(const c of CUT)if(t<c-1e-9&&u>=c)u=c-1e-4;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.setLineDash([]);FN(u);out.globalAlpha=1/(i+1);out.drawImage(buf,0,0)}}
+window.ready=(async()=>{[FN,WIN,CUT]=ADS[new URLSearchParams(location.search).get('ad')];
+ await Promise.all(['800 50px Changa','800 50px Outfit','900 50px Outfit'].map(f=>document.fonts.load(f,'Aبو')));
+ for(const n of['crusty','triple','chicken','logo']){const m=new Image();m.src=`assets/${n}.png`;await m.decode();I[n]=await createImageBitmap(m)}
+ const o=new OffscreenCanvas(I.logo.width,I.logo.height),x=o.getContext('2d');x.drawImage(I.logo,0,0);x.globalCompositeOperation='source-in';x.fillStyle=M;x.fillRect(0,0,o.width,o.height);I.logoM=o;return true})();
+window.grab=(f,N)=>{frame(f,N);return cv.toDataURL('image/jpeg',.96).slice(23)};
+</script>
