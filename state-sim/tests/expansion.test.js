@@ -6,7 +6,7 @@ import { EVENTS, POSTS } from '../data.js';
 
 const game = (o = {}) => G.newGame({ mode: 'open', seed: 7, ...o });
 const calm = s => ({ ...s, event: null });
-const run = (s, n, plan = x => x) => { for (let i = 0; i < n && !s.over; i++) { if (s.event) s = G.choose(s, 0); s = G.nextMonth(plan(s)); } return s; };
+const run = (s, n, plan = x => x) => { for (let i = 0; i < n && !s.over; i++) { if (s.event) s = G.choose(s, 0); if (!s.over) s = G.nextMonth(plan(s)); } return s; };
 
 test('six ministries, each with a named minister and two distinct candidates', () => {
   for (let seed = 1; seed < 40; seed++) {
@@ -51,7 +51,7 @@ test('a chained event arrives after its delay and never at random', () => {
 
 test('two chained events due together both arrive, one per month', () => {
   const s = calm(game());
-  const [a, b] = EVENTS.filter(e => e.chained);
+  const [a, b] = EVENTS.filter(e => e.chained && e.id !== 'confidence');
   s.later = [a, b].map(e => ({ month: 1, fx: {}, post: 'economy', event: e.id }));
   const one = G.nextMonth(s), two = G.nextMonth({ ...one, event: null });
   assert.deepEqual([one.event.id, two.event.id], [a.id, b.id]);
@@ -64,8 +64,9 @@ test('content: at least 30 events, unique ids, no repeat within a year', () => {
     let s = game({ seed }); const last = {};
     while (s.month < 48 && !s.over) {
       if (s.event) {
-        assert.ok(last[s.event.id] === undefined || s.month - last[s.event.id] >= 12, s.event.id);
+        assert.ok(last[s.event.id] === undefined || s.event.id === 'confidence' || s.month - last[s.event.id] >= 12, s.event.id);
         last[s.event.id] = s.month; s = G.choose(s, 0);
+        if (s.over) break;
       }
       s = G.nextMonth(s);
     }

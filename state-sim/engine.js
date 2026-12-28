@@ -1,9 +1,9 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
-import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, NAMES, EVENTS, CITIZENS, approvalOf } from './data.js';
+import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, NAMES, EVENTS, CITIZENS, approvalOf } from './data.js';
 
-export const VERSION = 2;
-export const TERM = 24, VISION_MONTHS = 60, DEBT_LIMIT = 200, REPEAT_GAP = 13;
-const POST_IDS = Object.keys(POSTS);
+export const VERSION = 3;
+export const TERM = 24, VISION_MONTHS = 60, DEBT_LIMIT = 200, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6;
+const POST_IDS = Object.keys(POSTS), BLOC_IDS = Object.keys(BLOCS);
 const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
 const copy = s => structuredClone(s);
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -19,6 +19,12 @@ function rnd(s) {
 }
 const between = (s, a, b) => a + rnd(s) * (b - a);
 
+const freshPolitics = () => ({
+  blocs: Object.fromEntries(BLOC_IDS.map(k => [k, 50])), seats: Object.fromEntries(BLOC_IDS.map(k => [k, BLOCS[k].seats])),
+  laws: [], lawAt: -LAW_GAP, promises: [], plot: null,
+});
+const anyBloc = s => BLOC_IDS[Math.floor(rnd(s) * BLOC_IDS.length)];
+
 function makeMinister(s, easy = false) {
   const used = new Set([...Object.values(s.ministers), ...Object.values(s.pool).flat()].map(m => m.name));
   const free = NAMES.filter(n => !used.has(n));
@@ -29,6 +35,7 @@ function makeMinister(s, easy = false) {
     loyal: Math.round(between(s, easy ? 55 : 45, 80)),
     ambition: Math.round(between(s, 20, 90)),
     known: false,
+    bloc: anyBloc(s),
   };
 }
 
@@ -50,7 +57,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
     ministers: {}, pool: Object.fromEntries(POST_IDS.map(k => [k, []])), feud: null,
-    techs: [], research: null, points: 0, market: 0,
+    ...freshPolitics(), techs: [], research: null, points: 0, market: 0,
     event: null, seen: {}, later: [], news: [], mail: [], history: [], prev: null,
     lowMonths: 0, spoke: false, over: null,
   };
@@ -73,14 +80,15 @@ export function power(s, post) {
   return s.budget[post] * (1 - stolen) * (0.55 + m.skill / 125) * (s.feud?.includes(post) ? 0.75 : 1);
 }
 
-const tech = s => TECHS.filter(t => s.techs.includes(t.id));
-const mod = (s, k) => sum(tech(s).map(t => t.mods[k] ?? 0));
+/** Researched technologies and laws in force: both shift long-run levels. */
+const perks = s => [...TECHS.filter(t => s.techs.includes(t.id)), ...LAWS.filter(l => s.laws.includes(l.id))];
+const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0));
 
 export function forecast(s) {
   const m = s.metrics;
   const taxes = s.tax * (m.economy / 50) * (1 - m.corruption / 250);
   const resource = Math.max(0, RESOURCES[s.country.resource].income + s.market);
-  const research = sum(tech(s).map(t => t.income ?? 0));
+  const research = sum(perks(s).map(t => t.income ?? 0));
   const ministries = sum(POST_IDS.map(k => s.budget[k] * POSTS[k].cost));
   const interest = s.debt * 0.012;
   const fixed = 2;
@@ -93,15 +101,41 @@ export function alliance(s) {
   return a.length > 1 ? a : null;
 }
 
+/** Expected parliament vote on a law; each bloc splits by its support plus its stance. */
+export function votes(s, lawId) {
+  const law = LAWS.find(l => l.id === lawId);
+  const by = Object.fromEntries(BLOC_IDS.map(k => [k, Math.round(s.seats[k] * clamp((s.blocs[k] + law.stance[k] - 30) / 40, 0, 1))]));
+  return { by, total: sum(Object.values(by)) };
+}
+
+/** Seats expected to stand by the president in a confidence vote. */
+export function backing(s) {
+  const by = Object.fromEntries(BLOC_IDS.map(k => [k, Math.round(s.seats[k] * clamp((s.blocs[k] - 15) / 60, 0, 1))]));
+  return { by, total: sum(Object.values(by)) };
+}
+
+export const ministriesOf = (s, bloc) => POST_IDS.filter(k => s.ministers[k].bloc === bloc);
+
+/** What a bloc asks for in return for a promise: a ministry while it holds fewer than two, otherwise a law. */
+export function demandOf(s, bloc) {
+  const law = LAWS.filter(l => !s.laws.includes(l.id) && l.stance[bloc] > 0).sort((a, b) => b.stance[bloc] - a.stance[bloc])[0];
+  if (law && ministriesOf(s, bloc).length >= 2) return { kind: 'law', what: law.id };
+  const promised = s.promises.map(p => p.what);
+  const what = POST_IDS.filter(k => s.ministers[k].bloc !== bloc && !promised.includes(k)).sort((a, b) => s.ministers[a].loyal - s.ministers[b].loyal)[0];
+  return what ? { kind: 'post', what } : null;
+}
+
 export function coupRisk(s) {
   const d = s.ministers.security;
   return clamp((50 - s.groups.military) * 1.2 + (50 - d.loyal) * 0.5 + (d.ambition - 50) * 0.25
-    + (40 - approval(s)) * 0.5 + (alliance(s) ? 12 : 0) + (GOVS[s.country.gov].coup ?? 0) + 10);
+    + (40 - approval(s)) * 0.5 + (alliance(s) ? 12 : 0) + (s.plot?.leader === 'security' ? 20 : 0) + (GOVS[s.country.gov].coup ?? 0) + 10);
 }
 
 export const eventOf = s => (s.event ? EVENTS.find(e => e.id === s.event.id) : null);
 const need = (ok, msg) => { if (!ok) throw new Error(msg); };
 const playable = s => need(!s.over, 'انتهت اللعبة');
+
+const shiftBloc = (s, k, d) => { s.blocs[k] = clamp(s.blocs[k] + d); };
 
 function applyFx(s, fx, post) {
   for (const [key, d] of Object.entries(fx)) {
@@ -109,6 +143,7 @@ function applyFx(s, fx, post) {
     else if (key === 'influence') s.influence = clamp(s.influence + d, 0, 10);
     else if (key in s.metrics) s.metrics[key] = clamp(s.metrics[key] + d);
     else if (key in s.groups) s.groups[key] = clamp(s.groups[key] + d);
+    else if (key.startsWith('bloc:')) shiftBloc(s, key.slice(5), d);
     else if (key.startsWith('loyal:')) {
       const m = s.ministers[key === 'loyal:@' ? post : key.slice(6)];
       m.loyal = clamp(m.loyal + d);
@@ -119,10 +154,35 @@ function applyFx(s, fx, post) {
 function report(s, text) { s.news = [{ month: s.month, text }, ...s.news].slice(0, 40); }
 
 function appoint(s, post, i) {
-  const m = s.pool[post].splice(i, 1)[0];
+  const m = s.pool[post].splice(i, 1)[0], old = s.ministers[post].bloc;
+  if (m.bloc !== old) { shiftBloc(s, old, -6); shiftBloc(s, m.bloc, 6); }
+  if (s.plot?.leader === post) s.plot = null;
   s.ministers[post] = { ...m, loyal: clamp(m.loyal + 10) };
   s.pool[post].push(makeMinister(s));
   if (s.feud?.includes(post)) s.feud = null;
+}
+
+function settlePromises(s) {
+  s.promises = s.promises.filter(p => {
+    const name = BLOCS[p.bloc].name;
+    if (p.kind === 'post' ? s.ministers[p.what].bloc === p.bloc : s.laws.includes(p.what)) {
+      shiftBloc(s, p.bloc, 8); report(s, `وفيت بوعدك: ${name} يشكرونك علنًا`);
+      return false;
+    }
+    if (s.month < p.due) return true;
+    shiftBloc(s, p.bloc, -32); s.metrics.trust = clamp(s.metrics.trust - 4);
+    report(s, `وعد مكسور: ${name} يتهمونك بالخداع`);
+    return false;
+  });
+}
+
+function confidenceVote(s) {
+  const got = Math.round(clamp(backing(s).total + between(s, -4, 4)));
+  if (got < 50) { s.over = { type: 'ousted', win: false }; report(s, `حُجبت الثقة: ${got} صوتًا فقط معك`); return; }
+  report(s, `نجوت من حجب الثقة بـ${got} صوتًا`);
+  s.influence = clamp(s.influence + 2, 0, 10);
+  if (s.plot) appoint(s, s.plot.leader, 0);
+  s.plot = null;
 }
 
 export function choose(prev, i) {
@@ -135,8 +195,13 @@ export function choose(prev, i) {
   if (c.next) s.later.push({ month: s.month + c.next.in, fx: {}, post, event: c.next.id });
   if (c.act === 'fire') appoint(s, post, 0);
   if (c.act === 'tame') s.ministers[post].ambition = clamp(s.ministers[post].ambition - 25);
+  if (c.act === 'tame' && s.plot?.leader === post) s.plot = null;
+  if (c.act === 'spy' && s.plot) s.plot.known = true;
+  if (c.act === 'defuse') s.plot = null;
   report(s, c.news);
   s.event = null;
+  if (c.act === 'confidence') confidenceVote(s);
+  settlePromises(s);
   return s;
 }
 
@@ -168,6 +233,42 @@ export const ACTIONS = {
     run: (s, p, i) => { const old = s.ministers[p].name; appoint(s, p, i); report(s, `${s.ministers[p].name} بدلًا من ${old} في وزارة ${POSTS[p].name}`); } },
   reconcile: { influence: 2, no: s => !s.feud && 'لا يوجد خلاف الآن',
     run: s => { for (const p of s.feud) s.ministers[p].loyal = clamp(s.ministers[p].loyal + 5); s.feud = null; report(s, 'مصالحة بين وزيرين متخاصمين'); } },
+  side: { no: (s, p) => !s.feud?.includes(p) && 'ليس طرفًا في خلاف',
+    run: (s, p) => {
+      const other = s.feud.find(k => k !== p);
+      applyFx(s, { [`loyal:${p}`]: 12, [`loyal:${other}`]: -16, [`bloc:${s.ministers[other].bloc}`]: -4 });
+      s.feud = null; report(s, `الحاكم ينحاز إلى ${s.ministers[p].name}`);
+    } },
+  woo: { influence: 2, no: (s, b) => !(b in BLOCS) && 'كتلة غير معروفة', run: (s, b) => { shiftBloc(s, b, 10); report(s, `عشاء رئاسي مع ${BLOCS[b].name}`); } },
+  promise: {
+    no: (s, b) => (!(b in BLOCS) && 'كتلة غير معروفة') || (s.promises.some(p => p.bloc === b) && 'لديهم وعد قائم') || (!demandOf(s, b) && 'لا مطالب لديهم'),
+    run: (s, b) => {
+      const d = demandOf(s, b);
+      s.promises.push({ bloc: b, ...d, due: s.month + PROMISE_MONTHS });
+      if (d.kind === 'post' && !s.pool[d.what].some(m => m.bloc === b)) s.pool[d.what][0] = { ...makeMinister(s), bloc: b };
+      shiftBloc(s, b, 18);
+    } },
+  propose: { influence: 2,
+    no: (s, id) => (!LAWS.some(l => l.id === id) && 'قانون غير معروف') || (s.laws.includes(id) && 'قانون نافذ') || (s.month - s.lawAt < LAW_GAP && 'البرلمان في استراحة'),
+    run: (s, id) => {
+      const law = LAWS.find(l => l.id === id), got = Math.round(clamp(votes(s, id).total + between(s, -5, 5)));
+      s.lawAt = s.month;
+      if (got <= 50) { s.metrics.trust = clamp(s.metrics.trust - 2); s.lastBill = { id, got, pass: false }; report(s, `البرلمان يسقط ${law.name} بـ${got} صوتًا مؤيدًا`); return; }
+      s.laws = [...s.laws.filter(x => x !== law.ends), id];
+      for (const k of BLOC_IDS) shiftBloc(s, k, law.stance[k] / 4);
+      s.lastBill = { id, got, pass: true };
+      report(s, `البرلمان يقر ${law.name} بـ${got} صوتًا`);
+    } },
+  spy: { influence: 1, no: s => (s.spied && 'تقرير واحد في الشهر') || (s.plot?.known && 'المؤامرة مكشوفة'),
+    run: s => {
+      s.spied = true;
+      if (s.plot) { s.plot.known = true; report(s, `الاستخبارات: ${s.ministers[s.plot.leader].name} يجمع الأصوات ضدك`); }
+      else report(s, 'الاستخبارات: لا مؤامرة داخل الحكومة الآن');
+    } },
+  expose: { influence: 2, no: s => !s.plot?.known && 'لا مؤامرة مكشوفة',
+    run: s => { const p = s.plot.leader, m = s.ministers[p]; appoint(s, p, 0); applyFx(s, { trust: 3, [`bloc:${m.bloc}`]: -5 }); report(s, `كشف مؤامرة ${m.name} وإنهاء مهامه الوزارية`); } },
+  buyoff: { treasury: 7, no: s => !s.plot?.known && 'لا مؤامرة مكشوفة',
+    run: s => { const m = s.ministers[s.plot.leader]; m.loyal = clamp(m.loyal + 28); m.ambition = clamp(m.ambition - 20); s.plot = null; applyFx(s, { corruption: 3 }); } },
   drill: { treasury: 5, run: s => applyFx(s, { army: 3, threat: -9, military: 3 }) },
   raise: { treasury: 6, run: s => applyFx(s, { military: 11 }) },
   shuffle: { influence: 3, run: s => { applyFx(s, { 'loyal:security': 18, military: -5 }); report(s, 'تغييرات في قيادة الجيش'); } },
@@ -203,6 +304,7 @@ export function act(prev, id, arg) {
   s.influence -= a.influence ?? 0;
   s.treasury -= a.treasury ?? 0;
   a.run(s, ...parse(arg));
+  settlePromises(s);
   return s;
 }
 
@@ -240,14 +342,14 @@ function stepGroups(s) {
     retirees: 54 + (m.services - 45) * 0.3 + (m.health - 45) * 0.45 - (m.inflation - 4) * 2.8 + (m.security - 48) * 0.35,
     military: 54 + (s.budget.security - 5) * 6 + (m.army - 45) * 0.5 - (m.threat - 35) * 0.15,
   };
-  for (const k in target) s.groups[k] = clamp(s.groups[k] + (clamp(target[k]) - s.groups[k]) * 0.16);
+  for (const k in target) s.groups[k] = clamp(s.groups[k] + (clamp(target[k] + mod(s, k)) - s.groups[k]) * 0.16);
 }
 
 function stepPolitics(s) {
   const calm = GOVS[s.country.gov].loyalty ?? 0, happy = approval(s);
   for (const k of POST_IDS) {
     const m = s.ministers[k];
-    m.loyal = clamp(m.loyal - m.ambition / 80 + calm + (happy - 50) * 0.03 + (s.budget[k] - 5) * 0.25);
+    m.loyal = clamp(m.loyal - m.ambition / 62 + calm + (happy - 50) * 0.03 + (s.budget[k] - 5) * 0.25);
     if (m.loyal < 8) {
       report(s, `استقالة ${m.name} من وزارة ${POSTS[k].name}`);
       appoint(s, k, 0);
@@ -260,6 +362,35 @@ function stepPolitics(s) {
       s.feud = [a, b];
       report(s, `خلاف علني بين ${s.ministers[a].name} و${s.ministers[b].name} يعطل وزارتيهما`);
     }
+  }
+}
+
+function stepParliament(s) {
+  const m = s.metrics;
+  const target = {
+    reform: 50 + (m.trust - 46) * 0.4 + (35 - m.corruption) * 0.5 + (m.education - 45) * 0.3,
+    guard: 50 + (m.security - 48) * 0.5 + (s.groups.military - 54) * 0.4 + (s.budget.security - 5) * 2,
+    market: 50 - (s.tax - 22) * 2 + (m.economy - 50) * 0.5 + (s.groups.business - 52) * 0.3,
+  };
+  for (const k of BLOC_IDS) shiftBloc(s, k, (clamp(target[k] + (ministriesOf(s, k).length - 2) * 8) - s.blocs[k]) * 0.08);
+}
+
+function stepPlot(s) {
+  if (!s.plot) {
+    const leader = POST_IDS.filter(k => s.ministers[k].loyal < 48 && s.ministers[k].ambition > 50).sort((a, b) => s.ministers[b].ambition - s.ministers[a].ambition)[0];
+    if (leader && rnd(s) < 0.22) s.plot = { leader, progress: 10, known: false, called: false };
+    return;
+  }
+  const p = s.plot, was = p.progress;
+  if (s.ministers[p.leader].loyal > 68) { s.plot = null; return; }
+  // Plotters work on parliament while they gather votes, their own bloc most of all.
+  for (const k of BLOC_IDS) shiftBloc(s, k, k === s.ministers[p.leader].bloc ? -3 : -1.4);
+  const friends = POST_IDS.filter(k => s.ministers[k].loyal < 48).length;
+  p.progress = clamp(p.progress + 5 + friends * 3 + (50 - backing(s).total) * 0.15);
+  if (!p.known && was < 55 && p.progress >= 55) report(s, 'همسات في أروقة البرلمان عن تحرك ضد الحاكم');
+  if (p.progress >= 100 && !p.called) {
+    p.called = true;
+    s.later.unshift({ month: s.month, fx: {}, post: p.leader, event: 'confidence' });
   }
 }
 
@@ -288,6 +419,7 @@ function pickEvent(s) {
   const due = s.later.find(l => l.event && l.month <= s.month);
   if (due) {
     s.later = s.later.filter(l => l !== due);
+    if (due.event === 'confidence' && !s.plot) return pickEvent(s); // the plot ended before the vote
     s.event = { id: due.event, post: due.post };
     s.seen[due.event] = s.month;
     return;
@@ -328,6 +460,8 @@ function checkEnd(s) {
     report(s, `فوز في الانتخابات بنسبة ${s.lastVote}%`);
     if (s.terms >= 2) return end('elected', true);
     s.influence = clamp(s.influence + 3, 0, 10);
+    const [top, , low] = BLOC_IDS.slice().sort((a, b) => s.blocs[b] - s.blocs[a]);
+    s.seats[top] += 6; s.seats[low] -= 6;
   }
 }
 
@@ -335,12 +469,12 @@ export function nextMonth(prev) {
   playable(prev);
   need(!prev.event, 'هناك ملف ينتظر قرارك');
   const s = copy(prev);
-  s.prev = { metrics: { ...s.metrics }, groups: { ...s.groups }, approval: approval(s) };
+  s.prev = { metrics: { ...s.metrics }, groups: { ...s.groups }, blocs: { ...s.blocs }, approval: approval(s) };
   s.treasury += forecast(s).net;
-  s.month += 1; s.spoke = false; s.pressed = false;
+  s.month += 1; s.spoke = false; s.pressed = false; s.spied = false;
   const swing = RESOURCES[s.country.resource].swing;
   s.market = clamp(s.market * 0.8 + between(s, -swing, swing) * 0.6, -swing, swing);
-  stepMetrics(s); stepGroups(s); stepPolitics(s); stepResearch(s);
+  stepMetrics(s); stepGroups(s); stepPolitics(s); stepParliament(s); stepPlot(s); settlePromises(s); stepResearch(s);
   for (const l of s.later.filter(l => !l.event && l.month <= s.month)) applyFx(s, l.fx, l.post);
   s.later = s.later.filter(l => l.event || l.month > s.month); // due events wait for pickEvent
   if (s.treasury < 0) { s.debt += -s.treasury * 1.05; s.treasury = 0; report(s, 'الخزينة فارغة: الدولة تقترض لتغطية العجز'); }
@@ -360,10 +494,10 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + s.techs.length - s.debt * 0.06));
 }
 
-/** Version 1 had three ministries: add the new ones, keep everything the player already did. */
+/** Version 1 had three ministries and version 2 had no parliament: add what is missing, keep everything else. */
 function upgrade(old) {
-  const s = copy(old);
-  s.v = VERSION;
+  const s = { ...freshPolitics(), ...copy(old), v: VERSION };
+  for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
   s.metrics = { ...BASE, ...s.metrics };
   for (const k of POST_IDS) {
     if (k in s.ministers) continue;
@@ -371,14 +505,15 @@ function upgrade(old) {
     s.ministers[k] = makeMinister(s, true);
     while (s.pool[k].length < 2) s.pool[k].push(makeMinister(s));
   }
-  report(s, 'ثلاث وزارات جديدة تنضم إلى الحكومة: الصحة والعدل والإعلام');
+  if (old.v === 1) report(s, 'ثلاث وزارات جديدة تنضم إلى الحكومة: الصحة والعدل والإعلام');
+  report(s, 'البرلمان يفتتح دورته الأولى بثلاث كتل');
   return s;
 }
 
 /** Turns stored data into a playable state, or null when it cannot be trusted. */
 export function loadSave(raw) {
   try {
-    const s = raw?.v === 1 ? upgrade(raw) : raw;
+    const s = raw?.v === 1 || raw?.v === 2 ? upgrade(raw) : raw;
     return isValidSave(s) ? s : null;
   } catch { return null; }
 }
@@ -389,12 +524,15 @@ export function isValidSave(s) {
   try {
     return s.v === VERSION && nums(s, ['seed', 'month', 'treasury', 'debt', 'influence', 'tax', 'points', 'market', 'lowMonths', 'terms'])
       && nums(s.metrics, Object.keys(METRICS)) && nums(s.groups, Object.keys(GROUPS)) && nums(s.budget, POST_IDS)
-      && POST_IDS.every(k => [s.ministers[k], ...s.pool[k]].every(m => typeof m.name === 'string' && nums(m, ['skill', 'honest', 'loyal', 'ambition'])))
+      && POST_IDS.every(k => [s.ministers[k], ...s.pool[k]].every(m => typeof m.name === 'string' && m.bloc in BLOCS && nums(m, ['skill', 'honest', 'loyal', 'ambition'])))
       && s.mode in MODES && s.vision in VISIONS && s.country.gov in GOVS && s.country.resource in RESOURCES
       && typeof s.country.name === 'string' && typeof s.country.leader === 'string' && /^#[0-9a-f]{6}$/i.test(s.country.color)
       && (s.event === null || (!!eventOf(s) && s.event.post in POSTS))
       && (s.research === null || TECHS.some(t => t.id === s.research)) && s.techs.every(id => TECHS.some(t => t.id === id))
       && (s.feud === null || s.feud.every(k => k in POSTS))
+      && nums(s.blocs, BLOC_IDS) && nums(s.seats, BLOC_IDS) && Number.isFinite(s.lawAt) && s.laws.every(id => LAWS.some(l => l.id === id))
+      && s.promises.every(p => p.bloc in BLOCS && Number.isFinite(p.due) && (p.kind === 'post' ? p.what in POSTS : LAWS.some(l => l.id === p.what)))
+      && (s.plot === null || (s.plot.leader in POSTS && Number.isFinite(s.plot.progress)))
       && [s.news, s.mail, s.history, s.later].every(Array.isArray)
       && s.later.every(l => Number.isFinite(l.month) && (l.event === undefined || EVENTS.some(e => e.id === l.event))) && s.mail.every(x => CITIZENS.some(c => c.id === x.who));
   } catch { return false; }

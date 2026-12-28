@@ -77,13 +77,33 @@ export const TECHS = [
   { id: 'exports', branch: 'الصناعة', name: 'صادرات تقنية', cost: 60, needs: 'factories', note: 'اقتصاد +10', mods: { economy: 10 } },
 ];
 
+// Parliament. A bloc's support for the president drifts with policy and its share of ministries.
+export const BLOCS = {
+  reform: { name: 'الإصلاحيون', seats: 38, color: '#1f8a8a', wants: 'إعلام حر ونزاهة وتعليم' },
+  guard: { name: 'المحافظون', seats: 34, color: '#8a5a2b', wants: 'أمن وجيش قوي وانضباط' },
+  market: { name: 'حزب السوق', seats: 28, color: '#7b4bb3', wants: 'ضرائب منخفضة واقتصاد مفتوح' },
+};
+
+// `stance` is each bloc's bias; `mods` act on metrics and groups while the law stands; `ends` repeals another law.
+export const LAWS = [
+  { id: 'press_law', name: 'حرية الصحافة', note: 'ثقة +10، وفساد أقل', stance: { reform: 35, guard: -30, market: 5 }, mods: { trust: 10, corruption: -4 }, ends: 'emergency' },
+  { id: 'emergency', name: 'قانون الطوارئ', note: 'أمن +12، لكن الثقة والشباب يخسران', stance: { reform: -40, guard: 32, market: 0 }, mods: { security: 12, trust: -9, youth: -8 }, ends: 'press_law' },
+  { id: 'agency', name: 'هيئة مستقلة لمكافحة الفساد', note: 'فساد أقل بـ9 نقاط', stance: { reform: 32, guard: -10, market: -14 }, mods: { corruption: -9 } },
+  { id: 'draft', name: 'التجنيد الإلزامي', note: 'جيش +14، والشباب غاضبون', stance: { reform: -25, guard: 35, market: -12 }, mods: { army: 14, military: 6, youth: -10 } },
+  { id: 'wage', name: 'حد أدنى للأجور', note: 'العمال +11، والتجار −9', stance: { reform: 26, guard: 6, market: -36 }, mods: { workers: 11, business: -9, inflation: 0.5 } },
+  { id: 'corporate', name: 'إعفاءات الشركات', note: 'اقتصاد +6، ودخل −2 شهريًا', stance: { reform: -14, guard: 2, market: 36 }, mods: { economy: 6, business: 9, workers: -5 }, income: -2 },
+  { id: 'private', name: 'خصخصة الخدمات', note: 'دخل +4 شهريًا، وخدمات −7', stance: { reform: -20, guard: -4, market: 32 }, mods: { services: -7, workers: -5, business: 5 }, income: 4 },
+  { id: 'campus', name: 'جامعات مجانية', note: 'تعليم +8، وشباب +9، ودخل −3', stance: { reform: 27, guard: 5, market: -20 }, mods: { education: 8, youth: 9 }, income: -3 },
+];
+
 export const NAMES = ['سامي الدرعي', 'هالة منصور', 'فيصل العوني', 'ريم الكاتب', 'خالد نصار', 'منى الشامخ', 'طارق بدران', 'لمى الراوي',
   'ياسر الحكيم', 'نادية صبري', 'ماجد الوادي', 'عبير زيدان', 'زياد الخطيب', 'سارة العلي', 'بدر السالم', 'جميلة حداد', 'أنس المرزوق', 'دلال فارس',
   'عمار الصالحي', 'رنا الأيوبي', 'حمد الزهراني', 'سوسن الجابر', 'وليد عثمان', 'هند الموسى', 'كريم الشافعي', 'أمل الدوسري', 'نبيل رشدي',
   'غادة السعدي', 'صالح المطيري', 'ليلى عمران', 'راكان الحربي', 'شيماء توفيق', 'عادل الفارسي', 'بسمة الهاشمي'];
 
-// fx keys: a metric, a group, treasury | debt | influence, or loyal:<post> (@ = minister in the event).
-// `next` queues a follow-up event. `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition.
+// fx keys: a metric, a group, treasury | debt | influence, bloc:<bloc>, or loyal:<post> (@ = minister in the event).
+// `next` queues a follow-up event. `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition,
+// 'spy' reveals a plot, 'confidence' holds the vote, 'defuse' ends a plot.
 export const EVENTS = [
   { id: 'layoffs', cat: 'اقتصاد', title: 'أكبر مصنع يهدد بتسريح 4000 عامل',
     text: 'الشركة تقول إن الطلب انهار، وتمنحك أسبوعًا قبل إغلاق الأبواب.', w: s => (s.metrics.unemployment > 9 ? 2 : 1),
@@ -168,7 +188,7 @@ export const EVENTS = [
     choices: [
       { label: 'الإقالة الليلة', act: 'fire', fx: { influence: -1, business: -3 }, news: 'إقالة مفاجئة في الحكومة' },
       { label: 'صلاحيات أوسع مقابل الهدوء', act: 'tame', fx: { corruption: 4, 'loyal:@': 28 }, news: 'صلاحيات جديدة لأحد الوزراء' },
-      { label: 'المراقبة بصمت', fx: { influence: 1, 'loyal:@': -8 }, news: 'أحاديث عن خلاف داخل الحكومة' } ] },
+      { label: 'المراقبة بصمت', act: 'spy', fx: { influence: 1, 'loyal:@': -8 }, news: 'أحاديث عن خلاف داخل الحكومة' } ] },
   { id: 'budgetwar', cat: 'سياسة', post: 'any', title: 'وزراؤك يتشاجرون على الميزانية',
     text: 'انتهى الاجتماع بغضب وتهديد بالاستقالة من {وزير}، وزارة {وزارة}.', w: () => 1.2,
     choices: [
@@ -280,6 +300,38 @@ export const EVENTS = [
       { label: 'استغلال الفرحة لتمرير قرار صعب', fx: { treasury: 9, influence: 1, trust: -5 }, news: 'رسوم جديدة تمر وسط الاحتفالات' },
       { label: 'ملاعب مدرسية باسم المنتخب', fx: { treasury: -6, youth: 6, health: 4, education: 2 }, news: 'ملاعب جديدة في المدارس' } ] },
 
+  // Parliament
+  { id: 'walkout', cat: 'برلمان', title: 'الإصلاحيون ينسحبون من الجلسة',
+    text: 'مقاعد فارغة على شاشات التلفاز، ومطلب واحد: كشف عقود الحكومة.', w: s => (s.blocs.reform < 42 ? 2.5 : 0.2),
+    choices: [
+      { label: 'نشر كل العقود', fx: { influence: -1, corruption: -4, 'bloc:reform': 14, 'bloc:market': -7 }, news: 'الحكومة تنشر عقودها' },
+      { label: 'لجنة مشتركة مع الكتلة', fx: { influence: -1, 'bloc:reform': 7 }, news: 'لجنة برلمانية لمراجعة العقود' },
+      { label: 'المضي في الجلسة من دونهم', fx: { trust: -5, 'bloc:reform': -12, 'bloc:guard': 6 }, news: 'جلسة بنصف مقاعد' } ] },
+  { id: 'generals', cat: 'برلمان', title: 'المحافظون يريدون حصة أكبر للجيش',
+    text: 'يهددون بتعطيل كل قانون حتى تزيد تمويل الدفاع.', w: s => (s.blocs.guard < 45 || s.budget.security < 5 ? 2 : 0.4),
+    choices: [
+      { label: 'تمويل صفقة تسليح', fx: { treasury: -9, army: 5, military: 6, 'bloc:guard': 14, 'bloc:reform': -5 }, news: 'صفقة تسليح بضغط برلماني' },
+      { label: 'وعد شفهي بلا التزام', fx: { 'bloc:guard': 4, trust: -2 }, news: 'لقاء ودي مع المحافظين' },
+      { label: 'لا ابتزاز في الميزانية', fx: { 'bloc:guard': -13, 'bloc:reform': 6, youth: 3 }, news: 'رفض رئاسي لزيادة تمويل الجيش' } ] },
+  { id: 'lobby', cat: 'برلمان', title: 'حزب السوق يعرض عليك تمويل حملتك',
+    text: 'المبلغ كبير، والمقابل «تفهّم» في مناقصة الاتصالات القادمة.', w: () => 1,
+    choices: [
+      { label: 'قبول المال', fx: { treasury: 11, corruption: 7, 'bloc:market': 14, 'bloc:reform': -10 }, news: 'تبرعات غامضة تثير الأسئلة' },
+      { label: 'الرفض بأدب', fx: { 'bloc:market': -5, trust: 2 }, news: 'مناقصة الاتصالات بلا استثناءات' },
+      { label: 'كشف العرض أمام الإعلام', fx: { trust: 7, corruption: -3, 'bloc:market': -16, 'bloc:reform': 10 }, news: 'فضيحة عرض مالي من حزب السوق' } ] },
+  { id: 'deadlock', cat: 'برلمان', title: 'البرلمان يعطل ميزانية الدولة',
+    text: 'لا رواتب للموظفين بعد عشرة أيام إن لم يُحل الخلاف.', w: s => (Math.min(...Object.values(s.blocs)) < 40 ? 2 : 0.3),
+    choices: [
+      { label: 'تنازلات لكل كتلة', fx: { treasury: -10, 'bloc:reform': 8, 'bloc:guard': 8, 'bloc:market': 8 }, news: 'تسوية تنهي أزمة الميزانية' },
+      { label: 'مخاطبة الناس ضد البرلمان', fx: { influence: 1, workers: 4, 'bloc:reform': -7, 'bloc:guard': -7, 'bloc:market': -7 }, news: 'الحاكم يهاجم البرلمان علنًا' },
+      { label: 'تمرير الميزانية بمرسوم', fx: { trust: -8, influence: 1, 'bloc:reform': -14, 'bloc:guard': 4 }, news: 'ميزانية بمرسوم رئاسي' } ] },
+  { id: 'defector', cat: 'سياسة', post: 'plotter', title: '{وزير} يفاوض المعارضة على منصب',
+    text: 'صورة من مطعم خارج العاصمة وصلت إلى مكتبك قبل الصحافة بساعة.', w: s => (Object.values(s.ministers).some(m => m.loyal < 50) ? 1.6 : 0),
+    choices: [
+      { label: 'مواجهة خاصة وعرض أفضل', act: 'tame', fx: { influence: -1, treasury: -3, 'loyal:@': 18 }, news: 'لقاء مغلق في القصر' },
+      { label: 'نشر الصورة وإعلان الإقالة', act: 'fire', fx: { trust: 3, influence: -1 }, news: 'صورة تنهي مسيرة وزارية' },
+      { label: 'الاحتفاظ بالصورة للوقت المناسب', act: 'spy', fx: { influence: 2, 'loyal:@': -6 }, news: 'شائعات عن صورة في درج الحاكم' } ] },
+
   // Chained: only reached through a choice's `next`.
   { id: 'portstrike', cat: 'اقتصاد', chained: true, title: 'مالك الميناء الجديد يفصل نصف العمال',
     text: 'الامتياز الذي وقعته قبل أشهر يسمح له بذلك. والعمال أغلقوا البوابات.', w: () => 0,
@@ -287,6 +339,12 @@ export const EVENTS = [
       { label: 'استعادة الميناء ودفع التعويض', fx: { treasury: -18, workers: 11, military: 4, business: -8 }, news: 'الدولة تستعيد الميناء' },
       { label: 'التفاوض على إعادة العمال', fx: { influence: -2, workers: 3 }, news: 'عودة جزء من عمال الميناء' },
       { label: 'احترام العقد كما هو', fx: { workers: -13, unemployment: 1.5, business: 4 }, news: 'اعتصام مستمر أمام الميناء' } ] },
+  { id: 'confidence', cat: 'برلمان', chained: true, title: 'البرلمان يصوّت غدًا على حجب الثقة عنك',
+    text: '{وزير} يقود التحرك من داخل حكومتك، ويقول إن الأصوات جاهزة.', w: () => 0,
+    choices: [
+      { label: 'مواجهة التصويت', act: 'confidence', fx: {}, news: 'جلسة حجب الثقة' },
+      { label: 'صفقة ليلية مع كل الكتل', act: 'defuse', fx: { treasury: -14, influence: -3, corruption: 5, 'bloc:reform': 5, 'bloc:guard': 5, 'bloc:market': 5 }, news: 'سحب طلب حجب الثقة قبل الفجر' },
+      { label: 'تعليق البرلمان بمرسوم', act: 'defuse', fx: { trust: -18, youth: -14, workers: -7, 'bloc:reform': -28, 'bloc:guard': -8, 'bloc:market': -16 }, news: 'أبواب البرلمان مغلقة بالسلاسل' } ] },
   { id: 'blackmail', cat: 'فساد', chained: true, title: 'زعيم الحي يهددك بنشر تسجيل الاتفاق',
     text: 'التفاهم السري لم يعد سريًا. يريد إطلاق سراح رجاله مقابل الصمت.', w: () => 0,
     choices: [
