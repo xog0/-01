@@ -19,6 +19,8 @@ const ENDINGS = {
 };
 const FACES = { salma: ['#7b3f98', '#e0ac86', 1], fahd: ['#d9d2c5', '#b67c57', 0], noura: ['#1f5b66', '#d29a73', 1], saleh: ['#8a5a3c', '#c98f6b', 0] };
 
+const TOOLS = { health: ['campaign', 'حملة صحية'], justice: ['audit', 'حملة نزاهة'], media: ['press', 'مؤتمر صحفي'] };
+
 const app = document.getElementById('app'), say = document.getElementById('say');
 let s = null, tab = 'office', sure = false, timer = 0;
 let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs' };
@@ -26,7 +28,10 @@ let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource:
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const each = (o, f) => Object.entries(o).map(([k, v]) => f(k, v)).join('');
 const num = (v, d = 0, unit = '') => `<bdi dir="ltr">${v.toFixed(d).replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−')}${unit}</bdi>`;
-const signed = (v, d = 0) => `<bdi dir="ltr">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}</bdi>`;
+const signed = (v, d = 0) => {
+  const text = Math.abs(v).toFixed(d);
+  return `<bdi dir="ltr">${+text === 0 ? '' : v > 0 ? '+' : '−'}${text}</bdi>`;
+};
 const date = m => `${MONTHS[m % 12]}، السنة ${Math.floor(m / 12) + 1}`;
 const btn = (a, v, label, o = {}) => `<button type="button" data-a="${a}" data-v="${esc(v ?? '')}" class="${o.cls ?? ''}" ${o.off ? 'disabled' : ''} ${o.attr ?? ''}>${label}</button>`;
 
@@ -54,7 +59,7 @@ function fxLabel(k) {
 const effects = c => each(c.fx, (k, d) => {
   const [n, good] = fxLabel(k), exact = k === 'treasury' || k === 'influence';
   return `<span class="${d * good > 0 ? 'up' : 'down'}">${n} ${exact ? signed(d) : (d > 0 ? '▲' : '▼').repeat(Math.abs(d) >= 8 ? 2 : 1)}</span>`;
-}) + (c.later ? '<span>وأثر يظهر لاحقًا</span>' : '');
+}) + (c.later || c.next ? '<span>وأثر يظهر لاحقًا</span>' : '');
 
 function face(id) {
   const [cloth, skin, veil] = FACES[id];
@@ -96,11 +101,11 @@ function ministries() {
   return `${s.feud ? `<p class="card"><b class="down">خلاف سياسي:</b> ${esc(s.ministers[s.feud[0]].name)} و${esc(s.ministers[s.feud[1]].name)} يعطلان بعضهما، وعمل الوزارتين أضعف بالربع. ${action('reconcile', 'مصالحة')}</p>` : ''}
 ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k => esc(s.ministers[k].name)).join(' و')} ولاؤهم منخفض، وهذا يرفع خطر الانقلاب.</p>` : ''}
 <div class="three">${each(POSTS, (k, p) => { const m = s.ministers[k]; return `<section class="card"><h2>${p.name}</h2><p class="soft">${p.does}</p>
-<div class="row sp"><span>الميزانية</span>${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>
+<div class="row sp"><span>الميزانية <span class="soft">${num(s.budget[k] * p.cost, 1)} مليار</span></span>${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>
 <h3>${esc(m.name)}</h3><p class="soft">${trait(m)} · ${honesty(m)}</p>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}
-<div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}</div>
+<div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}</div>
 <details><summary>استبدال الوزير</summary><div class="stackd" style="margin-top:10px">${s.pool[k].map((c, i) => `<div><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)}</p>${action('appoint', 'تعيين', `${k}:${i}`)}</div>`).join('')}</div></details></section>`; })}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.research ? line('عائد الأبحاث', f.research) : ''}${line('الوزارات', -f.ministries)}${line('فوائد الدين', -f.interest)}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net < 0 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.research ? line('عائد الأبحاث', f.research) : ''}${line('الوزارات', -f.ministries)}${line('فوائد الدين', -f.interest)}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.DEBT_LIMIT} مليار)، %`, s.debt / 2, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${action('borrow', 'اقتراض 10')}${action('repay', 'سداد')}</div></section></div>`;
 }
 
@@ -138,7 +143,7 @@ function gameView() {
 <div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > 130)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
 ${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
 <div class="wrap page">${s.over ? ending() : { office, ministries, people, army, research: researchPage }[tab]()}</div>
-${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net < 0 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
+${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
 
 function setupView() {
@@ -197,8 +202,7 @@ app.addEventListener('click', e => {
 app.addEventListener('input', e => { if (e.target.id in draft) draft[e.target.id] = e.target.value; });
 
 function boot(d) {
-  const kept = d?.s ?? load();
-  if (G.isValidSave(kept)) s = kept;
+  s = G.loadSave(d?.s ?? load());
   if (d?.draft) draft = { ...draft, ...d.draft };
   if (d?.tab in TABS) tab = d.tab;
   render();

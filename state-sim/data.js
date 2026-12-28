@@ -1,9 +1,13 @@
 // Game content. Text is Arabic; numbers are the balance. No logic beyond event weights.
 
+// `cost` is billions per budget level each month.
 export const POSTS = {
-  economy: { name: 'الاقتصاد والخدمات', short: 'الاقتصاد', does: 'ترفع النمو والوظائف وجودة الخدمات' },
-  security: { name: 'الدفاع والداخلية', short: 'الدفاع', does: 'تقوي الجيش وتحفظ الأمن وترضي العسكريين' },
-  education: { name: 'التعليم والأبحاث', short: 'التعليم', does: 'ترفع التعليم ببطء وتولّد نقاط الأبحاث' },
+  economy: { name: 'الاقتصاد والخدمات', short: 'الاقتصاد', cost: 1, does: 'ترفع النمو والوظائف وجودة الخدمات' },
+  security: { name: 'الدفاع والداخلية', short: 'الدفاع', cost: 1, does: 'تقوي الجيش وتحفظ الأمن وترضي العسكريين' },
+  education: { name: 'التعليم والأبحاث', short: 'التعليم', cost: 0.9, does: 'ترفع التعليم ببطء وتولّد نقاط الأبحاث' },
+  health: { name: 'الصحة', short: 'الصحة', cost: 0.6, does: 'ترفع الصحة وترضي المتقاعدين والعمال' },
+  justice: { name: 'العدل', short: 'العدل', cost: 0.4, does: 'تخفض الفساد وتحمي نزاهة المحاكم' },
+  media: { name: 'الإعلام', short: 'الإعلام', cost: 0.3, does: 'تبني ثقة الناس، فتصبح خطاباتك أقوى والشائعات أقل' },
 };
 
 export const METRICS = {
@@ -11,9 +15,11 @@ export const METRICS = {
   unemployment: { name: 'البطالة', good: -1, unit: '%' },
   inflation: { name: 'التضخم', good: -1, unit: '%' },
   services: { name: 'الخدمات', good: 1 },
+  health: { name: 'الصحة', good: 1 },
   education: { name: 'التعليم', good: 1 },
   security: { name: 'الأمن', good: 1 },
   corruption: { name: 'الفساد', good: -1 },
+  trust: { name: 'الثقة بالإعلام', good: 1 },
   army: { name: 'قوة الجيش', good: 1 },
   threat: { name: 'التهديد الحدودي', good: -1 },
 };
@@ -42,14 +48,14 @@ export const PRESETS = [
   { id: 'sadar', name: 'مملكة سَدَر', leader: 'الأمير راشد', gov: 'monarchy', resource: 'oil', color: '#0f766e', level: 'سهلة',
     note: 'غنية بالنفط، لكن تعليمها ضعيف وفسادها مرتفع.', start: { treasury: 80, debt: 0, education: 32, corruption: 48, economy: 58 } },
   { id: 'riwa', name: 'جمهورية رِواء', leader: 'الرئيسة ليان', gov: 'republic', resource: 'farming', color: '#b4234a', level: 'متوسطة',
-    note: 'مزدحمة وفقيرة، وشبابها كثيرون بلا وظائف.', start: { treasury: 30, debt: 40, unemployment: 18, services: 32, economy: 42, education: 48 } },
+    note: 'مزدحمة وفقيرة، وشبابها كثيرون بلا وظائف.', start: { treasury: 30, debt: 40, health: 34, unemployment: 18, services: 32, economy: 42, education: 48 } },
   { id: 'tilal', name: 'اتحاد تِلال', leader: 'الرئيس عمر', gov: 'council', resource: 'industry', color: '#6d3fc0', level: 'صعبة',
     note: 'خرجت من حرب: ديون وحدود مشتعلة وجيش متعب.', start: { treasury: 25, debt: 70, security: 34, army: 32, threat: 60, services: 36, economy: 40 } },
 ];
 
 export const VISIONS = {
   jobs: { name: 'وظيفة لكل بيت', goal: 'خفض البطالة إلى 6% أو أقل', metric: 'unemployment', target: 6, below: true },
-  knowledge: { name: 'دولة المعرفة', goal: 'رفع التعليم إلى 75 أو أكثر', metric: 'education', target: 75 },
+  knowledge: { name: 'دولة المعرفة', goal: 'رفع التعليم إلى 70 أو أكثر', metric: 'education', target: 70 },
   clean: { name: 'دولة نزيهة', goal: 'خفض الفساد إلى 12 أو أقل', metric: 'corruption', target: 12, below: true },
 };
 
@@ -63,8 +69,8 @@ export const MODES = {
 export const TECHS = [
   { id: 'grid', branch: 'الطاقة', name: 'شبكة كهرباء ذكية', cost: 20, note: 'خدمات +8', mods: { services: 8 } },
   { id: 'solar', branch: 'الطاقة', name: 'طاقة شمسية وطنية', cost: 50, needs: 'grid', note: 'دخل +4 شهريًا', mods: { inflation: -1 }, income: 4 },
-  { id: 'clinics', branch: 'الطب', name: 'عيادات رقمية', cost: 20, note: 'خدمات +6، والأوبئة أخف', mods: { services: 6 } },
-  { id: 'vaccine', branch: 'الطب', name: 'مصنع لقاحات', cost: 50, needs: 'clinics', note: 'خدمات +6، ودخل +2', mods: { services: 6 }, income: 2 },
+  { id: 'clinics', branch: 'الطب', name: 'عيادات رقمية', cost: 20, note: 'صحة +8، والأوبئة أندر', mods: { health: 8 } },
+  { id: 'vaccine', branch: 'الطب', name: 'مصنع لقاحات', cost: 50, needs: 'clinics', note: 'صحة +8، ودخل +2', mods: { health: 8 }, income: 2 },
   { id: 'radar', branch: 'الدفاع', name: 'رادارات حدودية', cost: 25, note: 'أمن +6، وتهديد أقل', mods: { security: 6, threat: -12 } },
   { id: 'drones', branch: 'الدفاع', name: 'مسيّرات محلية', cost: 55, needs: 'radar', note: 'جيش +14', mods: { army: 14 } },
   { id: 'factories', branch: 'الصناعة', name: 'مدن صناعية', cost: 25, note: 'بطالة أقل بـ3 نقاط', mods: { unemployment: -3, economy: 3 } },
@@ -72,10 +78,12 @@ export const TECHS = [
 ];
 
 export const NAMES = ['سامي الدرعي', 'هالة منصور', 'فيصل العوني', 'ريم الكاتب', 'خالد نصار', 'منى الشامخ', 'طارق بدران', 'لمى الراوي',
-  'ياسر الحكيم', 'نادية صبري', 'ماجد الوادي', 'عبير زيدان', 'زياد الخطيب', 'سارة العلي', 'بدر السالم', 'جميلة حداد', 'أنس المرزوق', 'دلال فارس'];
+  'ياسر الحكيم', 'نادية صبري', 'ماجد الوادي', 'عبير زيدان', 'زياد الخطيب', 'سارة العلي', 'بدر السالم', 'جميلة حداد', 'أنس المرزوق', 'دلال فارس',
+  'عمار الصالحي', 'رنا الأيوبي', 'حمد الزهراني', 'سوسن الجابر', 'وليد عثمان', 'هند الموسى', 'كريم الشافعي', 'أمل الدوسري', 'نبيل رشدي',
+  'غادة السعدي', 'صالح المطيري', 'ليلى عمران', 'راكان الحربي', 'شيماء توفيق', 'عادل الفارسي', 'بسمة الهاشمي'];
 
 // fx keys: a metric, a group, treasury | debt | influence, or loyal:<post> (@ = minister in the event).
-// `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition.
+// `next` queues a follow-up event. `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition.
 export const EVENTS = [
   { id: 'layoffs', cat: 'اقتصاد', title: 'أكبر مصنع يهدد بتسريح 4000 عامل',
     text: 'الشركة تقول إن الطلب انهار، وتمنحك أسبوعًا قبل إغلاق الأبواب.', w: s => (s.metrics.unemployment > 9 ? 2 : 1),
@@ -92,21 +100,21 @@ export const EVENTS = [
   { id: 'investor', cat: 'اقتصاد', title: 'مستثمر أجنبي يريد إدارة الميناء',
     text: 'يعرض مبلغًا كبيرًا الآن مقابل امتياز لعشرين سنة.', w: () => 1,
     choices: [
-      { label: 'التوقيع على الامتياز', fx: { treasury: 22, business: 6, workers: -6, military: -5 }, later: { in: 8, fx: { treasury: -6 } }, news: 'توقيع اتفاق الميناء' },
+      { label: 'التوقيع على الامتياز', fx: { treasury: 22, business: 6, workers: -6, military: -5 }, next: { in: 8, id: 'portstrike' }, news: 'توقيع اتفاق الميناء' },
       { label: 'شراكة بحصة أغلبية للدولة', fx: { treasury: 9, economy: 3, influence: -1 }, news: 'شراكة متوازنة في الميناء' },
       { label: 'رفض العرض', fx: { workers: 4, military: 3, business: -5 }, news: 'الدولة تحتفظ بالميناء' } ] },
   { id: 'scandal', cat: 'فساد', post: 'crooked', title: 'تسريب: عقود مشبوهة في وزارة {وزارة}',
     text: 'وثائق منشورة تربط اسم {وزير} بشركة يملكها أقارب من العائلة.', w: s => (s.metrics.corruption > 28 ? 2.5 : 0.7),
     choices: [
-      { label: 'إقالة فورية وإحالة للقضاء', act: 'fire', fx: { corruption: -8, youth: 6, workers: 5, influence: -1 }, news: 'إقالة في الحكومة وإحالة للقضاء' },
+      { label: 'إقالة فورية وإحالة للقضاء', act: 'fire', next: { in: 5, id: 'trial' }, fx: { corruption: -8, trust: 4, youth: 6, workers: 5, influence: -1 }, news: 'إقالة في الحكومة وإحالة للقضاء' },
       { label: 'لجنة تحقيق بلا موعد', fx: { corruption: 2, youth: -5, 'loyal:@': 4 }, news: 'لجنة للتحقيق في العقود' },
-      { label: 'حجب الموقع الذي نشر الوثائق', fx: { corruption: 5, youth: -13, business: -4, 'loyal:@': 14 }, news: 'حجب موقع إخباري يثير الغضب' } ] },
+      { label: 'حجب الموقع الذي نشر الوثائق', fx: { corruption: 5, trust: -10, youth: -13, business: -4, 'loyal:@': 14 }, news: 'حجب موقع إخباري يثير الغضب' } ] },
   { id: 'gangs', cat: 'فساد', title: 'عصابات تهريب تسيطر على حي في العاصمة',
     text: 'السكان يدفعون إتاوات، والشرطة تطلب صلاحيات أوسع.', w: s => (s.metrics.security < 50 ? 2.5 : 0.8),
     choices: [
       { label: 'حملة أمنية شاملة', fx: { treasury: -5, security: 9, youth: -5, retirees: 6, military: 3 }, news: 'حملة أمنية واسعة في العاصمة' },
       { label: 'شرطة مجتمعية ومراكز شباب', fx: { treasury: -7, security: 3, youth: 6 }, later: { in: 5, fx: { security: 8, corruption: -2 } }, news: 'مراكز شباب في الأحياء الصعبة' },
-      { label: 'تفاهم سري مع زعماء الحي', fx: { security: 4, corruption: 9 }, later: { in: 6, fx: { security: -10, retirees: -5 } }, news: 'هدوء مفاجئ في الحي' } ] },
+      { label: 'تفاهم سري مع زعماء الحي', fx: { security: 4, corruption: 9 }, next: { in: 6, id: 'blackmail' }, news: 'هدوء مفاجئ في الحي' } ] },
   { id: 'strike', cat: 'احتجاجات', title: 'إضراب المعلمين يغلق المدارس',
     text: 'يطالبون برفع الرواتب، والأهالي منقسمون.', w: s => (s.budget.education < 5 ? 2.5 : 0.8),
     choices: [
@@ -120,11 +128,11 @@ export const EVENTS = [
       { label: 'حزمة إصلاحات عاجلة', fx: { treasury: -12, youth: 10, workers: 10, retirees: 6 }, news: 'حزمة إصلاحات بعد الاحتجاجات' },
       { label: 'فض الساحة بالقوة', fx: { security: 5, youth: -18, workers: -10, military: -4 }, news: 'فض الاعتصام بالقوة' } ] },
   { id: 'rumor', cat: 'احتجاجات', title: 'شائعة عن إفلاس البنوك تنتشر بسرعة',
-    text: 'طوابير سحب أمام الفروع، والخبر غير صحيح.', w: () => 1,
+    text: 'طوابير سحب أمام الفروع، والخبر غير صحيح.', w: s => (s.metrics.trust < 42 ? 2.5 : 0.7),
     choices: [
-      { label: 'نشر الأرقام كاملة للناس', fx: { influence: -1, business: 5, youth: 4, corruption: -2 }, news: 'البنك المركزي ينشر أرقامه' },
+      { label: 'نشر الأرقام كاملة للناس', fx: { influence: -1, business: 5, youth: 4, trust: 6 }, news: 'البنك المركزي ينشر أرقامه' },
       { label: 'ضخ سيولة في البنوك', fx: { treasury: -7, business: 6, inflation: 1 }, news: 'سيولة طارئة للبنوك' },
-      { label: 'ملاحقة ناشري الشائعة', fx: { youth: -8, business: -3, security: 1 }, news: 'توقيفات بسبب شائعة' } ] },
+      { label: 'ملاحقة ناشري الشائعة', fx: { youth: -8, business: -3, trust: -6 }, news: 'توقيفات بسبب شائعة' } ] },
   { id: 'flood', cat: 'كوارث', title: 'سيول تقطع ثلاث مدن عن العالم',
     text: 'الجسور سقطت، والمستشفيات تعمل بالمولدات.', w: () => 1.1,
     choices: [
@@ -132,11 +140,11 @@ export const EVENTS = [
       { label: 'مساعدات محدودة للأشد ضررًا', fx: { treasury: -5, services: -7, workers: -4, retirees: -4 }, news: 'مساعدات محدودة للمتضررين' },
       { label: 'ترك الأمر للبلديات', fx: { services: -12, workers: -10, retirees: -12 }, news: 'مدن السيول تشكو الإهمال' } ] },
   { id: 'epidemic', cat: 'كوارث', title: 'فيروس جديد يملأ المستشفيات',
-    text: 'الأطباء يطلبون إغلاقًا لشهر، والتجار يحذرون من الإفلاس.', w: s => (s.techs.includes('clinics') ? 0.4 : 1),
+    text: 'الأطباء يطلبون إغلاقًا لشهر، والتجار يحذرون من الإفلاس.', w: s => (s.techs.includes('clinics') ? 0.4 : s.metrics.health < 40 ? 2 : 1),
     choices: [
-      { label: 'إغلاق مع تعويضات', fx: { treasury: -12, economy: -4, retirees: 10, business: -4 }, news: 'إغلاق شهر مع تعويضات' },
-      { label: 'حملة فحص وتوعية', fx: { treasury: -6, services: -4, retirees: -2, education: 1 }, news: 'حملة فحص وطنية' },
-      { label: 'لا قيود', fx: { services: -10, retirees: -15, workers: -6, business: 4 }, news: 'المستشفيات فوق طاقتها' } ] },
+      { label: 'إغلاق مع تعويضات', fx: { treasury: -12, economy: -4, health: 3, retirees: 10, business: -4 }, news: 'إغلاق شهر مع تعويضات' },
+      { label: 'حملة فحص وتوعية', fx: { treasury: -6, health: -4, retirees: -2, trust: 2 }, news: 'حملة فحص وطنية' },
+      { label: 'لا قيود', fx: { health: -12, retirees: -15, workers: -6, business: 4 }, news: 'المستشفيات فوق طاقتها' } ] },
   { id: 'blackout', cat: 'كوارث', title: 'انقطاع الكهرباء والماء لليوم الثالث',
     text: 'محطة قديمة احترقت في عز الصيف.', w: s => (s.techs.includes('grid') ? 0.2 : s.metrics.services < 48 ? 2.2 : 0.8),
     choices: [
@@ -167,6 +175,130 @@ export const EVENTS = [
       { label: 'صرف مبلغ إضافي للوزارة', fx: { treasury: -6, 'loyal:@': 15 }, news: 'تمويل إضافي لوزارة غاضبة' },
       { label: 'جلسة مصالحة طويلة', fx: { influence: -1, 'loyal:@': 7 }, news: 'مصالحة داخل مجلس الوزراء' },
       { label: 'القرار قراري، ومن لا يعجبه فليرحل', fx: { influence: 1, 'loyal:@': -14 }, news: 'لهجة حادة في مجلس الوزراء' } ] },
+
+  // Health
+  { id: 'nurses', cat: 'صحة', title: 'ممرضو العاصمة يستقيلون جماعيًا',
+    text: 'مناوبات من 16 ساعة وأقسام طوارئ بلا طواقم، وعروض مغرية من الخارج.', w: s => (s.metrics.health < 48 ? 2.2 : 0.7),
+    choices: [
+      { label: 'رواتب أعلى ومناوبات أقصر', fx: { treasury: -8, health: 6, workers: 4, 'loyal:health': 8 }, news: 'اتفاق جديد مع الممرضين' },
+      { label: 'استقدام طواقم من الخارج', fx: { treasury: -4, health: 3, workers: -5 }, news: 'طواقم تمريض أجنبية تصل' },
+      { label: 'منع الاستقالات لستة أشهر', fx: { health: -5, workers: -9, 'loyal:health': -10 }, news: 'قرار يمنع استقالة الممرضين' } ] },
+  { id: 'medicine', cat: 'صحة', title: 'دواء السكري يختفي من الصيدليات',
+    text: 'الشركات تطلب سعرًا أعلى، والمرضى يقسمون الجرعات نصفين.', w: () => 1,
+    choices: [
+      { label: 'شراء حكومي طارئ', fx: { treasury: -7, health: 3, retirees: 8 }, news: 'شحنة دواء عاجلة تصل' },
+      { label: 'ترخيص مصنع محلي بديل', fx: { treasury: -4, retirees: -4, business: 3 }, later: { in: 5, fx: { health: 7, retirees: 7 } }, news: 'ترخيص لتصنيع الدواء محليًا' },
+      { label: 'السماح برفع السعر', fx: { inflation: 1, retirees: -11, business: 5 }, news: 'ارتفاع سعر دواء السكري' } ] },
+  { id: 'water', cat: 'صحة', title: 'تلوث في مياه مدينة صناعية',
+    text: 'مئات الأطفال في المستشفى، والمصنع القريب يوظف نصف المدينة.', w: s => (s.metrics.services < 48 ? 1.6 : 0.8),
+    choices: [
+      { label: 'إغلاق المصنع حتى يعالج مخلفاته', fx: { economy: -3, unemployment: 1.5, health: 5, trust: 4, business: -7 }, news: 'إغلاق مصنع لوث المياه' },
+      { label: 'تنظيف على حساب الدولة', fx: { treasury: -9, health: 4, workers: 4 }, news: 'خطة حكومية لتنقية المياه' },
+      { label: 'التهوين من الخبر', fx: { health: -8, trust: -10, workers: -7 }, news: 'أهالي المدينة يكذبون الرواية الرسمية' } ] },
+  { id: 'sugar', cat: 'صحة', title: 'مقترح ضريبة على المشروبات السكرية',
+    text: 'الأطباء متحمسون، والشركات تهدد بحملة ضدك.', w: () => 0.8,
+    choices: [
+      { label: 'إقرار الضريبة', fx: { treasury: 6, business: -7, youth: -3 }, later: { in: 6, fx: { health: 7 } }, news: 'ضريبة جديدة على السكر' },
+      { label: 'ملصقات تحذير فقط', fx: { health: 2, business: -2 }, news: 'ملصقات تحذير على المشروبات' },
+      { label: 'رفض المقترح', fx: { business: 5, 'loyal:health': -8 }, news: 'لا ضريبة على السكر' } ] },
+
+  // Justice
+  { id: 'judge', cat: 'عدل', post: 'crooked', title: 'قاضية تستدعي شقيق {وزير}',
+    text: 'القضية تخص أرضًا حكومية. واتصال من وزارة {وزارة} يطلب منك التدخل.', w: s => (s.metrics.corruption > 25 ? 1.8 : 0.5),
+    choices: [
+      { label: 'القضاء مستقل، ولن أتدخل', fx: { corruption: -5, trust: 6, 'loyal:@': -14, 'loyal:justice': 6 }, news: 'القضاء يستدعي شقيق مسؤول كبير' },
+      { label: 'طلب تأجيل الجلسة', fx: { corruption: 2, 'loyal:@': 5, 'loyal:justice': -5 }, news: 'تأجيل قضية الأرض الحكومية' },
+      { label: 'نقل القاضية إلى مدينة بعيدة', fx: { corruption: 6, trust: -9, youth: -6, 'loyal:@': 14 }, news: 'نقل قاضية يثير التساؤلات' } ] },
+  { id: 'prisons', cat: 'عدل', title: 'السجون تعمل بضعف طاقتها',
+    text: 'تقرير يحذر من تمرد قريب. ثلث النزلاء ينتظرون محاكمة.', w: () => 1,
+    choices: [
+      { label: 'محاكم مسائية لتسريع القضايا', fx: { treasury: -5, corruption: -3, security: 3, 'loyal:justice': 6 }, news: 'محاكم مسائية في كل المدن' },
+      { label: 'الإفراج عن أصحاب القضايا البسيطة', fx: { youth: 6, security: -5, retirees: -4 }, news: 'إفراج عن مئات الموقوفين' },
+      { label: 'بناء سجن جديد', fx: { treasury: -9, security: 5, youth: -3 }, news: 'بدء بناء سجن جديد' } ] },
+  { id: 'lawbill', cat: 'عدل', title: 'قانون يلزم المسؤولين بكشف ثرواتهم',
+    text: 'الشارع يطالب به، ومجلس وزرائك صامت بشكل مريب.', w: s => (s.seen.lawbill === undefined ? 1.2 : 0),
+    choices: [
+      { label: 'إقراره والبدء بنفسي', fx: { influence: -2, corruption: -9, trust: 7, youth: 6, 'loyal:economy': -8, 'loyal:security': -8 }, news: 'الحاكم يكشف ثروته أولًا' },
+      { label: 'إقراره دون نشر الأسماء', fx: { corruption: -3, trust: -2 }, news: 'قانون مخفف لكشف الثروات' },
+      { label: 'سحب القانون', fx: { corruption: 4, youth: -8, 'loyal:economy': 6, 'loyal:security': 6 }, news: 'سحب قانون كشف الثروات' } ] },
+  { id: 'innocent', cat: 'عدل', title: 'براءة سجين بعد 14 سنة',
+    text: 'دليل جديد يثبت أن الشرطة أجبرته على الاعتراف. كاميرات العالم أمام بوابة السجن.', w: () => 0.8,
+    choices: [
+      { label: 'اعتذار علني وتعويض', fx: { treasury: -3, trust: 7, youth: 6, 'loyal:security': -6 }, news: 'اعتذار رسمي لسجين بريء' },
+      { label: 'تعويض بشرط السرية', fx: { treasury: -4, trust: -3 }, news: 'تسوية مغلقة في قضية السجين' },
+      { label: 'الدفاع عن الشرطة', fx: { trust: -7, youth: -9, 'loyal:security': 9 }, news: 'الحكومة تدافع عن تحقيقات الشرطة' } ] },
+
+  // Media
+  { id: 'interview', cat: 'إعلام', title: 'أشهر مذيعة تدعوك إلى مقابلة مباشرة',
+    text: 'بلا أسئلة مسبقة، وعلى الهواء، وكل البلد سيشاهد.', w: () => 1,
+    choices: [
+      { label: 'القبول بلا شروط', fx: { influence: -1, trust: 8, youth: 5, workers: 3 }, news: 'مقابلة صريحة على الهواء' },
+      { label: 'مقابلة مسجلة بأسئلة متفق عليها', fx: { trust: -2, retirees: 3 }, news: 'مقابلة مسجلة مع الحاكم' },
+      { label: 'الاعتذار', fx: { trust: -5, youth: -3, influence: 1 }, news: 'مقعد فارغ في الاستوديو' } ] },
+  { id: 'leak', cat: 'إعلام', title: 'مكالمة خاصة لك تنتشر على الهواتف',
+    text: 'قلت فيها إن الناس «لا يفهمون الاقتصاد». التسجيل حقيقي.', w: s => (s.month > 3 ? 1 : 0),
+    choices: [
+      { label: 'الاعتذار بصوتك', fx: { trust: 5, workers: -3, influence: -1 }, news: 'اعتذار عن التسجيل المسرب' },
+      { label: 'القول إن التسجيل مفبرك', fx: { trust: -10, workers: -4 }, news: 'خبراء يؤكدون صحة التسجيل' },
+      { label: 'مطاردة المسرّب داخل القصر', fx: { influence: 1, workers: -8, youth: -5, 'loyal:media': -8 }, news: 'تحقيقات داخل القصر' } ] },
+  { id: 'influencer', cat: 'إعلام', title: 'شاب يفضح حفر الشوارع بمقاطع ساخرة',
+    text: 'ستة ملايين متابع، وكل مقطع يحمل اسم وزارة من وزاراتك.', w: () => 1,
+    choices: [
+      { label: 'إصلاح الشوارع ودعوته للتصوير', fx: { treasury: -5, services: 5, youth: 7, trust: 4 }, news: 'إصلاح شوارع بعد مقاطع ساخرة' },
+      { label: 'توظيفه في وزارة الإعلام', fx: { treasury: -1, trust: -5, youth: -3, 'loyal:media': 5 }, news: 'صانع المقاطع الساخرة موظف حكومي' },
+      { label: 'إغلاق حسابه', fx: { trust: -9, youth: -13 }, news: 'إغلاق حساب ساخر يشعل الغضب' } ] },
+
+  // Across ministries
+  { id: 'housing', cat: 'اقتصاد', title: 'الإيجارات تلتهم نصف الرواتب',
+    text: 'شباب يؤجلون الزواج، وملاك العقارات يرفضون أي تدخل.', w: () => 1.2,
+    choices: [
+      { label: 'بناء 20 ألف شقة ميسرة', fx: { treasury: -13, workers: 4 }, later: { in: 7, fx: { youth: 11, workers: 6, economy: 3 } }, news: 'انطلاق مشروع الإسكان الكبير' },
+      { label: 'تجميد الإيجارات سنة', fx: { youth: 8, workers: 6, business: -12 }, later: { in: 8, fx: { economy: -3 } }, news: 'تجميد الإيجارات لمدة سنة' },
+      { label: 'إعفاء المطورين من الرسوم', fx: { treasury: -4, business: 9, youth: -4, corruption: 2 }, news: 'إعفاءات لشركات العقار' } ] },
+  { id: 'brain', cat: 'تعليم', title: 'أفضل 200 خريج يوقعون عقودًا في الخارج',
+    text: 'دفعة كاملة من المهندسين والأطباء تغادر هذا الصيف.', w: s => (s.metrics.education > 40 ? 1.2 : 0.5),
+    choices: [
+      { label: 'صندوق للشركات الناشئة', fx: { treasury: -7, youth: 8 }, later: { in: 7, fx: { economy: 5, unemployment: -1 } }, news: 'صندوق وطني للشركات الناشئة' },
+      { label: 'إلزام الخريجين بالعمل سنتين هنا', fx: { education: 2, health: 2, youth: -12 }, news: 'خدمة إلزامية للخريجين' },
+      { label: 'تركهم والرهان على عودتهم', fx: { education: -3, youth: 2 }, news: 'موجة هجرة للخريجين' } ] },
+  { id: 'cyber', cat: 'جيش', title: 'هجوم إلكتروني يشل المطارات والبنوك',
+    text: 'رسالة على كل الشاشات تطلب فدية خلال 48 ساعة.', w: () => 0.9,
+    choices: [
+      { label: 'فريق وطني لصد الهجوم', fx: { treasury: -7, security: 4, business: -2, army: 2 }, news: 'فريق وطني يصد هجومًا إلكترونيًا' },
+      { label: 'دفع الفدية', fx: { treasury: -12, business: 4, security: -4 }, news: 'عودة الأنظمة بعد توقف غامض' },
+      { label: 'فصل الشبكات والانتظار', fx: { economy: -5, business: -9, services: -4 }, news: 'أسبوع بلا بنوك ولا مطارات' } ] },
+  { id: 'refugees', cat: 'سياسة', title: 'آلاف العائلات الهاربة تصل إلى الحدود',
+    text: 'حرب في بلد مجاور. الليل بارد، والجنود ينتظرون أوامرك.', w: () => 0.9,
+    choices: [
+      { label: 'فتح الحدود ومخيمات منظمة', fx: { treasury: -9, youth: 5, health: -3, workers: -4, threat: -5 }, later: { in: 9, fx: { economy: 4 } }, news: 'فتح الحدود أمام العائلات' },
+      { label: 'استقبال الأطفال والمرضى فقط', fx: { treasury: -4, youth: -2, military: 2 }, news: 'استقبال محدود على الحدود' },
+      { label: 'إغلاق الحدود', fx: { youth: -9, military: 3, threat: 7, retirees: 2 }, news: 'إغلاق الحدود أمام الهاربين' } ] },
+  { id: 'match', cat: 'سياسة', title: 'المنتخب يفوز بالكأس لأول مرة',
+    text: 'الملايين في الشوارع يغنون. هذه لحظة نادرة، فماذا ستفعل بها؟', w: s => (s.seen.match === undefined ? 0.8 : 0),
+    choices: [
+      { label: 'عطلة وطنية واحتفال كبير', fx: { treasury: -4, youth: 9, workers: 8, retirees: 4 }, news: 'عطلة وطنية للاحتفال بالكأس' },
+      { label: 'استغلال الفرحة لتمرير قرار صعب', fx: { treasury: 9, influence: 1, trust: -5 }, news: 'رسوم جديدة تمر وسط الاحتفالات' },
+      { label: 'ملاعب مدرسية باسم المنتخب', fx: { treasury: -6, youth: 6, health: 4, education: 2 }, news: 'ملاعب جديدة في المدارس' } ] },
+
+  // Chained: only reached through a choice's `next`.
+  { id: 'portstrike', cat: 'اقتصاد', chained: true, title: 'مالك الميناء الجديد يفصل نصف العمال',
+    text: 'الامتياز الذي وقعته قبل أشهر يسمح له بذلك. والعمال أغلقوا البوابات.', w: () => 0,
+    choices: [
+      { label: 'استعادة الميناء ودفع التعويض', fx: { treasury: -18, workers: 11, military: 4, business: -8 }, news: 'الدولة تستعيد الميناء' },
+      { label: 'التفاوض على إعادة العمال', fx: { influence: -2, workers: 3 }, news: 'عودة جزء من عمال الميناء' },
+      { label: 'احترام العقد كما هو', fx: { workers: -13, unemployment: 1.5, business: 4 }, news: 'اعتصام مستمر أمام الميناء' } ] },
+  { id: 'blackmail', cat: 'فساد', chained: true, title: 'زعيم الحي يهددك بنشر تسجيل الاتفاق',
+    text: 'التفاهم السري لم يعد سريًا. يريد إطلاق سراح رجاله مقابل الصمت.', w: () => 0,
+    choices: [
+      { label: 'كشف الاتفاق بنفسك واعتقاله', fx: { influence: -2, trust: 3, youth: -5, security: 7, corruption: -5 }, news: 'اعتراف رئاسي واعتقال زعيم عصابة' },
+      { label: 'الرضوخ للطلب', fx: { security: -11, corruption: 7, 'loyal:security': -10 }, news: 'إفراج غامض عن مهربين' },
+      { label: 'اقتحام الحي قبل النشر', fx: { treasury: -5, security: 3, trust: -7, workers: -6 }, news: 'اقتحام دموي وتسجيل ينتشر' } ] },
+  { id: 'trial', cat: 'عدل', chained: true, title: 'محاكمة الوزير السابق تكشف أسماء جديدة',
+    text: 'يعرض الشهادة على شبكة كاملة، مقابل حكم مخفف.', w: () => 0,
+    choices: [
+      { label: 'قبول الصفقة وملاحقة الشبكة', fx: { corruption: -10, trust: 5, business: -5, 'loyal:economy': -6 }, news: 'سقوط شبكة فساد كبيرة' },
+      { label: 'رفض الصفقة والمطالبة بأقصى عقوبة', fx: { corruption: -3, workers: 6, youth: 4 }, news: 'السجن 15 عامًا للوزير السابق' },
+      { label: 'إغلاق القضية بهدوء', fx: { corruption: 6, trust: -9, youth: -8, business: 3 }, news: 'إغلاق مفاجئ لملف الفساد' } ] },
 ];
 
 /** Weighted approval; lives here because event weights need it too. */
