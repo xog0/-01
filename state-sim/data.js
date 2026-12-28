@@ -1078,6 +1078,7 @@ export const DOMAINS = {
 };
 
 export const OFFICES = [
+  { id: 'recruiter', name: 'رئيس ديوان التعيينات', domain: 'politics', mods: { corruption: -1 }, note: 'يفرز المرشحين ويعيّن الأفضل نيابة عنك' },
   { id: 'deputy', name: 'نائب الحاكم', domain: 'politics', mods: { trust: 2, business: 1 }, note: 'يخفف عنك ويصلح بين الأطراف' },
   { id: 'envoy', name: 'المبعوث الخاص', domain: 'diplomacy', mods: { threat: -4 }, note: 'صوتك لدى الجيران' },
   { id: 'spymaster', name: 'مدير المخابرات', domain: 'security', mods: { security: 1 }, note: 'يرفع نجاح العمليات السرية' },

@@ -5,7 +5,7 @@ import { clamp, copy, sum, rnd, between, need, playable, applyFx, report, makePe
 export const MAX_STAFF = 20, GAIN_MONTHS = 12;
 const CANDIDATES = 3;
 
-export const freshStaff = () => ({ staff: [], search: null, tasks: [], results: [], gains: [] });
+export const freshStaff = () => ({ staff: [], search: null, tasks: [], results: [], gains: [], hiring: freshHiring() });
 export const officeOf = id => OFFICES.find(o => o.id === id);
 export const missionOf = id => MISSIONS.find(m => m.id === id);
 const staffId = who => (String(who).startsWith('staff:') ? Number(who.slice(6)) : null);
@@ -33,6 +33,33 @@ export function cannotSearch(s, office) {
   return null;
 }
 
+// What "best" means; the player picks one.
+export const RULES = {
+  balance: { name: 'توازن', note: 'كفاءة وولاء معًا', score: p => p.skill * 0.6 + p.loyal * 0.4 - Math.max(0, p.ambition - 70) * 0.3 },
+  skill: { name: 'الأكفأ', note: 'الكفاءة أولًا', score: p => p.skill + p.loyal * 0.15 },
+  loyal: { name: 'الأوفى', note: 'الولاء أولًا', score: p => p.loyal + p.skill * 0.15 - p.ambition * 0.15 },
+};
+const freshHiring = () => ({ auto: false, by: 'balance', reviewed: -1, log: [] });
+export const recruiterOf = s => s.staff.find(p => p.office === 'recruiter') ?? null;
+export const scoreOf = (s, p) => RULES[s.hiring.by].score(p);
+/** Index of the best candidate in a list. */
+export const bestOf = (s, list) => list.reduce((best, p, i) => (scoreOf(s, p) > scoreOf(s, list[best]) ? i : best), 0);
+
+/** Candidates for a post, best first when a head of appointments sorts them: a better one looks at more people. */
+function candidates(s) {
+  const boss = recruiterOf(s), list = [];
+  while (list.length < CANDIDATES + (boss ? 1 + Math.floor(boss.skill / 20) : 0)) { s.search.list.push(makePerson(s)); list.push(s.search.list.at(-1)); }
+  return boss ? list.sort((a, b) => scoreOf(s, b) - scoreOf(s, a)).slice(0, CANDIDATES) : list;
+}
+const open = (s, post) => { s.search = { office: post.office ?? null, title: post.title, domain: post.domain, list: [] }; s.search.list = candidates(s); };
+function place(s, p) {
+  const { office, title, domain } = s.search;
+  s.serial += 1; s.search = null;
+  s.staff.push({ ...p, id: s.serial, office, title, domain, since: s.month, loyal: clamp(p.loyal + 8) });
+  applyFx(s, { [`bloc:${p.bloc}`]: 3 });
+  return s.staff.at(-1);
+}
+
 /** Opens a post: an office id from the list, or `{title, domain}` for one the player invents. */
 export function search(prev, what) {
   const own = typeof what === 'object' && what !== null, office = own ? null : officeOf(what);
@@ -42,8 +69,7 @@ export function search(prev, what) {
   const why = cannotSearch(prev, office?.id);
   need(!why, why);
   const s = copy(prev);
-  s.search = { office: office?.id ?? null, title, domain, list: [] };
-  while (s.search.list.length < CANDIDATES) s.search.list.push(makePerson(s));
+  open(s, { office: office?.id, title, domain });
   return s;
 }
 
@@ -51,16 +77,71 @@ export function endSearch(prev) { const s = copy(prev); s.search = null; return 
 
 export function hire(prev, i) {
   playable(prev);
-  const p = prev.search?.list[i];
-  need(p, 'مرشح غير موجود');
+  need(prev.search?.list[i], 'مرشح غير موجود');
   const why = cannotSearch(prev, prev.search.office);
   need(!why, why);
-  const s = copy(prev), { office, title, domain } = s.search;
-  s.serial += 1;
-  s.staff.push({ ...s.search.list[i], id: s.serial, office, title, domain, since: s.month, loyal: clamp(p.loyal + 8) });
-  s.search = null;
-  applyFx(s, { [`bloc:${p.bloc}`]: 3 });
-  report(s, `تعيين ${p.name}: ${title}`);
+  const s = copy(prev), p = place(s, s.search.list[i]);
+  report(s, `تعيين ${p.name}: ${p.title}`);
+  return s;
+}
+
+// ---------- The head of appointments ----------
+
+const NO_BOSS = 'عيّن رئيس ديوان التعيينات أولًا';
+const note = (s, text) => { s.hiring.log = [{ month: s.month, text }, ...s.hiring.log].slice(0, 8); };
+/** Posts from the list that nobody holds and that still fit in the team. */
+export function vacancies(s) {
+  let room = MAX_STAFF - s.staff.filter(p => p.office !== 'research').length;
+  return OFFICES.filter(o => o.id !== 'recruiter' && !s.staff.some(p => p.office === o.id) && (o.id === 'research' || room-- > 0));
+}
+/** Finds and hires the best person for a post in one step. The head of appointments can be hired this way without one. */
+export function appointBest(prev, id) {
+  need(id === 'recruiter' || recruiterOf(prev), NO_BOSS);
+  const s = search(prev, id);
+  return hire(s, bestOf(s, s.search.list));
+}
+export const cannotFill = s => (s.over ? 'انتهت اللعبة' : !recruiterOf(s) ? NO_BOSS : vacancies(s).length ? null : 'لا مناصب شاغرة');
+function fill(s, posts) {
+  const kept = s.search;
+  const names = posts.map(o => { open(s, { office: o.id, title: o.title ?? o.name, domain: o.domain }); const p = place(s, s.search.list[0]); note(s, `${p.title}: ${p.name}، كفاءة ${p.skill}`); return p; });
+  s.search = kept && (kept.office === null || !s.staff.some(p => p.office === kept.office)) ? kept : null;
+  return names;
+}
+export function fillAll(prev) {
+  const why = cannotFill(prev);
+  need(!why, why);
+  const s = copy(prev), done = fill(s, vacancies(s));
+  report(s, done.length === 1 ? `ديوان التعيينات: ${done[0].name} في منصب ${done[0].title}` : `ديوان التعيينات يملأ المناصب الشاغرة: ${done.length}`);
+  return s;
+}
+
+const CLEARLY = 8;
+export const cannotReview = s => (s.over ? 'انتهت اللعبة' : !recruiterOf(s) ? NO_BOSS : s.hiring.reviewed === s.month ? 'مراجعة واحدة في الشهر' : s.staff.length < 2 ? 'لا أحد في الفريق بعد' : null);
+/** Compares everyone in the team with fresh candidates and replaces those who are clearly weaker. */
+export function reviewTeam(prev) {
+  const why = cannotReview(prev);
+  need(!why, why);
+  const s = copy(prev), kept = s.search; let changed = 0;
+  s.hiring.reviewed = s.month;
+  for (const p of s.staff.filter(x => x.office !== 'recruiter' && !taskOf(s, `staff:${x.id}`))) {
+    open(s, p);
+    const better = s.search.list[0];
+    if (scoreOf(s, better) < scoreOf(s, p) + CLEARLY) continue;
+    remove(s, p.id); applyFx(s, { [`bloc:${p.bloc}`]: -3 });
+    const n = place(s, better); changed += 1;
+    note(s, `${n.title}: ${n.name} (${n.skill}) بدل ${p.name} (${Math.round(p.skill)})`);
+  }
+  s.search = kept;
+  report(s, changed ? `ديوان التعيينات يراجع الفريق ويستبدل ${changed}` : 'ديوان التعيينات يراجع الفريق: الموجودون هم الأفضل');
+  return s;
+}
+
+export function setHiring(prev, { auto, by }) {
+  playable(prev);
+  need(by === undefined || Object.hasOwn(RULES, by), 'طريقة غير معروفة');
+  const s = copy(prev);
+  if (by !== undefined) s.hiring.by = by;
+  if (auto !== undefined) s.hiring.auto = !!auto;
   return s;
 }
 
@@ -179,10 +260,14 @@ export function stepStaff(s) {
   for (const t of s.tasks.filter(t => t.end <= s.month)) finish(s, t);
   s.tasks = s.tasks.filter(t => t.end > s.month);
   s.gains = s.gains.filter(g => g.until > s.month);
+  const left = [];
   for (const p of s.staff.slice()) {
     p.loyal = clamp(p.loyal - p.ambition / 110 + 0.35);
-    if (p.loyal < 8) { remove(s, p.id); report(s, `استقالة ${p.name} من منصب ${p.title}`); }
+    if (p.loyal < 8) { remove(s, p.id); report(s, `استقالة ${p.name} من منصب ${p.title}`); if (!p.office) left.push(p); }
   }
+  if (!s.hiring.auto || !recruiterOf(s) || s.treasury <= 0) return;
+  const done = fill(s, [...left.map(p => ({ title: p.title, domain: p.domain })), ...vacancies(s)].slice(0, MAX_STAFF));
+  if (done.length) report(s, `ديوان التعيينات يملأ المناصب الشاغرة: ${done.length}`);
 }
 
 export function validStaff(s) {
@@ -193,5 +278,6 @@ export function validStaff(s) {
     && (s.search === null || (Array.isArray(s.search.list) && s.search.list.every(person) && typeof s.search.title === 'string' && Object.hasOwn(DOMAINS, s.search.domain)))
     && s.tasks.every(t => personOf(s, t.who) && typeof t.title === 'string' && Object.hasOwn(DOMAINS, t.domain) && plain(t.fx) && Number.isFinite(t.end) && Number.isFinite(t.start) && (t.mission === null || !!missionOf(t.mission)))
     && s.results.every(r => typeof r.title === 'string' && typeof r.name === 'string' && typeof r.note === 'string' && ['win', 'part', 'fail'].includes(r.grade) && Number.isFinite(r.month))
-    && s.gains.every(g => plain(g.fx) && Number.isFinite(g.until));
+    && s.gains.every(g => plain(g.fx) && Number.isFinite(g.until))
+    && !!s.hiring && typeof s.hiring.auto === 'boolean' && Object.hasOwn(RULES, s.hiring.by) && Number.isFinite(s.hiring.reviewed) && Array.isArray(s.hiring.log) && s.hiring.log.every(l => typeof l.text === 'string' && Number.isFinite(l.month));
 }

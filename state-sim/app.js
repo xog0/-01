@@ -572,17 +572,30 @@ ${busy ? `<p class="card">${esc(nameOf(agent))} في مهمة الآن: ${esc(bu
 }
 const SPECIALS = { hunt: 'يكشف المؤامرات أو نزاهة الوزراء', debts: 'يشطب جزءًا من الدين', funds: 'يجلب أموالًا للخزينة', recover: 'يعيد أموالًا للخزينة', rush: 'يقرّب افتتاح المشاريع', reconcile: 'ينهي خلاف الوزراء' };
 
+/** The head of appointments: hired in one tap, then fills and reviews the team by the player's rule. */
+function hiringDesk() {
+  const p = S.recruiterOf(s), h = s.hiring;
+  if (!p) { const why = S.cannotSearch(s, 'recruiter'); return `<section class="file calm"><h2>من يختار فريقك؟</h2><p>عيّن رئيسًا لديوان التعيينات. يفرز المرشحين لكل منصب ويعيّن الأفضل نيابة عنك، بضغطة واحدة أو تلقائيًا كل شهر.</p><div>${btn('hirebest', 'recruiter', 'تعيين رئيس الديوان', { cls: 'go', off: !!why, why })}</div></section>`; }
+  const free = S.vacancies(s), no = S.cannotFill(s), late = S.cannotReview(s);
+  return `<section class="card"><div class="row sp"><div class="row">${mini(lookOf(p.name))}<div><h2>ديوان التعيينات</h2><p class="soft">الرئيس: ${esc(p.name)} · كفاءة ${p.skill} · ولاء ${num(p.loyal)}. كلما زادت كفاءته، فرز مرشحين أكثر.</p></div></div></div>
+<div class="two"><div class="stackd"><h3>ما معنى «الأفضل» عندك؟</h3><div class="row">${each(S.RULES, (k, r) => btn('hireby', k, `${r.name}<span class="soft"> · ${r.note}</span>`, { cls: 'seg', attr: `aria-pressed="${h.by === k}"` }))}</div>
+<h3>المناصب الشاغرة: ${free.length}</h3><div class="row">${btn('fillall', '', free.length ? `عيّن الأفضل فيها كلها · رواتب نحو ${num(free.length * 0.5, 1)} مليار شهريًا` : 'كل المناصب مشغولة', { cls: free.length ? 'go' : '', off: !!no, why: no })}${btn('reviewteam', '', 'راجع الفريق واستبدل الأضعف', { off: !!late, why: late })}</div>
+<div class="row">${btn('hireauto', h.auto ? 0 : 1, h.auto ? 'التعيين التلقائي: يعمل' : 'التعيين التلقائي: متوقف', { cls: 'seg', attr: `aria-pressed="${h.auto}"` })}<span class="soft">${h.auto ? 'يملأ كل منصب يشغر في بداية كل شهر.' : 'شغّله ليملأ كل منصب شاغر كل شهر.'}</span></div></div>
+<div class="stackd"><h3>آخر التعيينات</h3>${h.log.length ? `<ul>${h.log.slice(0, 5).map(l => `<li>${esc(l.text)}<span class="soft">${date(l.month)}</span></li>`).join('')}</ul>` : '<p class="soft">لم يعيّن أحدًا بعد.</p>'}</div></div></section>`;
+}
+
 function staff() {
   if (!S.personOf(s, agent)) agent = 'economy';
   const q = s.search, full = S.cannotSearch(s);
-  return `${q ? `<section class="stackd"><div class="row sp"><h2>مرشحون لمنصب: ${esc(q.title)}</h2>${btn('endsearch', '', 'إلغاء الترشيح')}</div><div class="three">${q.list.map((p, i) => `<section class="card"><h3>${esc(p.name)}</h3><p class="soft">${blocTag(p.bloc)} · ${trait(p)}</p>${bar('الكفاءة', p.skill)}${bar('الولاء', p.loyal)}<p class="soft">الراتب ${num(S.salaryOf(p), 1)} مليار شهريًا</p><div>${btn('hire', i, 'تعيين', { cls: 'go' })}</div></section>`).join('')}</div></section>` : ''}
+  return `${q ? `<section class="stackd"><div class="row sp"><h2>مرشحون لمنصب: ${esc(q.title)}</h2>${btn('endsearch', '', 'إلغاء الترشيح')}</div><div class="three">${q.list.map((p, i) => `<section class="card"><h3>${esc(p.name)}</h3><p class="soft">${blocTag(p.bloc)} · ${trait(p)}</p>${i === S.bestOf(s, q.list) ? '<p><b class="up">الأفضل بينهم</b></p>' : ''}${bar('الكفاءة', p.skill)}${bar('الولاء', p.loyal)}<p class="soft">الراتب ${num(S.salaryOf(p), 1)} مليار شهريًا</p><div>${btn('hire', i, 'تعيين', { cls: 'go' })}</div></section>`).join('')}</div></section>` : ''}
+${hiringDesk()}
 <div class="two"><section class="card"><h2>المهام الجارية</h2>${s.tasks.length ? `<ul>${s.tasks.map(t => `<li><b>${esc(t.title)}</b><span class="soft">${esc(nameOf(t.who))} · تنتهي في ${date(t.end)}</span>${bar('التقدم', ((s.month - t.start) / (t.end - t.start)) * 100, { good: 1 }).replace('bar bad', 'bar')}<span>${btn('recall', t.who, 'استدعاء')}</span></li>`).join('')}</ul>` : '<p class="soft">لا أحد في مهمة الآن.</p>'}</section>
 <section class="card"><h2>نتائج المهام</h2>${s.results.length ? `<ul>${s.results.slice(0, 5).map(r => `<li><b>${esc(r.title)}</b><span><b class="${GRADE[r.grade][1]}">${GRADE[r.grade][0]}</b>${r.note ? ` · ${esc(r.note)}` : ''}</span><span class="soft">${esc(r.name)} · ${date(r.month)}</span></li>`).join('')}</ul>` : '<p class="soft">تظهر النتائج هنا بعد عودة أول مبعوث.</p>'}</section></div>
 ${missions()}
 ${s.staff.length ? `<section class="stackd"><h2>فريقك</h2><div class="laws">${s.staff.map(p => `<section class="card"><div><h3>${esc(p.name)}</h3><p>${esc(p.title)}</p><p class="soft">${blocTag(p.bloc)} · ${trait(p)}</p></div>${bar('الكفاءة', p.skill)}${bar('الولاء', p.loyal)}<div class="row">${btn('contact', `staff:${p.id}`, 'مراسلة')}${btn('agent', `staff:${p.id}`, 'توكيل مهمة')}${btn('dismissstaff', p.id, 'إعفاء')}</div></section>`).join('')}</div></section>` : ''}
 <section class="stackd"><h2>مناصب جديدة</h2><p class="soft">${full ?? `عيّنت ${s.staff.length} من ${S.MAX_STAFF}. التعيين بلا نفوذ، ولكل منصب أثر دائم وراتب شهري.`}</p>
 <section class="card"><h3>منصب من اختراعك</h3><div class="own"><label>اسم المنصب<input id="post" maxlength="40" placeholder="مثال: مستشار شؤون الصحراء" value="${esc(draft.post)}"></label>${picker('domain', 'المجال', draft.domain, Object.entries(DOMAINS).map(([k, d]) => [k, d.name]))}${btn('invent', '', 'عرض المرشحين', { off: !!full, why: full })}</div></section>
-<div class="laws">${OFFICES.filter(o => !s.staff.some(p => p.office === o.id)).map(o => `<section class="card"><div><h3>${o.name}</h3><p class="soft">${DOMAINS[o.domain].name} · ${o.note}</p></div><p class="fx">${effects({ fx: o.mods })}</p><div>${btn('search', o.id, 'عرض المرشحين', { off: !!S.cannotSearch(s, o.id), why: S.cannotSearch(s, o.id) })}</div></section>`).join('')}</div></section>`;
+<div class="laws">${OFFICES.filter(o => o.id !== 'recruiter' && !s.staff.some(p => p.office === o.id)).map(o => `<section class="card"><div><h3>${o.name}</h3><p class="soft">${DOMAINS[o.domain].name} · ${o.note}</p></div><p class="fx">${effects({ fx: o.mods })}</p><div class="row">${S.recruiterOf(s) ? btn('hirebest', o.id, 'تعيين الأفضل', { off: !!S.cannotSearch(s, o.id), why: S.cannotSearch(s, o.id) }) : ''}${btn('search', o.id, 'عرض المرشحين', { off: !!S.cannotSearch(s, o.id), why: S.cannotSearch(s, o.id) })}</div></section>`).join('')}</div></section>`;
 }
 
 // ---------- Investment ----------
@@ -965,6 +978,11 @@ const go = {
   ignore: v => { s = G.ignore(s, v); },
   chief: () => { s = S.search(s, 'research'); tab = 'staff'; return 'top'; },
   lab: v => { const [k, x] = v.split('|'); s = G.setLab(s, k === 'auto' ? { auto: x === '1' } : { fund: +x }); },
+  hirebest: v => { s = S.appointBest(s, v); const p = s.staff.at(-1); toast(`${p.title}: ${p.name}، كفاءة ${p.skill}`); },
+  fillall: () => { s = S.fillAll(s); toast(s.news[0].text); },
+  reviewteam: () => { s = S.reviewTeam(s); toast(s.news[0].text); },
+  hireby: v => { s = S.setHiring(s, { by: v }); },
+  hireauto: v => { s = S.setHiring(s, { auto: v === '1' }); toast(s.hiring.auto ? 'سيملأ الديوان المناصب الشاغرة كل شهر' : 'توقف التعيين التلقائي'); },
   endsearch: () => { s = S.endSearch(s); },
   hire: v => { s = S.hire(s, +v); agent = `staff:${s.staff.at(-1).id}`; toast(s.news[0].text); },
   dismissstaff: v => { s = S.dismissStaff(s, v); toast(s.news[0].text); },
