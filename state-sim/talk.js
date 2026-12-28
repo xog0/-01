@@ -7,6 +7,7 @@ import * as R from './revenue.js';
 import * as S from './staff.js';
 import * as W from './world.js';
 import * as D from './drama.js';
+import * as P from './reports.js';
 
 const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
 const DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -88,6 +89,27 @@ export function applyMinister(s, post, out, demand) {
   return { state, notes };
 }
 
+const DO_KINDS = ['mission', 'act', 'budget'];
+/** Claude names a recommendation as `kind:id`; anything else is dropped. */
+export function readAuthor(raw) {
+  const reply = isObject(raw) ? text(raw.reply, 900) : null;
+  if (!reply) return null;
+  const v = isObject(raw.revise) ? raw.revise : null, [kind, id] = typeof v?.do === 'string' ? v.do.split(':') : [];
+  const change = { ...(text(v?.text, P.MAX_TEXT) ? { text: text(v.text, P.MAX_TEXT) } : {}), ...(DO_KINDS.includes(kind) && id ? { do: { [kind]: id } } : {}) };
+  return { reply, revise: Object.keys(change).length ? change : null };
+}
+
+/** Adds the author's answer to the discussion and saves the new version, if there is one. */
+export function applyAuthor(s, id, out) {
+  let state = P.discuss(s, id, false, out.reply);
+  if (!out.revise) return state;
+  const allowed = P.optionsFor(state, P.reportOf(state, id)), change = { ...out.revise };
+  if (change.do && !allowed.some(d => JSON.stringify(d) === JSON.stringify(change.do))) delete change.do;
+  if (!Object.keys(change).length) return state;
+  try { state = P.revise(state, id, change); } catch { /* the report was closed meanwhile: keep only the answer */ }
+  return state;
+}
+
 export const applyPerson = (s, id, out) => G.hear(G.say(s, id, false, out.reply), id, out);
 
 export const bidFor = (s, id) => s.invest.bids.find(b => `bid:${b.id}` === id) ?? null;
@@ -155,6 +177,19 @@ export function offlineDealer(s, id, message) {
   if (/حصه|نسبه|شراكه|ارباح/.test(t)) ask.share = 10;
   const any = Object.keys(ask).length > 0;
   return { reply: any ? (b.patience > 1 ? 'مفهوم. راجعنا الحسابات من جديد، وهذا ما نستطيع تقديمه.' : 'نقترب من آخر ما لدينا.') : `عرضنا لمشروع ${I.projectOf(b.project).name} قائم. هل تريد الحديث عن السعر أم المدة أم الحصة أم توظيف أبناء البلد؟`, ask: any ? ask : null };
+}
+
+export function offlineAuthor(s, id, message) {
+  const r = P.reportOf(s, id), t = norm(message), options = P.optionsFor(s, r).filter(d => !d.tab), by = (a, b) => P.costOf(a) - P.costOf(b);
+  const named = MISSIONS.find(m => t.includes(norm(m.title))) ?? options.map(d => MISSIONS.find(m => m.id === d.mission)).find(m => m && new RegExp(m.words).test(t));
+  const change = (reply, revise) => ({ reply, revise });
+  if (/ارخص|اقل تكلف|تكلفه اقل|وفر|اوفر/.test(t)) { const d = [...options].sort(by)[0]; return change(`راجعت الأرقام. أقل خيار تكلفة لدينا هو: ${P.doName(d)}.`, { do: d }); }
+  if (/اقوي|اقوى|حاسم|اسرع|اشد/.test(t)) { const d = [...options].sort(by).at(-1); return change(`إن أردت حسمًا فهذا أقوى ما عندي: ${P.doName(d)}. تكلفته ${P.costOf(d)} مليار.`, { do: d }); }
+  if (/تفاصيل|فصل|وضح|اشرح|اكثر|اطول/.test(t)) return change('أضفت التفاصيل إلى التقرير.', { text: `${r.text}\n\nتفاصيل إضافية: ${P.reading(s, r.domain)} الخيارات المتاحة: ${options.slice(0, 4).map(d => `${P.doName(d)} (${P.costOf(d)} مليار)`).join('، ')}.` });
+  if (/حدث|تحديث|الارقام/.test(t)) return change('حدّثت الأرقام حتى هذا الشهر.', { text: `${r.text}\n\nتحديث: ${P.reading(s, r.domain)}` });
+  if (/اختصر|مختصر|اقصر/.test(t)) return change('اختصرته إلى الخلاصة.', { text: r.text.split(/(?<=[.؟!])\s/).slice(0, 2).join(' ') });
+  if (named && options.some(d => d.mission === named.id)) return change(`عدلت التوصية كما طلبت: ${named.title}.`, { do: { mission: named.id } });
+  return change(`التقرير مبني على هذه الأرقام: ${r.figures.map(([n, v]) => `${n} ${v}`).join('، ')}. هل أفصّل أكثر، أم أبحث عن خيار أرخص أو أقوى؟`, null);
 }
 
 /** The most pressing concern of a group right now. */
@@ -260,4 +295,24 @@ ${STYLE}
 وعند التوكيل تكون mission: ${MISSION_SHAPE}
 مفاتيح fx (حتى 5): ${fxKeys()}`;
   return [{ role: 'user', content: rules }, ...turns(s, who), { role: 'user', content: message }];
+}
+
+/** The author of a report defends it, explains it, or rewrites it on request. */
+export function authorPrompt(s, id, message) {
+  const r = P.reportOf(s, id), p = S.personOf(s, r.who), options = P.optionsFor(s, r).filter(d => !d.tab);
+  const code = d => Object.entries(d)[0].join(':');
+  const rules = `أنت ${r.name}، ${r.title}، في لعبة محاكاة لدولة خيالية. الولاء ${p && p.loyal > 60 ? 'عالٍ' : 'متوسط'}. كتبت للحاكم هذا التقرير:
+العنوان: ${r.subject}
+النص (النسخة ${r.version}): ${r.text}
+الأرقام: ${r.figures.map(([n, v]) => `${n} ${v}`).join('، ')}
+التوصية الحالية: ${r.do ? P.doName(r.do) : 'لا توصية'}
+${facts(s)}
+
+الحاكم يناقشك في التقرير. أجب عن أسئلته بالأرقام، ودافع عن رأيك باحترام. إن طلب تعديلًا فنفذه: أعد كتابة النص كاملًا في revise.text، أو غيّر التوصية في revise.do. لا تعدل ما لم يطلبه. النص المعدل بعربية رسمية واضحة، ولا يزيد عن 150 كلمة.
+الاختيارات المسموحة في revise.do: ${options.map(d => `${code(d)} (${P.doName(d)}، ${P.costOf(d)} مليار)`).join('، ')}.
+${STYLE}
+
+أعد JSON فقط بهذا الشكل: {"reply":"ردك","revise":null أو {"text":"النص الجديد كاملًا","do":"النوع:المعرّف"}}
+احذف text أو do إن لم يتغير.`;
+  return [{ role: 'user', content: rules }, ...r.talk.slice(-10).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text })), { role: 'user', content: message }];
 }

@@ -1,15 +1,15 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, EVENTS, CITIZENS, approvalOf } from './data.js';
 import { pressure, RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
-import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask, assign, cannotAssign } from './staff.js';
+import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask, assign, cannotAssign, personOf, fieldOf } from './staff.js';
 import { freshWorld, worldFlows, worldMod, stepWorld, validWorld, answerUltimatum } from './world.js';
 import { freshDrama, setGoals, stepDrama, validDrama, voteFor } from './drama.js';
 import { LEVELS } from './trials.js';
-import { freshReports, stepReports, validReports } from './reports.js';
+import { freshReports, stepReports, validReports, modernize, writeRequested, MINISTER_FIELDS } from './reports.js';
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
 
-export const VERSION = 12;
+export const VERSION = 13;
 /** The treasury of a new rule, in billions; `purse: 'own'` keeps the country's own, harder start. */
 export const OPENING = 1000;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
@@ -389,7 +389,7 @@ function stepTalk(s) {
 
 /** Figures the reports need but cannot work out themselves. */
 export const reportFacts = s => ({ coup: coupRisk(s), backing: backing(s).total, limit: debtLimit(s), letters: waiting(s).length });
-const openReport = (s, id) => s.reports.find(r => r.id === Number(id) && !r.done);
+const openReport = (s, id) => s.reports.find(r => r.id === Number(id) && r.status === 'open');
 
 /** Why a recommendation cannot be carried out now, or null. */
 export function cannotFollow(s, id) {
@@ -402,17 +402,41 @@ export function cannotFollow(s, id) {
   return null;
 }
 
-const close = (s, id) => ({ ...s, reports: s.reports.map(r => (r.id === Number(id) ? { ...r, done: true } : r)) });
+/** Closes a report; its author takes approval or rejection personally. */
+function close(prev, id, status) {
+  const s = copy(prev), r = s.reports.find(x => x.id === Number(id)), p = r && personOf(s, r.who);
+  if (!r) return s;
+  if (p && r.do) p.loyal = clamp(p.loyal + (status === 'approved' ? 2 : -2));
+  r.status = status;
+  return s;
+}
+
+export function reopen(prev, id) { const s = copy(prev), r = s.reports.find(x => x.id === Number(id)); need(r, 'التقرير غير موجود'); r.status = 'open'; return s; }
+
+export function cannotRequest(s, who) {
+  if (s.over) return 'انتهت اللعبة';
+  if (!personOf(s, who)) return 'لا أحد في هذا المنصب';
+  return s.reports.some(r => r.asked && r.who === who && r.month === s.month) ? 'كتب لك تقريرًا هذا الشهر' : null;
+}
+
+/** Orders a report from a minister or an official about their field. */
+export function requestReport(prev, who) {
+  const why = cannotRequest(prev, who);
+  need(!why, why);
+  const s = copy(prev), p = personOf(s, who);
+  writeRequested(s, { who, name: p.name, title: p.title ?? `وزارة ${POSTS[who].name}` }, MINISTER_FIELDS[who] ?? fieldOf(s, who), reportFacts(s));
+  return s;
+}
 
 export function follow(prev, id) {
   const why = cannotFollow(prev, id);
   need(!why, why);
   const { who, do: todo } = openReport(prev, id);
   const s = todo.mission ? assign(prev, who, todo.mission) : todo.act ? act(prev, todo.act) : todo.budget ? setBudget(prev, todo.budget, prev.budget[todo.budget] + 1) : prev;
-  return close(s, id);
+  return close(s, id, 'approved');
 }
 
-export const ignore = (prev, id) => close(prev, id);
+export const ignore = (prev, id) => close(prev, id, 'rejected');
 
 function stepMetrics(s) {
   const m = s.metrics, eco = power(s, 'economy'), sec = power(s, 'security'), edu = power(s, 'education');
@@ -729,7 +753,7 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + (fates(s).good - fates(s).bad) * 0.35 + (LEVELS[s.level].press - 1) * 12 + s.badges.length * 0.7 + s.wars.won * 3 + (s.crises.won - s.crises.lost) * 1.5));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition, version 12 reports that could not be edited: add what is missing, keep everything else. */
 function upgrade(old) {
   const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS.hard.press), level: 'hard', progress: {}, lab: freshLab(), ...copy(old), v: VERSION };
   if (!s.rival) { Object.assign(s, freshDrama(s)); s.crises.last = s.month; }
@@ -743,6 +767,7 @@ function upgrade(old) {
     while (s.pool[k].length < 2) s.pool[k].push(makePerson(s));
   }
   if (old.v === 1) report(s, 'ثلاث وزارات جديدة تنضم إلى الحكومة: الصحة والعدل والإعلام');
+  modernize(s);
   if (!s.goals.length) setGoals(s);
   if (old.v < 8) { // every rule now opens with this grant, including one already under way
     s.treasury += OPENING;

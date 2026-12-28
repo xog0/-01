@@ -46,10 +46,10 @@ test('a disloyal official stays silent; a minister covers their own field', () =
 
 test('following the advice acts and closes the report', () => {
   const s = hired('chief'); s.metrics.threat = 75; const n = step(s), r = chiefs(n), done = G.follow(n, r.id);
-  assert.equal(done.reports.find(x => x.id === r.id).done, true);
+  assert.equal(done.reports.find(x => x.id === r.id).status, 'approved');
   assert.ok(done.tasks.length === 1 || done.treasury < n.treasury);
   assert.throws(() => G.follow(done, r.id));
-  assert.equal(G.ignore(n, r.id).reports.find(x => x.id === r.id).done, true);
+  assert.equal(G.ignore(n, r.id).reports.find(x => x.id === r.id).status, 'rejected');
 });
 
 test('advice that cannot be carried out explains why', () => {

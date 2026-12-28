@@ -7,11 +7,12 @@ import * as R from './revenue.js';
 import * as S from './staff.js';
 import * as W from './world.js';
 import * as D from './drama.js';
+import * as P from './reports.js';
 import { LEVELS, NATIONS, PLANS_OF_WAR, FACE, BADGES } from './trials.js';
 
 const KEY = 'state-sim-save';
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', ministries: 'الوزارات', staff: 'الفريق والمهام', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', ministries: 'الوزارات', staff: 'الفريق والمهام', reports: 'التقارير', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
   bankrupt: ['أفلست الدولة', 'تجاوز الدين الحد الذي يقبله أي مقرض، وتولى الدائنون إدارة الخزينة.'],
@@ -43,6 +44,7 @@ let s = null, tab = 'office', sure = false, timer = 0;
 // Conversations: who is open, unsent text per contact, who is being waited for, last failure.
 let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
 let desk = 'revenue'; // which half of the investment tab is open
+let dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; // the open report, list filter, unsent message, text being edited
 let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
 let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', level: 'hard', post: '', domain: 'diplomacy' };
@@ -158,16 +160,14 @@ ${rivalCard()}
 <div class="laws">${LAWS.map(l => { const on = s.laws.includes(l.id), v = G.votes(s, l.id), foe = l.ends && s.laws.includes(l.ends); return `<section class="card"><h3>${l.name}</h3><p class="soft">${l.note}${foe ? `. يلغي ${LAWS.find(x => x.id === l.ends).name}` : ''}</p>${on ? '<b class="up">قانون نافذ</b>' : `<div class="vote" role="img" aria-label="توقع ${v.total} صوتًا مؤيدًا">${each(v.by, (k, n) => `<i style="width:${n}%;background:${BLOCS[k].color}"></i>`)}</div><div class="row sp"><span>التوقع ${num(v.total)} صوتًا</span>${action('propose', 'طرح للتصويت', l.id)}</div>`}</section>`; }).join('')}</div></section>`;
 }
 
-const ADVICE = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', shuffle: 'تغيير القيادات', press: 'مؤتمر صحفي', campaign: 'حملة صحية', reconcile: 'مصالحة الوزيرين' };
-const adviceName = d => (d.mission ? `توكيل المهمة: ${MISSIONS.find(m => m.id === d.mission).title}` : d.act ? ADVICE[d.act] : d.budget ? `رفع ميزانية ${POSTS[d.budget].short} درجة` : `فتح ${TABS[d.tab]}`);
-const openReports = () => s.reports.filter(r => !r.done && s.month - r.month < 3);
+const openReports = () => s.reports.filter(r => r.status === 'open' && s.month - r.month < 3);
 
 /** What the team has written to the player, with a button that carries out each recommendation. */
-function reports() {
-  const list = openReports();
+function newReports() {
+  const list = openReports().slice(0, 4);
   return list.length ? `<section class="stackd"><h2>تقارير فريقك</h2><div class="letters">${list.map(r => {
     const why = r.do && G.cannotFollow(s, r.id);
-    return `<section class="card"><div class="row sp"><div><h3>${esc(r.name)}</h3><p class="soft">${esc(r.title)} · ${date(r.month)}</p></div>${r.urgent ? '<b class="down">عاجل</b>' : ''}</div><p>${esc(r.text)}</p><div class="row">${r.do ? btn('follow', r.id, adviceName(r.do), { off: !!why, why, cls: 'go' }) : ''}${btn('contact', r.who, 'مراسلة')}${btn('ignore', r.id, r.do ? 'تجاهل' : 'اطلعت عليه')}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>`;
+    return `<section class="card"><div class="row sp"><div><h3>${esc(r.subject)}</h3><p class="soft">${esc(r.name)}، ${esc(r.title)} · ${date(r.month)}</p></div>${r.urgent ? '<b class="down">عاجل</b>' : ''}</div><p>${esc(r.text)}</p><div class="row">${r.do ? btn('follow', r.id, P.doName(r.do), { off: !!why, why, cls: 'go' }) : ''}${btn('dossier', r.id, 'فتح ومناقشة')}${btn('ignore', r.id, r.do ? 'رفض' : 'اطلعت عليه')}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>`;
   }).join('')}</div></section>` : '';
 }
 
@@ -220,13 +220,69 @@ function neighbours() {
   return `<section class="stackd"><h2>الدول المجاورة</h2><p class="soft">العلاقات تبرد وحدها مع الوقت. دولة معادية وقوية قد ترسل إنذارًا، ثم تأتي الحرب.</p><div class="letters">${NATIONS.map(n => { const v = s.nations[n.id], foe = s.war?.nation === n.id; return `<section class="card"><div class="row sp"><div><h3><span class="dot" style="--c:${n.color}"></span> ${n.name}</h3><p class="soft">${n.ruler} · ${n.note}</p></div>${foe ? '<b class="down">في حرب معك</b>' : v.ally ? '<b class="up">حليف</b>' : v.pact ? '<b class="up">شريك تجاري</b>' : ''}</div>${bar('العلاقة', v.relation)}${bar('قوتها العسكرية', v.power, { good: -1 })}${foe ? '' : `<div class="row">${each(W.DEALS, (k, d) => { const why = W.cannotDeal(s, n.id, k); return v[k] ? '' : btn('deal', `${n.id}|${k}`, `${d.name}<span class="soft"> · ${d.treasury ? `${d.treasury} مليار` : `${d.influence} نفوذ`}</span>`, { off: !!why, why }); })}</div>`}</section>`; }).join('')}</div></section>`;
 }
 
+// ---------- Reports ----------
+
+const STATUS = { open: ['مفتوح', 'down'], approved: ['معتمد', 'up'], rejected: ['مرفوض', 'soft'] };
+const FILTERS = { open: 'مفتوحة', urgent: 'عاجلة', approved: 'معتمدة', rejected: 'مرفوضة', all: 'الكل' };
+const inFilter = (r, f) => f === 'all' || (f === 'urgent' ? r.urgent && r.status === 'open' : r.status === f);
+const code = d => Object.entries(d)[0].join(':');
+
+/** One report as a document: read, discuss with its author, edit, approve or reject. */
+function dossierView(r) {
+  const live = r.status === 'open' && !s.over, why = r.do && G.cannotFollow(s, r.id), here = !!S.personOf(s, r.who), busy = waitingFor === `report:${r.id}`, editing = live && dossier.edit !== null;
+  const text = editing ? `<label for="docedit">نص التقرير<textarea id="docedit" rows="8" maxlength="${P.MAX_TEXT}">${esc(dossier.edit)}</textarea></label><div class="row">${btn('docsave', r.id, 'حفظ نسخة جديدة', { cls: 'go' })}${btn('doccancel', '', 'إلغاء التعديل')}</div>` : r.text.split('\n').filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
+  const chips = ['أريد تفاصيل أكثر', 'اقترح خيارًا أرخص', 'أعطني خطة أقوى', 'حدّث الأرقام', 'اختصر التقرير'];
+  return `<article class="doc" id="doc"><header><div class="row sp"><span class="soft">إلى: ${esc(s.country.leader)} · ${date(r.month)} · النسخة ${r.version}</span><b class="${STATUS[r.status][1]}">${STATUS[r.status][0]}${r.urgent && live ? ' · عاجل' : ''}</b></div><h2>${esc(r.subject)}</h2><p>كتبه: <b>${esc(r.name)}</b>، ${esc(r.title)}</p></header>
+<dl class="figs">${r.figures.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${num(v, 1)}</dd></div>`).join('')}</dl>
+<div class="body">${text}</div>
+${r.do ? `<section class="stackd"><h3>التوصية</h3><p><b>${P.doName(r.do)}</b>${P.costOf(r.do) ? ` · ${P.costOf(r.do)} مليار` : ''}</p>${live && !r.do.tab ? `<label for="docdo">تغيير التوصية<select id="docdo">${P.optionsFor(s, r).filter(d => !d.tab).map(d => `<option value="${code(d)}" ${code(d) === code(r.do) ? 'selected' : ''}>${P.doName(d)}${P.costOf(d) ? ` (${P.costOf(d)} مليار)` : ''}</option>`).join('')}</select></label>` : ''}</section>` : ''}
+<div class="row">${live ? `${r.do ? btn('follow', r.id, 'اعتماد وتنفيذ', { off: !!why, why, cls: 'go' }) : ''}${editing ? '' : btn('docedit', r.id, 'تعديل النص بنفسي')}${btn('ignore', r.id, r.do ? 'رفض التقرير' : 'اطلعت عليه')}` : s.over ? '' : btn('reopen', r.id, 'إعادة فتح التقرير')}${btn('copydoc', r.id, 'نسخ التقرير')}</div>${live && why ? `<p class="soft">لا يمكن التنفيذ الآن: ${why}.</p>` : ''}
+<section class="stackd"><h3>مناقشة مع ${esc(r.name)}</h3>${r.talk.length || busy ? `<div class="thread" id="thread" tabindex="0" aria-label="مناقشة التقرير">${r.talk.map(m => `<div class="say ${m.me ? 'me' : ''}"><p>${esc(m.text)}</p></div>`).join('')}${busy ? '<div class="say"><p class="soft">يكتب الآن…</p></div>' : ''}</div>` : '<p class="soft">اسأل عن أي رقم، أو اطلب تعديلًا فيعيد الكاتب صياغة التقرير.</p>'}
+${fault && !busy ? `<p class="down">${esc(fault)}</p>` : ''}${!here ? '<p class="soft">كاتب التقرير لم يعد في منصبه.</p>' : !live ? '<p class="soft">أعد فتح التقرير لمتابعة النقاش.</p>' : `<label for="docbox">رسالتك<textarea id="docbox" rows="2" maxlength="500" placeholder="مثال: لماذا هذه التوصية؟ وعدّل التقرير ليشمل الجبهة الشرقية">${esc(dossier.box)}</textarea></label><div class="row">${btn('docsend', r.id, busy ? 'بانتظار الرد' : 'إرسال', { cls: 'go', off: !!waitingFor, why: 'بانتظار رد سابق' })}${chips.map(q => btn('docask', q, q, { off: !!waitingFor, why: 'بانتظار رد سابق' })).join('')}</div>`}</section>
+${r.log.length ? `<details><summary>النسخ السابقة (${r.log.length})</summary><ol>${r.log.map(v => `<li><b>النسخة ${v.version}</b> <span class="soft">${v.by === 'you' ? 'قبل تعديلك' : 'قبل تعديل الكاتب'} · ${date(v.month)}</span><p>${esc(v.text)}</p>${live ? `<span>${btn('restore', `${r.id}|${v.version}`, 'استعادة هذه النسخة')}</span>` : ''}</li>`).join('')}</ol></details>` : ''}</article>`;
+}
+
+function reportsPage() {
+  const list = s.reports.filter(r => inFilter(r, dossier.filter)), open = P.reportOf(s, dossier.id) ?? list[0] ?? null;
+  if (open && open.id !== dossier.id) dossier.id = open.id;
+  const team = [...s.staff.map(p => `staff:${p.id}`), ...Object.keys(POSTS)]; if (!S.personOf(s, dossier.author)) dossier.author = 'economy';
+  const why = G.cannotRequest(s, dossier.author);
+  return `<section class="card"><h2>طلب تقرير جديد</h2><div class="own"><label for="docauthor">من يكتبه؟<select id="docauthor">${team.map(id => `<option value="${id}" ${id === dossier.author ? 'selected' : ''}>${esc(nameOf(id))} · ${id in POSTS ? POSTS[id].name : esc(staffOf(id).title)}</option>`).join('')}</select></label><span></span>${btn('request', '', 'اطلب التقرير', { cls: 'go', off: !!why, why })}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>
+<div class="row">${each(FILTERS, (k, n) => btn('docfilter', k, `${n} (${s.reports.filter(r => inFilter(r, k)).length})`, { cls: 'seg', attr: `aria-pressed="${dossier.filter === k}"` }))}</div>
+<div class="desk"><section class="stackd files">${list.length ? list.map(r => btn('dossier', r.id, `<b>${esc(r.subject)}</b><span class="soft">${esc(r.name)} · ${date(r.month)}</span><span class="${STATUS[r.status][1]}">${STATUS[r.status][0]}${r.urgent && r.status === 'open' ? ' · عاجل' : ''}${r.version > 1 ? ` · النسخة ${r.version}` : ''}</span>`, { cls: 'pick', attr: `aria-pressed="${r.id === dossier.id}"` })).join('') : '<p class="soft">لا تقارير هنا. اطلب تقريرًا من الأعلى، أو انتقل إلى الشهر التالي.</p>'}</section>${open ? dossierView(open) : ''}</div>`;
+}
+
+/** Sends a message about a report to its author; the answer may bring a new version. */
+async function askAuthor(id, message) {
+  const words = message.trim().slice(0, 500), r = P.reportOf(s, id);
+  if (!words || waitingFor || !r || r.status !== 'open') return;
+  const before = s, now = era, key = `report:${r.id}`;
+  s = P.discuss(s, r.id, true, words); dossier.box = ''; waitingFor = key; fault = '';
+  render(); save();
+  let out = null, failed = '';
+  try {
+    if (simple || !claude) out = T.offlineAuthor(before, r.id, words);
+    else { out = T.readAuthor(await claude.json(T.authorPrompt(before, r.id, words), { cache: false })); if (!out) failed = 'لم يصل الرد كاملًا. أعد الإرسال.'; }
+  } catch (e) {
+    if (OFF.includes(e?.code)) { simple = true; out = T.offlineAuthor(before, r.id, words); } else failed = FAULTS[e?.code] ?? 'تعذر وصول الرد. أعد الإرسال.';
+  }
+  if (now !== era) return;
+  waitingFor = null;
+  const cur = P.reportOf(s, r.id);
+  if (out && cur) { const v = cur.version; s = T.applyAuthor(s, r.id, out); if (P.reportOf(s, r.id).version > v) toast(`وصلت النسخة ${P.reportOf(s, r.id).version} من التقرير`); }
+  else if (failed && cur) { s = { ...s, reports: s.reports.map(x => (x.id === r.id ? { ...x, talk: x.talk.slice(0, -1) } : x)) }; dossier.box ||= words; fault = failed; }
+  render(); save();
+}
+
+const plainReport = r => `${r.subject}\n${r.name}، ${r.title} · ${date(r.month)} · النسخة ${r.version}\n\n${r.text}\n\n${r.figures.map(([n, v]) => `${n}: ${v}`).join('\n')}${r.do ? `\n\nالتوصية: ${P.doName(r.do)}` : ''}`;
+
 function office() {
   const e = G.eventOf(s), m = e && s.ministers[s.event.post];
   const fill = t => esc(t).replace('{جارة}', W.nationOf(s.event.nation)?.name ?? 'دولة مجاورة').replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name);
   const file = e
     ? `<section class="file" id="file"><span class="tag">ملف عاجل: ${e.cat}</span><h2>${fill(e.title)}</h2><p>${fill(e.text)}</p>${e.choices.map((c, i) => btn('choose', i, `<b>${c.label}</b><span class="fx">${effects(c)}</span>`, { cls: 'choice' })).join('')}</section>`
     : `<section class="file calm" id="file"><h2>لا ملفات عاجلة على مكتبك</h2><p>راجع الميزانية والوزراء، ثم انتقل إلى الشهر التالي.</p></section>`;
-  return `${crisisCard()}${warCard(true)}${notices()}${goals()}<div class="two"><div class="col">${file}${reports()}
+  return `${crisisCard()}${warCard(true)}${notices()}${goals()}<div class="two"><div class="col">${file}${newReports()}
 <div class="row">${action('speech', 'خطاب إلى الشعب')}${s.feud ? action('reconcile', 'مصالحة الوزيرين المتخاصمين') : ''}${s.mode === 'open' ? action('retire', 'التقاعد وتقييم الإرث') : ''}</div>
 ${digest()}<section class="stackd"><h2>تأييد الشعب</h2>${history()}</section>${levelPicker()}</div>
 <div class="col"><section class="stackd"><h2>حال الدولة</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], { ...d, prev: s.prev?.metrics[k] }))}</section>
@@ -487,7 +543,7 @@ function ending() {
 
 const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, war: !!s.war, crisis: !!s.crisis, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
 
-const badge = k => (k === 'office' ? openReports().length + !!s.crisis : k === 'army' ? +!!s.war : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
+const badge = k => (k === 'office' ? +!!s.crisis + !!s.event : k === 'reports' ? openReports().length : k === 'army' ? +!!s.war : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
 
 function gameView() {
   if (G.cannotTalk(s, contact) === 'جهة غير معروفة') contact = 'economy'; // the offer they spoke for is gone
@@ -496,7 +552,7 @@ function gameView() {
   return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذا الحكم' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
 <div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > G.debtLimit(s) * 0.65)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
 ${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, badge(k) ? `${n} <span class="badge">${badge(k)}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
-<div class="wrap page">${s.over ? ending() : { office, ministries, staff, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
+<div class="wrap page">${s.over ? ending() : { office, ministries, staff, reports: reportsPage, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
 ${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
 
@@ -519,12 +575,12 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 function render() {
   const f = document.activeElement?.closest?.('[data-a]');
   const sel = f && (f.dataset.f ? `[data-f="${f.dataset.f}"]` : `[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v)}"]`);
-  const box = document.activeElement?.id === 'box' && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
+  const el = document.activeElement, box = el?.tagName === 'TEXTAREA' && [el.id, el.selectionStart, el.selectionEnd];
   const strips = () => [...app.querySelectorAll('nav .wrap, .chips')], at = strips().map(x => x.scrollLeft);
   app.innerHTML = s ? gameView() : setupView();
   if (sel) app.querySelector(sel)?.focus({ preventScroll: true });
-  const field = document.getElementById('box');
-  if (box && field) { field.focus({ preventScroll: true }); field.setSelectionRange(...box); }
+  const field = box && document.getElementById(box[0]);
+  if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(box[1], box[2]); }
   strips().forEach((x, i) => { x.scrollLeft = at[i] ?? 0; });
   const log = document.getElementById('thread'); if (log) log.scrollTop = log.scrollHeight;
 }
@@ -533,7 +589,7 @@ function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : local
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
-function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
 
 const go = {
   tab: v => { tab = v; },
@@ -551,11 +607,22 @@ const go = {
   deal: v => { const [id, k] = v.split('|'); s = W.deal(s, id, k); toast(s.news[0].text); if (k === 'declare') return 'top'; },
   face: v => { s = D.faceRival(s, v); toast(s.news[0].text); },
   level: v => { s = G.setLevel(s, v); toast(`المستوى الآن: ${LEVELS[v].name}`); },
+  dossier: v => { dossier.id = +v; dossier.edit = null; dossier.box = ''; fault = ''; const from = tab; tab = 'reports'; if (from !== 'reports') dossier.filter = P.reportOf(s, v)?.status ?? 'all'; return 'doc'; },
+  docfilter: v => { dossier.filter = v; dossier.id = null; dossier.edit = null; },
+  request: () => { s = G.requestReport(s, dossier.author); dossier.id = s.reports[0].id; dossier.filter = 'open'; dossier.edit = null; toast('وصل التقرير'); return 'doc'; },
+  docedit: v => { dossier.edit = P.reportOf(s, v).text; },
+  doccancel: () => { dossier.edit = null; },
+  docsave: v => { s = P.revise(s, v, { text: dossier.edit, by: 'you' }); dossier.edit = null; toast('حُفظت النسخة الجديدة'); },
+  restore: v => { const [id, n] = v.split('|'); s = P.restore(s, id, n); toast('استُعيدت النسخة'); },
+  reopen: v => { s = G.reopen(s, v); dossier.filter = 'open'; },
+  docsend: v => { askAuthor(v, dossier.box); },
+  docask: v => { askAuthor(dossier.id, v); },
+  copydoc: v => { navigator.clipboard.writeText(plainReport(P.reportOf(s, v))).then(() => toast('نُسخ التقرير'), () => toast('تعذر النسخ من هذا المتصفح')); },
   follow: v => {
     const d = s.reports.find(x => x.id === +v)?.do;
     s = G.follow(s, v);
     if (d.tab) { tab = d.tab; if (d.tab === 'invest') desk = 'revenue'; return 'top'; }
-    toast(`نُفّذت التوصية: ${adviceName(d)}`);
+    toast(`نُفّذت التوصية: ${P.doName(d)}`);
   },
   ignore: v => { s = G.ignore(s, v); },
   chief: () => { s = S.search(s, 'research'); tab = 'staff'; return 'top'; },
@@ -620,15 +687,25 @@ app.addEventListener('click', e => {
   if (r !== 'keep') sure = false;
   render(); save();
   if (r === 'file') (document.getElementById('file') ?? app.querySelector('.file'))?.scrollIntoView({ block: 'center' });
+  if (r === 'doc') document.getElementById('doc')?.scrollIntoView({ block: 'start' });
   if (r === 'top') app.querySelector('nav')?.scrollIntoView({ block: 'start' });
   if (r === 'agent') app.querySelector('.seg[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
   if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
-app.addEventListener('change', e => { if (e.target.id === 'focus') { s = G.setLab(s, { focus: e.target.value }); render(); save(); } });
-app.addEventListener('keydown', e => {
-  if (e.target.id === 'box' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(contact, e.target.value); }
+app.addEventListener('change', e => {
+  const { id, value } = e.target;
+  if (id === 'focus') s = G.setLab(s, { focus: value });
+  else if (id === 'docauthor') dossier.author = value;
+  else if (id === 'docdo') { const [kind, x] = value.split(':'); try { s = P.revise(s, dossier.id, { do: { [kind]: x }, by: 'you' }); toast('تغيرت التوصية'); } catch (err) { toast(err.message); } }
+  else return;
+  render(); save();
 });
-app.addEventListener('input', e => { if (e.target.id === 'box') boxes[contact] = e.target.value; if (e.target.id in draft) draft[e.target.id] = e.target.value; });
+app.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  if (e.target.id === 'box') { e.preventDefault(); send(contact, e.target.value); }
+  if (e.target.id === 'docbox') { e.preventDefault(); askAuthor(dossier.id, e.target.value); }
+});
+app.addEventListener('input', e => { if (e.target.id === 'box') boxes[contact] = e.target.value; if (e.target.id === 'docbox') dossier.box = e.target.value; if (e.target.id === 'docedit') dossier.edit = e.target.value; if (e.target.id in draft) draft[e.target.id] = e.target.value; });
 
 function boot(d) {
   s = G.loadSave(d?.s ?? load());
@@ -636,9 +713,10 @@ function boot(d) {
   if (d?.tab in TABS) tab = d.tab;
   if (s && d?.contact && !G.cannotTalk(s, d.contact)) contact = d.contact;
   if (d?.boxes) boxes = { ...d.boxes };
+  if (d?.dossier) dossier = { ...dossier, ...d.dossier };
   render();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ s, tab, draft, contact, boxes }));
+hot?.snapshot?.(() => ({ s, tab, draft, contact, boxes, dossier }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
 window.claude?.use?.('sample').then(ask => { claude = ask; if (s && tab === 'talk') render(); }).catch(() => { /* stays in the simple mode */ });
