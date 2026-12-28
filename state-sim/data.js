@@ -352,6 +352,20 @@ export const EVENTS = [
       { label: 'نشر الصورة وإعلان الإقالة', act: 'fire', fx: { trust: 3, influence: -1 }, news: 'صورة تنهي مسيرة وزارية' },
       { label: 'الاحتفاظ بالصورة للوقت المناسب', act: 'spy', fx: { influence: 2, 'loyal:@': -6 }, news: 'شائعات عن صورة في درج الحاكم' } ] },
 
+  // Investment
+  { id: 'sitestrike', cat: 'استثمار', title: 'عمال المشروع الكبير يوقفون الرافعات',
+    text: 'حرارة عالية ورواتب متأخرة. الشركة تقول إن المشكلة ليست مشكلتها.', w: s => (s.invest.works.some(x => !x.done) ? 1.6 : 0),
+    choices: [
+      { label: 'الدولة تدفع الرواتب المتأخرة', fx: { treasury: -5, workers: 6 }, news: 'عودة العمل بعد دفع رواتب العمال' },
+      { label: 'إلزام الشركة وتأخير المشروع', act: 'delay', fx: { workers: 5, business: -3, trust: 2 }, news: 'إيقاف مشروع حتى تُدفع الرواتب' },
+      { label: 'استبدال العمال المضربين', fx: { workers: -9, business: 3 }, news: 'فصل عمال مشروع حكومي' } ] },
+  { id: 'monopoly', cat: 'استثمار', title: 'شركة كبرى تشتري كل منافسيها',
+    text: 'الأسعار قد ترتفع بعد أشهر، والبورصة تحتفل اليوم.', w: s => (s.invest.works.length + s.invest.deals.length > 1 ? 1.2 : 0.3),
+    choices: [
+      { label: 'منع الصفقة', fx: { business: -7, workers: 4, trust: 3, 'bloc:market': -6 }, news: 'منع صفقة احتكار كبرى' },
+      { label: 'الموافقة مقابل رسوم', fx: { treasury: 14, business: 5, trust: -3 }, later: { in: 5, fx: { inflation: 1.5, workers: -4 } }, news: 'الموافقة على اندماج ضخم' },
+      { label: 'الموافقة بشرط تثبيت الأسعار', fx: { influence: -1, treasury: 5, business: 1 }, news: 'اندماج بشروط لحماية المستهلك' } ] },
+
   // Chained: only reached through a choice's `next`.
   { id: 'portstrike', cat: 'اقتصاد', chained: true, title: 'مالك الميناء الجديد يفصل نصف العمال',
     text: 'الامتياز الذي وقعته قبل أشهر يسمح له بذلك. والعمال أغلقوا البوابات.', w: () => 0,
@@ -602,3 +616,65 @@ export const CONCERNS = [
   { groups: ['military'], level: s => s.metrics.threat - 38, say: 'الحدود طويلة، ونقاط الحراسة قليلة.', title: 'حصّنوا الحدود', post: 'security', order: 'border' },
   { groups: ['youth'], level: () => 4, say: 'الإيجار يأكل الراتب، ومن يتزوج اليوم يحتاج معجزة.', title: 'مساكن نقدر عليها', post: 'economy', order: 'homes' },
 ];
+
+// ---------- Investment ----------
+// Money is in billions; `income` is what a finished project earns each month before the state's share.
+// `tech` or `resource` must be present before a tender can open; `mods` act once the project is finished.
+export const PROJECTS = [
+  { id: 'offshore', name: 'حقل نفط بحري', field: 'energy', cost: 95, months: 12, income: 7.5, resource: 'oil', mods: { threat: 2 }, note: 'أعلى دخل، لدول النفط فقط' },
+  { id: 'lng', name: 'محطة تصدير غاز مسال', field: 'energy', cost: 80, months: 11, income: 6, tech: 'survey', mods: { economy: 2 }, note: 'دخل كبير وعقود طويلة' },
+  { id: 'pipeline', name: 'خط أنابيب إلى دول الجوار', field: 'energy', cost: 45, months: 8, income: 3.3, tech: 'refinery', mods: { threat: -4 }, note: 'دخل، وعلاقات أهدأ مع الجيران' },
+  { id: 'solarfarm', name: 'مزرعة شمسية عملاقة', field: 'energy', cost: 50, months: 8, income: 3.5, tech: 'solar', mods: { services: 4 }, note: 'كهرباء أنظف وخدمات أفضل' },
+  { id: 'port', name: 'ميناء حاويات', field: 'transport', cost: 60, months: 10, income: 4.4, mods: { economy: 3, business: 3 }, note: 'تجارة أسرع' },
+  { id: 'airport', name: 'مطار دولي', field: 'transport', cost: 70, months: 11, income: 4.6, mods: { economy: 2, services: 3 }, note: 'سياحة وربط مع العالم' },
+  { id: 'toll', name: 'طريق سريع برسوم', field: 'transport', cost: 28, months: 6, income: 2.2, mods: { services: 3, workers: -2 }, note: 'دخل ثابت، والعمال لا يحبون الرسوم' },
+  { id: 'resort', name: 'منتجعات ساحلية', field: 'tourism', cost: 40, months: 8, income: 3.2, mods: { unemployment: -1 }, note: 'وظائف ودخل سياحي' },
+  { id: 'theme', name: 'مدينة ترفيه', field: 'tourism', cost: 35, months: 7, income: 2.6, mods: { youth: 5, 'retirees': -1 }, note: 'الشباب سعداء' },
+  { id: 'heritage', name: 'ترميم المدينة القديمة', field: 'tourism', cost: 18, months: 5, income: 1.3, mods: { retirees: 4, trust: 2 }, note: 'مشروع صغير يحبه الناس' },
+  { id: 'mine', name: 'منجم ذهب وفوسفات', field: 'industry', cost: 42, months: 8, income: 3.6, mods: { health: -3, unemployment: -0.5 }, note: 'دخل جيد، وأثر على الصحة' },
+  { id: 'steel', name: 'مجمع حديد وألمنيوم', field: 'industry', cost: 55, months: 9, income: 4.1, mods: { unemployment: -1.5, health: -2 }, note: 'وظائف كثيرة' },
+  { id: 'cars', name: 'مصنع سيارات كهربائية', field: 'industry', cost: 65, months: 10, income: 4.9, tech: 'factories', mods: { economy: 3, youth: 2 }, note: 'صناعة متقدمة' },
+  { id: 'food', name: 'مدينة صناعات غذائية', field: 'industry', cost: 26, months: 6, income: 2, mods: { inflation: -0.6 }, note: 'أسعار غذاء أهدأ' },
+  { id: 'freezone', name: 'منطقة حرة للشركات', field: 'finance', cost: 30, months: 5, income: 2.8, mods: { business: 5, corruption: 2 }, note: 'تجذب الشركات، وتحتاج رقابة' },
+  { id: 'exchange', name: 'مركز مالي وبورصة', field: 'finance', cost: 48, months: 7, income: 3.9, mods: { economy: 3, business: 4, workers: -2 }, note: 'قلب الاقتصاد الرأسمالي' },
+  { id: 'telecom', name: 'رخصة اتصالات الجيل القادم', field: 'digital', cost: 24, months: 4, income: 2.1, mods: { services: 3 }, note: 'سريع التنفيذ' },
+  { id: 'datacenter', name: 'مراكز بيانات عالمية', field: 'digital', cost: 58, months: 8, income: 4.6, tech: 'ailab', mods: { economy: 3, education: 2 }, note: 'دخل رقمي مرتفع' },
+];
+
+export const FIELDS = { energy: 'الطاقة', transport: 'النقل', tourism: 'السياحة', industry: 'الصناعة', finance: 'المال', digital: 'الرقمية' };
+
+// `quality` lowers delays, `clean` lowers overruns and bribes, `greed` makes concessions smaller. Hidden until checked.
+export const COMPANIES = [
+  { id: 'rawasi', name: 'رواسي للإنشاءات', home: 'محلية', boss: 'ماهر الرواسي', fields: ['transport', 'tourism', 'industry'], price: 1, quality: 68, clean: 60, greed: 45, local: true },
+  { id: 'nordhal', name: 'نوردهال الهندسية', home: 'من بلاد الشمال', boss: 'إنغريد هال', fields: ['energy', 'transport', 'industry'], price: 1.22, quality: 94, clean: 93, greed: 40 },
+  { id: 'dragonsea', name: 'بحر التنين', home: 'من أقصى الشرق', boss: 'لين تشاو', fields: ['transport', 'energy', 'digital', 'industry'], price: 0.84, quality: 58, clean: 48, greed: 30 },
+  { id: 'petrox', name: 'بتروكس العالمية', home: 'شركة عابرة للقارات', boss: 'فيكتور لانغ', fields: ['energy', 'industry'], price: 1.1, quality: 85, clean: 42, greed: 78 },
+  { id: 'waha', name: 'واحة كابيتال', home: 'محلية', boss: 'ديمة الواحي', fields: ['finance', 'tourism', 'digital'], price: 1.02, quality: 74, clean: 72, greed: 60, local: true },
+  { id: 'azur', name: 'أزور للمنتجعات', home: 'من سواحل الغرب', boss: 'كلير مورو', fields: ['tourism', 'finance'], price: 1.15, quality: 88, clean: 80, greed: 55 },
+  { id: 'silkbyte', name: 'سيلك بايت', home: 'من مدن التقنية', boss: 'أرجون ميهتا', fields: ['digital', 'finance'], price: 0.92, quality: 76, clean: 70, greed: 38 },
+  { id: 'atlas', name: 'أطلس القابضة', home: 'مقرها جزيرة بعيدة', boss: 'رمزي كنعان', fields: ['energy', 'finance', 'industry', 'tourism', 'transport'], price: 0.78, quality: 44, clean: 22, greed: 65 },
+  { id: 'helio', name: 'هيليو للطاقة', home: 'من الجنوب المشمس', boss: 'صوفيا رييس', fields: ['energy', 'digital'], price: 0.98, quality: 80, clean: 86, greed: 35 },
+  { id: 'bunyan', name: 'بنيان الوطنية', home: 'محلية', boss: 'سعاد البنيان', fields: ['transport', 'industry', 'digital'], price: 1.05, quality: 79, clean: 84, greed: 32, local: true },
+];
+
+// Contract types: what the state pays of the price, and what it keeps of the income.
+export const MODELS = {
+  build: { name: 'مقاولة كاملة', pay: 1, share: 1, note: 'تدفع السعر كاملًا، والدخل كله لك' },
+  ppp: { name: 'شراكة', pay: 0.5, share: 0.55, note: 'تدفع النصف، ولك 55% من الدخل' },
+  bot: { name: 'امتياز', pay: 0, share: 0.22, note: 'لا تدفع شيئًا، ولك 22% من الدخل' },
+};
+
+// Export contracts offered by foreign buyers. `max` is the monthly value a good price can reach.
+export const EXPORTS = [
+  { id: 'crude', name: 'نفط خام', resource: 'oil', max: 5, mods: {} },
+  { id: 'gas', name: 'غاز طبيعي', tech: 'survey', max: 3.5, mods: {} },
+  { id: 'fuel', name: 'وقود مكرر', tech: 'refinery', max: 4, mods: {} },
+  { id: 'power', name: 'كهرباء شمسية', tech: 'solar', max: 3, mods: { services: -1 } },
+  { id: 'h2', name: 'هيدروجين أخضر', tech: 'hydrogen', max: 4.5, mods: {} },
+  { id: 'crops', name: 'قمح وتمور', resource: 'farming', max: 2.6, mods: { inflation: 0.4 } },
+  { id: 'machines', name: 'آلات ومعدات', resource: 'industry', max: 3, mods: {} },
+  { id: 'chipset', name: 'رقائق إلكترونية', tech: 'chips', max: 5, mods: {} },
+  { id: 'phosphate', name: 'أسمدة وفوسفات', max: 1.8, mods: { health: -1 } },
+  { id: 'textile', name: 'منسوجات وأثاث', max: 1.6, mods: {} },
+];
+export const BUYERS = ['اتحاد الموانئ الشرقية', 'جمهورية كاستور', 'مملكة ألدر', 'سوق الجزر المتحدة', 'جمهورية فالمار', 'اتحاد نهر سيلفا'];

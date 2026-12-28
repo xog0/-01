@@ -1,7 +1,8 @@
 // Conversations with ministers and citizens. Claude writes the words and proposes; the engine decides what happens.
 // Everything here is pure: prompts out, validated answers in, plus an offline voice for when Claude is not available.
-import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS } from './data.js';
+import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS, PROJECTS, MODELS } from './data.js';
 import * as G from './engine.js';
+import * as I from './invest.js';
 
 const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
 const DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -28,6 +29,11 @@ export function readPerson(raw) {
   if (!reply) return null;
   const title = isObject(raw.demand) ? text(raw.demand.title, 80) : null;
   return { reply, mood: Number.isFinite(raw.mood) ? raw.mood : 0, demand: title && Object.hasOwn(POSTS, raw.demand.post) ? { title, post: raw.demand.post } : null };
+}
+
+export function readDealer(raw) {
+  const reply = isObject(raw) ? text(raw.reply, 900) : null;
+  return reply && { reply, ask: isObject(raw.ask) ? { price: raw.ask.price, months: raw.ask.months, share: raw.ask.share, hiring: raw.ask.hiring === true } : null };
 }
 
 // ---------- Applying answers ----------
@@ -61,6 +67,20 @@ export function applyMinister(s, post, out, demand) {
 
 export const applyPerson = (s, id, out) => G.hear(G.say(s, id, false, out.reply), id, out);
 
+export const bidFor = (s, id) => s.invest.bids.find(b => `bid:${b.id}` === id) ?? null;
+
+/** Runs one round of talks for a company's answer; the engine decides the new offer. */
+export function applyDealer(s, id, out) {
+  let state = G.say(s, id, false, out.reply);
+  const b = bidFor(state, id), note = n => { state.chats[id].at(-1).notes = [n]; };
+  if (!b || !out.ask || (Number.isFinite(out.ask.price) && out.ask.price <= 0)) return state;
+  try {
+    state = I.negotiate(state, b.id, out.ask);
+    if (state.chats[id]) note(`العرض الجديد: ${bidFor(state, id).answer}`);
+  } catch (e) { note(e.message); }
+  return state;
+}
+
 // ---------- Offline voice ----------
 
 const number = t => { const m = norm(t).match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
@@ -80,6 +100,19 @@ export function offlineMinister(s, post, message) {
   }
   const other = Object.keys(POSTS).find(k => k !== post && ordersOf(s, k).some(o => new RegExp(o.words).test(t)));
   return { reply: other ? `هذا من اختصاص وزارة ${POSTS[other].name}. راسلها وسيُنفذ الأمر هناك.` : `أنا في خدمتك. أستطيع أن أنفذ مثلًا: ${list.slice(0, 3).map(o => o.title).join('، أو ')}.`, order: null, controls: [] };
+}
+
+export function offlineDealer(s, id, message) {
+  const b = bidFor(s, id), t = norm(message), n = number(message), ask = {};
+  if (n !== null && /%|٪|بالمي|خصم/.test(t)) ask.price = b.price * (1 - Math.min(90, n) / 100);
+  else if (n !== null && /شهر|اشهر|شهور/.test(t)) ask.months = n;
+  else if (n !== null && /مليار|ادفع|سعر|ب ?\d/.test(t)) ask.price = n;
+  else if (/سعر|خصم|ارخص|غالي|اقل|خفض|تخفيض/.test(t)) ask.price = b.price * 0.88;
+  if (/اسرع|سريع|بسرعه|مده|عجل/.test(t) && !ask.months) ask.months = b.months - 2;
+  if (/وظف|توظيف|محلي|ابناء|عماله/.test(t)) ask.hiring = true;
+  if (/حصه|نسبه|شراكه|ارباح/.test(t)) ask.share = 10;
+  const any = Object.keys(ask).length > 0;
+  return { reply: any ? (b.patience > 1 ? 'مفهوم. راجعنا الحسابات من جديد، وهذا ما نستطيع تقديمه.' : 'نقترب من آخر ما لدينا.') : `عرضنا لمشروع ${I.projectOf(b.project).name} قائم. هل تريد الحديث عن السعر أم المدة أم الحصة أم توظيف أبناء البلد؟`, ask: any ? ask : null };
 }
 
 /** The most pressing concern of a group right now. */
@@ -102,6 +135,7 @@ function facts(s) {
 الخزينة ${round(s.treasury)} مليار، والدين ${round(s.debt)} من حد ${G.debtLimit(s)}، وصافي الشهر ${round(f.net)}، والضريبة ${s.tax}%.
 المؤشرات (0-100): ${Object.entries(METRICS).map(([k, m]) => `${m.name} ${round(s.metrics[k])}`).join('، ')}.
 رضا الفئات: ${Object.entries(GROUPS).map(([k, g]) => `${g.name} ${Math.round(s.groups[k])}`).join('، ')}.
+مشاريع الدولة: ${s.invest.works.map(w => `${I.projectOf(w.project).name} (${w.done ? 'يعمل' : 'قيد الإنشاء'})`).join('، ') || 'لا شيء'}.
 آخر الأخبار: ${s.news.slice(0, 4).map(n => n.text).join(' | ')}`;
 }
 
@@ -144,5 +178,22 @@ ${STYLE}
 أعد JSON فقط بهذا الشكل:
 {"reply":"ردك","mood":رقم من -2 إلى 2 حسب أثر كلام الحاكم عليك,"demand":null أو {"title":"المطلب في 3 إلى 7 كلمات","post":"${Object.entries(POSTS).map(([p, x]) => `${p} (${x.name})`).join('|')}"}}
 في post اكتب المعرّف الإنجليزي وحده.`;
+  return [{ role: 'user', content: rules }, ...turns(s, id), { role: 'user', content: message }];
+}
+
+/** The secret floor is never sent: the company must not be able to give it away. */
+export function dealerPrompt(s, id, message) {
+  const b = bidFor(s, id), c = I.companyOf(b.company), p = PROJECTS.find(x => x.id === b.project);
+  const rules = `أنت ${c.boss}، كبير مفاوضي ${c.name} (${c.home}) في لعبة محاكاة لدولة خيالية. تفاوض الحاكم على مشروع ${p.name}.
+عرضك الحالي: ${b.price} مليار، خلال ${I.span(b.months)}، ${b.hiring ? 'مع توظيف محلي' : 'بلا التزام بالتوظيف المحلي'}. أنظمة التعاقد الممكنة: ${Object.values(MODELS).map(m => `${m.name} (${m.note})`).join('، ')}.
+أسلوبك: ${c.greed > 60 ? 'صلب وواثق، تبيع الجودة ولا تحب المساومة' : c.greed > 40 ? 'عملي ومهذب، تتنازل بمقابل' : 'مرن ومتحمس للفوز بالعقد'}. ${b.patience <= 1 ? 'صبرك يوشك على النفاد.' : ''}
+${facts(s)}
+
+افهم ما يطلبه الحاكم ورد عليه كمفاوض. لا تعد بأرقام جديدة في ردك، ولا تقل إنك وافقت على رقم: العرض المعدل يحسبه النظام ويظهر تحت رسالتك. إن سئلت عن أقل سعر فراوغ بلباقة. ارفض أي حديث عن رشوة بأدب.
+${STYLE}
+
+أعد JSON فقط بهذا الشكل:
+{"reply":"ردك","ask":null أو {"price":السعر الذي طلبه الحاكم بالمليار,"months":المدة التي طلبها,"share":نقاط مئوية إضافية طلبها لحصة الدولة,"hiring":true}}
+ضع في ask ما طلبه الحاكم فقط واحذف الباقي. إن طلب خصمًا بنسبة فاحسب السعر الناتج، وإن طلب سعرًا أقل بلا رقم فضع ${Math.round(b.price * 0.88)}، وإن طلب السرعة بلا رقم فضع ${Math.max(1, b.months - 2)}. إن لم يطلب شيئًا فاجعل ask تساوي null.`;
   return [{ role: 'user', content: rules }, ...turns(s, id), { role: 'user', content: message }];
 }

@@ -1,25 +1,14 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, NAMES, EVENTS, CITIZENS, approvalOf } from './data.js';
+import { clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report } from './core.js';
+import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 
-export const VERSION = 5;
+export const VERSION = 6;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
 export const DECREE_MONTHS = 12, DEMAND_MONTHS = 6, THREAD = 24;
 const DEBT_LIMIT = 200, RICH_LIMIT = 1000;
 const POST_IDS = Object.keys(POSTS), BLOC_IDS = Object.keys(BLOCS);
-const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
-const copy = s => structuredClone(s);
-const sum = a => a.reduce((x, y) => x + y, 0);
-
 const BASE = { economy: 48, unemployment: 12, inflation: 4, services: 45, health: 46, education: 44, security: 48, corruption: 35, trust: 46, army: 45, threat: 35 };
-
-/** mulberry32 step; the seed lives in the state so saves replay identically. */
-function rnd(s) {
-  s.seed = (s.seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-const between = (s, a, b) => a + rnd(s) * (b - a);
 
 const freshPolitics = () => ({
   blocs: Object.fromEntries(BLOC_IDS.map(k => [k, 50])), seats: Object.fromEntries(BLOC_IDS.map(k => [k, BLOCS[k].seats])),
@@ -60,7 +49,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
     ministers: {}, pool: Object.fromEntries(POST_IDS.map(k => [k, []])), feud: null,
-    ...freshPolitics(), ...freshTalk(), techs: [], research: null, points: 0, market: 0,
+    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), techs: [], research: null, points: 0, market: 0,
     event: null, seen: {}, later: [], news: [], mail: [], history: [], prev: null,
     lowMonths: 0, spoke: false, over: null,
   };
@@ -88,7 +77,7 @@ export function power(s, post) {
 const perks = s => [...TECHS.filter(t => s.techs.includes(t.id)), ...LAWS.filter(l => s.laws.includes(l.id))];
 /** Orders in force keep part of their effect; all orders together move a level by at most 12. */
 const orderMod = (s, k) => clamp(sum(s.decrees.map(d => (d.fx[k] ?? 0) * 0.6)), -12, 12);
-const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k);
+const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k) + investMod(s, k);
 
 /** Lenders trust oil countries, and any country that completes a major energy project, up to a trillion. */
 export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t.credit && s.techs.includes(t.id)) ? RICH_LIMIT : DEBT_LIMIT);
@@ -100,8 +89,8 @@ export function forecast(s) {
   const research = sum(perks(s).map(t => t.income ?? 0));
   const ministries = sum(POST_IDS.map(k => s.budget[k] * POSTS[k].cost));
   const interest = s.debt * (debtLimit(s) === RICH_LIMIT ? 0.006 : 0.012);
-  const fixed = 2;
-  return { taxes, resource, research, ministries, interest, fixed, net: taxes + resource + research - ministries - interest - fixed };
+  const fixed = 2, { income: projects, works } = flows(s);
+  return { taxes, resource, research, projects, ministries, interest, fixed, works, net: taxes + resource + research + projects + works - ministries - interest - fixed };
 }
 
 /** Two disloyal ministers side together against the president. */
@@ -141,26 +130,6 @@ export function coupRisk(s) {
 }
 
 export const eventOf = s => (s.event ? EVENTS.find(e => e.id === s.event.id) : null);
-const need = (ok, msg) => { if (!ok) throw new Error(msg); };
-const playable = s => need(!s.over, 'انتهت اللعبة');
-
-const shiftBloc = (s, k, d) => { s.blocs[k] = clamp(s.blocs[k] + d); };
-
-function applyFx(s, fx, post) {
-  for (const [key, d] of Object.entries(fx)) {
-    if (key === 'treasury' || key === 'debt') s[key] += d;
-    else if (key === 'influence') s.influence = clamp(s.influence + d, 0, 10);
-    else if (key in s.metrics) s.metrics[key] = clamp(s.metrics[key] + d);
-    else if (key in s.groups) s.groups[key] = clamp(s.groups[key] + d);
-    else if (key.startsWith('bloc:')) shiftBloc(s, key.slice(5), d);
-    else if (key.startsWith('loyal:')) {
-      const m = s.ministers[key === 'loyal:@' ? post : key.slice(6)];
-      m.loyal = clamp(m.loyal + d);
-    } else throw new Error(`unknown effect ${key}`);
-  }
-}
-
-function report(s, text) { s.news = [{ month: s.month, text }, ...s.news].slice(0, 40); }
 
 function appoint(s, post, i) {
   const m = s.pool[post].splice(i, 1)[0], old = s.ministers[post].bloc;
@@ -206,6 +175,7 @@ export function choose(prev, i) {
   if (c.act === 'fire') appoint(s, post, 0);
   if (c.act === 'tame') s.ministers[post].ambition = clamp(s.ministers[post].ambition - 25);
   if (c.act === 'tame' && s.plot?.leader === post) s.plot = null;
+  if (c.act === 'delay') delayWork(s, 3);
   if (c.act === 'spy' && s.plot) s.plot.known = true;
   if (c.act === 'defuse') s.plot = null;
   report(s, c.news);
@@ -383,7 +353,7 @@ export const groupOf = id => (Object.hasOwn(GROUPS, id) ? id : CITIZENS.find(c =
 
 export function cannotTalk(s, id) {
   if (s.over) return 'انتهت اللعبة';
-  if (Object.hasOwn(s.ministers, id) || Object.hasOwn(GROUPS, id)) return null;
+  if (Object.hasOwn(s.ministers, id) || Object.hasOwn(GROUPS, id) || s.invest.bids.some(b => `bid:${b.id}` === id)) return null;
   const c = CITIZENS.find(x => x.id === id);
   if (!c) return 'جهة غير معروفة';
   const life = s.lives[id];
@@ -646,7 +616,7 @@ export function nextMonth(prev) {
   stepMetrics(s); stepGroups(s); stepPolitics(s); stepParliament(s); stepPlot(s); settlePromises(s); stepResearch(s);
   for (const l of s.later.filter(l => !l.event && l.month <= s.month)) applyFx(s, l.fx, l.post);
   s.later = s.later.filter(l => l.event || l.month > s.month); // due events wait for pickEvent
-  stepTalk(s);
+  stepTalk(s); stepInvest(s);
   if (s.treasury < 0) { s.debt += -s.treasury * 1.05; s.treasury = 0; report(s, 'الخزينة فارغة: الدولة تقترض لتغطية العجز'); }
   s.debt = Math.max(0, s.debt);
   s.influence = clamp(s.influence + 0.4 + approval(s) / 80 + (GOVS[s.country.gov].influence ?? 0), 0, 10);
@@ -664,9 +634,9 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + fates(s).good - fates(s).bad));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments: add what is missing, keep everything else. */
 function upgrade(old) {
-  const s = { ...freshPolitics(), ...freshTalk(), ...copy(old), v: VERSION };
+  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), ...copy(old), v: VERSION };
   for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
   s.metrics = { ...BASE, ...s.metrics };
   for (const k of POST_IDS) {
@@ -709,7 +679,7 @@ export function isValidSave(s) {
       && Object.values(s.chats).every(t => t.every(m => typeof m.text === 'string' && Number.isFinite(m.month) && (m.notes ?? []).every(n => typeof n === 'string')))
       && s.decrees.every(d => d.post in POSTS && typeof d.title === 'string' && Number.isFinite(d.month) && Number.isFinite(d.cost) && Object.entries(d.fx).every(([k, v]) => ORDER_KEYS.includes(k) && Number.isFinite(v)))
       && s.demands.every(d => d.post in POSTS && d.group in GROUPS && groupOf(d.who) && typeof d.title === 'string' && Number.isFinite(d.due))
-      && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
+      && validInvest(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
       && [s.news, s.mail, s.history, s.later].every(Array.isArray)
       && s.later.every(l => Number.isFinite(l.month) && (l.event === undefined || EVENTS.some(e => e.id === l.event))) && s.mail.every(x => CITIZENS.some(c => c.id === x.who));
   } catch { return false; }

@@ -1,0 +1,34 @@
+// Shared helpers for the simulation modules. They change the draft state they are given; callers copy first.
+export const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
+export const copy = s => structuredClone(s);
+export const sum = a => a.reduce((x, y) => x + y, 0);
+
+/** mulberry32 step; the seed lives in the state so saves replay identically. */
+export function rnd(s) {
+  s.seed = (s.seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export const between = (s, a, b) => a + rnd(s) * (b - a);
+
+export const need = (ok, msg) => { if (!ok) throw new Error(msg); };
+export const playable = s => need(!s.over, 'انتهت اللعبة');
+
+export const shiftBloc = (s, k, d) => { s.blocs[k] = clamp(s.blocs[k] + d); };
+
+export function applyFx(s, fx, post) {
+  for (const [key, d] of Object.entries(fx)) {
+    if (key === 'treasury' || key === 'debt') s[key] += d;
+    else if (key === 'influence') s.influence = clamp(s.influence + d, 0, 10);
+    else if (key in s.metrics) s.metrics[key] = clamp(s.metrics[key] + d);
+    else if (key in s.groups) s.groups[key] = clamp(s.groups[key] + d);
+    else if (key.startsWith('bloc:')) shiftBloc(s, key.slice(5), d);
+    else if (key.startsWith('loyal:')) {
+      const m = s.ministers[key === 'loyal:@' ? post : key.slice(6)];
+      m.loyal = clamp(m.loyal + d);
+    } else throw new Error(`unknown effect ${key}`);
+  }
+}
+
+export function report(s, text) { s.news = [{ month: s.month, text }, ...s.news].slice(0, 40); }
