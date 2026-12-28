@@ -1,6 +1,6 @@
 // The player's nuclear arsenal: no other country has one. Built in any number the treasury allows, usable at any time.
-import { clamp, copy, need, sum, applyFx, report, chronicle, shiftBloc } from './core.js';
-import { nationOf, startWar, winWar } from './world.js';
+import { clamp, copy, need, sum, rnd, applyFx, report, chronicle, shiftBloc } from './core.js';
+import { nationOf, startWar, winWar, levyOn } from './world.js';
 
 export const PRICE = 40, UPKEEP = 0.3;
 const FRONT = 45, POWER = 26, SURRENDER = 14, SANCTIONS = 5, MAX_SANCTIONS = 20;
@@ -44,6 +44,30 @@ export function strike(prev, id, n) {
     winWar(s, id);
     if (s.event?.nation === id) s.event = null; // its ultimatum or complaint no longer stands
   } else if (!s.war) { startWar(s, id); s.war.front = Math.min(90, n * FRONT); }
+  return s;
+}
+
+const QUIET = 4;
+export function cannotThreaten(s, id) {
+  if (s.over) return 'انتهت اللعبة';
+  if (!nationOf(id)) return 'اختر الهدف';
+  if (!s.arms.stock) return 'لا رؤوس جاهزة';
+  if (s.nations[id].tribute > 0) return 'تدفع لك الجزية أصلًا';
+  return s.month - (s.nations[id].warned ?? -99) < QUIET ? 'هددتها قريبًا. التكرار يُضعف كلمتك' : null;
+}
+/** Chance, in percent, that a country gives in to the threat. Having used the weapon makes the word heavier. */
+export const threatOdds = (s, id) => Math.round(clamp(28 + Math.min(20, s.arms.stock * 2.5) + (s.metrics.army - s.nations[id].power) * 0.5 + (s.arms.used ? 18 : 0), 8, 88));
+/** In peace it asks for tribute, in war for a truce. The warheads stay where they are. */
+export function threaten(prev, id) {
+  const why = cannotThreaten(prev, id);
+  need(!why, why);
+  const s = copy(prev), n = s.nations[id], { name } = nationOf(id), yes = rnd(s) * 100 < threatOdds(s, id);
+  n.warned = s.month;
+  for (const [k, o] of Object.entries(s.nations)) if (k !== id) o.relation = clamp(o.relation - 4);
+  applyFx(s, { trust: -3, military: 2 });
+  if (!yes) { n.relation = clamp(n.relation - 15); n.power = clamp(n.power + 3, 0, 95); report(s, `${name} ترفض التهديد النووي وتستنفر جيشها`); return s; }
+  if (s.war?.nation === id) { s.war = null; s.treasury += 60; n.relation = 14; report(s, `${name} توقف الحرب وتدفع 60 مليارًا بعد التهديد النووي`); } else { levyOn(s, id, 1); n.relation = Math.min(n.relation, 14); report(s, `${name} ترضخ وتقبل دفع الجزية`); }
+  chronicle(s, `أخضعت ${name} بالتهديد النووي`, 'war');
   return s;
 }
 

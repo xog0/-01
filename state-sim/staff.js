@@ -1,10 +1,9 @@
 // Appointed officials and missions. Ministers can be sent on missions too.
-import { OFFICES, MISSIONS, DOMAINS, BLOCS } from './data.js';
+import { POSTS, OFFICES, MISSIONS, DOMAINS, BLOCS } from './data.js';
 import { clamp, copy, sum, rnd, between, need, playable, applyFx, report, makePerson, boundFx, priceOf } from './core.js';
 
 export const MAX_STAFF = 20, GAIN_MONTHS = 12;
 const CANDIDATES = 3;
-const FIELD_OF_POST = { economy: 'economy', security: 'security', education: 'education', health: 'health', justice: 'justice', media: 'media' };
 
 export const freshStaff = () => ({ staff: [], search: null, tasks: [], results: [], gains: [] });
 export const officeOf = id => OFFICES.find(o => o.id === id);
@@ -13,7 +12,7 @@ const staffId = who => (String(who).startsWith('staff:') ? Number(who.slice(6)) 
 
 /** A minister (by post) or an appointed official (by `staff:<id>`), or null. */
 export const personOf = (s, who) => (Object.hasOwn(s.ministers, who) ? s.ministers[who] : s.staff.find(p => p.id === staffId(who)) ?? null);
-export const fieldOf = (s, who) => FIELD_OF_POST[who] ?? personOf(s, who)?.domain;
+export const fieldOf = (s, who) => (Object.hasOwn(POSTS, who) ? POSTS[who].field : null) ?? personOf(s, who)?.domain;
 export const taskOf = (s, who) => s.tasks.find(t => t.who === who) ?? null;
 export const salaryOf = p => 0.2 + p.skill / 250;
 export const salaries = s => sum(s.staff.map(salaryOf));

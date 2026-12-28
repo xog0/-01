@@ -113,3 +113,6 @@ textarea{font:inherit;font-size:16px;color:inherit;width:100%;border:1px solid v
 .file .row>button:not(.go):not([aria-disabled=true]),.reel button{color:var(--ink)}.caption .row button{color:#102a31}
 
 .count{align-items:center}.count .huge{min-width:2ch;text-align:center}
+
+.seat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}.seat>button{display:flex;gap:10px;align-items:center;text-align:start;min-width:0}.seat>button>span{display:grid;min-width:0}.seat>[aria-pressed=true],.act[aria-pressed=true]{border-color:var(--hot);border-width:2px}
+#minister,#gun{scroll-margin-top:70px;align-self:start}

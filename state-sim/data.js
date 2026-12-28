@@ -2,12 +2,18 @@
 
 // `cost` is billions per budget level each month.
 export const POSTS = {
-  economy: { name: 'الاقتصاد والخدمات', short: 'الاقتصاد', cost: 1, does: 'ترفع النمو والوظائف وجودة الخدمات' },
-  security: { name: 'الدفاع والداخلية', short: 'الدفاع', cost: 1, does: 'تقوي الجيش وتحفظ الأمن وترضي العسكريين' },
-  education: { name: 'التعليم والأبحاث', short: 'التعليم', cost: 0.9, does: 'ترفع التعليم ببطء وتولّد نقاط الأبحاث' },
-  health: { name: 'الصحة', short: 'الصحة', cost: 0.6, does: 'ترفع الصحة وترضي المتقاعدين والعمال' },
-  justice: { name: 'العدل', short: 'العدل', cost: 0.4, does: 'تخفض الفساد وتحمي نزاهة المحاكم' },
-  media: { name: 'الإعلام', short: 'الإعلام', cost: 0.3, does: 'تبني ثقة الناس، فتصبح خطاباتك أقوى والشائعات أقل' },
+  economy: { name: 'الاقتصاد والتجارة', short: 'الاقتصاد', field: 'economy', cost: 0.65, does: 'ترفع النمو والوظائف وجودة الخدمات' },
+  finance: { name: 'المالية', short: 'المالية', field: 'economy', cost: 0.25, does: 'تحصّل الضرائب كاملة، وتخفض فوائد الدين والتضخم' },
+  security: { name: 'الدفاع', short: 'الدفاع', field: 'security', cost: 0.65, does: 'تقوي الجيش وترضي العسكريين وتسرّع مصانع السلاح' },
+  interior: { name: 'الداخلية', short: 'الداخلية', field: 'security', cost: 0.3, does: 'تحفظ الأمن في المدن وتلاحق الجواسيس' },
+  foreign: { name: 'الخارجية', short: 'الخارجية', field: 'diplomacy', cost: 0.15, does: 'تحسّن العلاقات مع الجيران شهرًا بعد شهر' },
+  social: { name: 'الشؤون الاجتماعية', short: 'الاجتماعية', field: 'people', cost: 0.25, does: 'ترضي المتقاعدين والعمال وتخفف البطالة' },
+  housing: { name: 'الإسكان والبنية التحتية', short: 'الإسكان', field: 'people', cost: 0.25, does: 'تحسّن الطرق والكهرباء والسكن، وترضي الشباب' },
+  education: { name: 'التعليم والأبحاث', short: 'التعليم', field: 'education', cost: 0.8, does: 'ترفع التعليم ببطء وتولّد نقاط الأبحاث' },
+  health: { name: 'الصحة', short: 'الصحة', field: 'health', cost: 0.5, does: 'ترفع الصحة وترضي المتقاعدين والعمال' },
+  justice: { name: 'العدل', short: 'العدل', field: 'justice', cost: 0.3, does: 'تخفض الفساد وتحمي نزاهة المحاكم' },
+  media: { name: 'الإعلام', short: 'الإعلام', field: 'media', cost: 0.2, does: 'تبني ثقة الناس، فتصبح خطاباتك أقوى والشائعات أقل' },
+  state: { name: 'الدولة لشؤون الرئاسة', short: 'الرئاسة', field: 'politics', cost: 0.1, does: 'وزير دولة ينسق بين الوزراء، فيحفظ ولاءهم ويوسع نفوذك' },
 };
 
 export const METRICS = {
@@ -125,7 +131,10 @@ export const NAMES = ['سامي الدرعي', 'هالة منصور', 'فيصل 
   'غادة السعدي', 'صالح المطيري', 'ليلى عمران', 'راكان الحربي', 'شيماء توفيق', 'عادل الفارسي', 'بسمة الهاشمي',
   'حسان الجندي', 'رغد البلوشي', 'مازن الطائي', 'نوف القحطاني', 'إياد الشهري', 'تهاني الغامدي', 'سعد البنا', 'ميساء الخوري', 'رامي عبود', 'جواهر العتيبي',
   'هاشم الموصلي', 'ندى الأنصاري', 'غسان درويش', 'لطيفة الكواري', 'بشار الحلبي', 'مريم التميمي', 'عصام النجار', 'شهد الرفاعي', 'مشعل العنزي', 'سمر قاسم',
-  'نزار البغدادي', 'أروى الحسني', 'جمال زكي', 'وفاء المصري', 'فارس الغانم', 'دانة السويدي'];
+  'نزار البغدادي', 'أروى الحسني', 'جمال زكي', 'وفاء المصري', 'فارس الغانم', 'دانة السويدي',
+  'أيمن الصباغ', 'رشا العبيدي', 'ثامر السبيعي', 'لينا قباني', 'مؤيد الراشد', 'هدى الشمري', 'باسل عيتاني', 'إيمان الكعبي', 'نواف المالكي', 'سلوى بركات',
+  'معاذ الخالدي', 'روان شاهين', 'حازم الأسعد', 'فاطمة المهيري', 'رائد القاسمي', 'سناء حمدان', 'يزيد الدخيل', 'عائشة بنونة', 'لؤي مراد', 'نجلاء الرميثي',
+  'تميم الأحمد', 'كوثر العمري', 'صفوان ديب', 'بدور المري', 'أكرم الزين', 'هيفاء الجهني', 'منذر الشريف', 'زينب الموسوي'];
 
 // fx keys: a metric, a group, treasury | debt | influence, bloc:<bloc>, or loyal:<post> (@ = minister in the event).
 // `next` queues a follow-up event. `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition,
@@ -793,17 +802,46 @@ export const CITIZENS = [
 // Ready-made orders. `words` matches normalised text (see norm in talk.js) when Claude is not available.
 // The engine decides the real price; `oil` orders exist only in oil countries.
 export const ORDERS = {
-  economy: [
-    { id: 'subsidy', title: 'دعم السلع الأساسية', words: 'دعم|سعر|اسعار|غلاء|خبز|تضخم', fx: { inflation: -2, workers: 4, retirees: 3 } },
-    { id: 'jobs', title: 'برنامج توظيف عاجل', words: 'توظيف|وظيف|وظائف|بطاله|عاطل|شغل', fx: { unemployment: -2, youth: 4, workers: 2 } },
+  finance: [
+    { id: 'bills', title: 'نشر الحساب الختامي للدولة', words: 'حساب|ختامي|كشف|شفافي', fx: { trust: 4, corruption: -2 } },
+    { id: 'arrears', title: 'تحصيل الضرائب المتأخرة', words: 'متاخر|تحصيل|تهرب|ضرائب|ضريبه', fx: { business: -5, corruption: -2, trust: 1 }, cost: -12 },
+    { id: 'austerity', title: 'ترشيد مصاريف الوزارات', words: 'ترشيد|تقشف|مصاريف|توفير|هدر', fx: { services: -3, workers: -3, corruption: -2 }, cost: -12 },
+    { id: 'credit', title: 'قروض ميسرة للمشاريع الصغيرة', words: 'قرض|قروض|تمويل|مشاريع صغيره', fx: { business: 5, unemployment: -1, youth: 2 } } ],
+  interior: [
+    { id: 'cameras', title: 'كاميرات في الشوارع الرئيسية', words: 'كاميرا|مراقبه|شوارع', fx: { security: 6, trust: -3 } },
+    { id: 'patrol', title: 'دوريات في كل الأحياء', words: 'دوري|شرطه|جريمه|سرق|امن|احياء|عصاب', fx: { security: 7, youth: -1 } },
+    { id: 'gangs', title: 'تفكيك شبكات التهريب', words: 'تهريب|مخدرات|شبكات|تفكيك', fx: { security: 5, corruption: -3, trust: 1 } },
+    { id: 'papers', title: 'إنهاء المعاملات في يوم واحد', words: 'معامل|جواز|هويه|طوابير|طابور', fx: { services: 3, trust: 3, corruption: -1 } } ],
+  foreign: [
+    { id: 'abroad', title: 'رعاية المواطنين في الخارج', words: 'مواطنين|خارج|غربه|مغترب|قنصل', fx: { trust: 4, workers: 2 } },
+    { id: 'talks', title: 'تهدئة مع الجيران', words: 'تهدئ|سلام|جيران|تفاوض|هدنه', fx: { threat: -7, military: -2, business: 2 } },
+    { id: 'visa', title: 'فتح التأشيرات والمعابر', words: 'تاشير|فيزا|معبر|معابر|سياح', fx: { business: 5, economy: 2, security: -2 } },
+    { id: 'voice', title: 'حملة دبلوماسية في العواصم', words: 'سفير|سفار|عواصم|دبلوماس|حمله', fx: { threat: -5, trust: 3 } } ],
+  social: [
+    { id: 'brides', title: 'منحة زواج للشباب', words: 'زواج|عرس|شباب', fx: { youth: 7 } },
+    { id: 'pension', title: 'زيادة المعاشات', words: 'معاش|تقاعد|متقاعد|مسن', fx: { retirees: 8 } },
+    { id: 'families', title: 'دعم الأسر المحتاجة', words: 'اسر|عائل|فقر|فقراء|محتاج|ارمله|يتيم', fx: { workers: 5, retirees: 3, trust: 1 } },
+    { id: 'care', title: 'مراكز لذوي الإعاقة وكبار السن', words: 'اعاقه|رعايه|كبار', fx: { health: 2, retirees: 4, trust: 2 } } ],
+  housing: [
+    { id: 'parks', title: 'حدائق وملاعب في كل حي', words: 'حديق|حدائق|ملعب|ملاعب|منتزه', fx: { youth: 5, health: 1, services: 1 } },
     { id: 'repair', title: 'إصلاح الكهرباء والطرق', words: 'كهرباء|طرق|شوارع|خدمات|ماء|مياه|اصلاح', fx: { services: 7 } },
     { id: 'homes', title: 'بناء مساكن ميسرة', words: 'سكن|اسكان|مساكن|ايجار|بيوت|شقق', fx: { youth: 5, workers: 3, services: 2 } },
+    { id: 'transit', title: 'حافلات جديدة بين الأحياء', words: 'حافل|باص|نقل|مواصلات|ازدحام|زحمه', fx: { services: 4, workers: 3, youth: 2 } } ],
+  state: [
+    { id: 'calm', title: 'إصلاح الخلافات بين الوزارات', words: 'خلاف|وزارات|تنسيق', fx: { services: 2, trust: 2, business: 2 } },
+    { id: 'follow', title: 'متابعة تنفيذ القرارات أسبوعيًا', words: 'متابع|تنفيذ|تاخير|انجاز', fx: { services: 3, corruption: -2 } },
+    { id: 'bridge', title: 'حوار دائم مع كتل البرلمان', words: 'برلمان|كتل|نواب|حوار', fx: { 'bloc:reform': 4, 'bloc:guard': 4, 'bloc:market': 4 } },
+    { id: 'doors', title: 'يوم مفتوح لشكاوى الناس', words: 'شكوى|شكاوى|شكاوي|مفتوح|ديوان', fx: { trust: 5, workers: 2 } } ],
+  economy: [
+    { id: 'licenses', title: 'رخصة تجارية في ثلاثة أيام', words: 'رخص|رخصه|تجار|شركات|مستثمر', fx: { business: 6, economy: 2 } },
+    { id: 'subsidy', title: 'دعم السلع الأساسية', words: 'دعم|سعر|اسعار|غلاء|خبز|تضخم', fx: { inflation: -2, workers: 4, retirees: 3 } },
+    { id: 'jobs', title: 'برنامج توظيف عاجل', words: 'توظيف|وظيف|وظائف|بطاله|عاطل|شغل', fx: { unemployment: -2, youth: 4, workers: 2 } },
     { id: 'pump', title: 'زيادة إنتاج النفط', oil: true, words: 'نفط|بترول|انتاج|غاز', fx: { 'bloc:reform': -6, trust: -5, services: -4, threat: 5 }, cost: -10 } ],
   security: [
-    { id: 'patrol', title: 'دوريات في كل الأحياء', words: 'دوري|شرطه|جريمه|سرق|امن|احياء|عصاب', fx: { security: 7, youth: -1 } },
+    { id: 'camps', title: 'تحديث الثكنات والمعسكرات', words: 'ثكن|معسكر|قواعد', fx: { military: 7 } },
+    { id: 'reserve', title: 'استدعاء الاحتياط للتدريب', words: 'احتياط|تدريب|مناور', fx: { army: 6, youth: -2 } },
     { id: 'border', title: 'تحصين الحدود', words: 'حدود|تحصين|تهديد|دفاع', fx: { threat: -8, army: 3 } },
-    { id: 'gear', title: 'تجهيز الجنود', words: 'جنود|جيش|عتاد|سلاح|تسليح|تجهيز|رواتب', fx: { military: 6, army: 4 } },
-    { id: 'talks', title: 'تهدئة مع الجيران', words: 'تهدئ|سلام|جيران|تفاوض|هدنه', fx: { threat: -7, military: -2, business: 2 } } ],
+    { id: 'gear', title: 'تجهيز الجنود', words: 'جنود|جيش|عتاد|سلاح|تسليح|تجهيز|رواتب', fx: { military: 6, army: 4 } } ],
   education: [
     { id: 'teachers', title: 'توظيف معلمين جدد', words: 'معلم|مدرس|توظيف', fx: { education: 5, workers: 2 } },
     { id: 'schools', title: 'ترميم المدارس', words: 'مدارس|مدرسه|ترميم|فصول', fx: { education: 5, retirees: 2 } },
@@ -833,13 +871,13 @@ export const CONCERNS = [
   { groups: ['retirees', 'workers'], level: s => 52 - s.metrics.health, say: 'ننتظر في المستشفى من الفجر، وقد نعود بلا علاج.', title: 'أسرّة أكثر في المستشفيات', post: 'health', order: 'beds' },
   { groups: ['retirees'], level: s => 48 - s.metrics.health * 0.9, say: 'نصف المعاش يذهب إلى الصيدلية.', title: 'دواء بسعر نقدر عليه', post: 'health', order: 'drugs' },
   { groups: ['youth'], level: s => 52 - s.metrics.education, say: 'ندرس من كتب أقدم منا، والجامعة لمن يملك المال.', title: 'منح لمن لا يستطيع الدفع', post: 'education', order: 'grants' },
-  { groups: ['workers', 'business', 'retirees'], level: s => 48 - s.metrics.services, say: 'الكهرباء تنقطع، والشارع كله حفر.', title: 'أصلحوا الكهرباء والطرق', post: 'economy', order: 'repair' },
-  { groups: ['business', 'retirees'], level: s => 50 - s.metrics.security, say: 'أغلق بابي قبل المغرب، والسرقات في حينا زادت.', title: 'دوريات في أحيائنا', post: 'security', order: 'patrol' },
+  { groups: ['workers', 'business', 'retirees'], level: s => 48 - s.metrics.services, say: 'الكهرباء تنقطع، والشارع كله حفر.', title: 'أصلحوا الكهرباء والطرق', post: 'housing', order: 'repair' },
+  { groups: ['business', 'retirees'], level: s => 50 - s.metrics.security, say: 'أغلق بابي قبل المغرب، والسرقات في حينا زادت.', title: 'دوريات في أحيائنا', post: 'interior', order: 'patrol' },
   { groups: ['business', 'youth'], level: s => s.metrics.corruption - 26, say: 'لا تتحرك معاملة بلا واسطة أو «هدية».', title: 'حاسبوا المرتشين', post: 'justice', order: 'hunt' },
   { groups: ['youth', 'business'], level: s => 44 - s.metrics.trust, say: 'لا نعرف ما الذي يحدث في البلد إلا من الشائعات.', title: 'قولوا لنا الحقيقة بالأرقام', post: 'media', order: 'numbers' },
   { groups: ['military'], level: s => 56 - s.groups.military, say: 'رجالي يحتاجون عتادًا ورواتب في موعدها.', title: 'عتاد ورواتب للجنود', post: 'security', order: 'gear' },
   { groups: ['military'], level: s => s.metrics.threat - 38, say: 'الحدود طويلة، ونقاط الحراسة قليلة.', title: 'حصّنوا الحدود', post: 'security', order: 'border' },
-  { groups: ['youth'], level: () => 4, say: 'الإيجار يأكل الراتب، ومن يتزوج اليوم يحتاج معجزة.', title: 'مساكن نقدر عليها', post: 'economy', order: 'homes' },
+  { groups: ['youth'], level: () => 4, say: 'الإيجار يأكل الراتب، ومن يتزوج اليوم يحتاج معجزة.', title: 'مساكن نقدر عليها', post: 'housing', order: 'homes' },
 ];
 
 // ---------- Investment ----------
@@ -957,6 +995,8 @@ export const DOMAINS = {
 export const OFFICES = [
   { id: 'deputy', name: 'نائب الحاكم', domain: 'politics', mods: { trust: 2, business: 1 }, note: 'يخفف عنك ويصلح بين الأطراف' },
   { id: 'envoy', name: 'المبعوث الخاص', domain: 'diplomacy', mods: { threat: -4 }, note: 'صوتك لدى الجيران' },
+  { id: 'spymaster', name: 'مدير المخابرات', domain: 'security', mods: { security: 1 }, note: 'يرفع نجاح العمليات السرية' },
+  { id: 'armsmaker', name: 'رئيس هيئة التصنيع العسكري', domain: 'security', mods: { army: 1.5, unemployment: -0.2 }, note: 'يشرف على مصانع السلاح' },
   { id: 'advisor', name: 'مستشار الأمن القومي', domain: 'security', mods: { security: 3 }, note: 'عين على الداخل والحدود' },
   { id: 'chief', name: 'رئيس الأركان', domain: 'security', mods: { army: 3, military: 3 }, note: 'يقود الجيش ويرفع معنوياته' },
   { id: 'governor', name: 'محافظ البنك المركزي', domain: 'economy', mods: { inflation: -0.8, business: 1 }, note: 'يضبط الأسعار' },

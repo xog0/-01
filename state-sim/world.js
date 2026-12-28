@@ -1,5 +1,6 @@
 // Neighbouring countries: relations, pacts, alliances and wars.
 import { NATIONS, PLANS_OF_WAR } from './trials.js';
+import { shielded } from './forge.js';
 import { clamp, copy, sum, rnd, between, need, playable, applyFx, report, pressure, chronicle } from './core.js';
 
 export const nationOf = id => NATIONS.find(n => n.id === id);
@@ -85,7 +86,7 @@ export function setTribute(prev, id, level) {
   report(s, level ? `الجزية على ${nationOf(id).name} الآن ${TRIBUTE[level]}` : `إسقاط الجزية عن ${nationOf(id).name}`);
   return s;
 }
-function levyOn(s, id, level) {
+export function levyOn(s, id, level) {
   const n = s.nations[id]; n.tribute = level;
   if (level) { n.pact = false; n.ally = false; n.beaten = true; }
 }
@@ -103,7 +104,7 @@ export function startWar(s, id) {
 
 /** Fighting strength of each side this month. */
 export function forces(s) {
-  return { ours: s.metrics.army * (0.7 + s.groups.military / 200) * (1 + allies(s) * 0.12), theirs: s.nations[s.war.nation].power * (0.85 + pressure(s) * 0.15) };
+  return { ours: s.metrics.army * (0.7 + s.groups.military / 200) * (1 + allies(s) * 0.12), theirs: s.nations[s.war.nation].power * (0.85 + pressure(s) * 0.15) * (1 - shielded(s)) };
 }
 
 export function setPlan(prev, plan) {

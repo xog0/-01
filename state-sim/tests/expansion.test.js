@@ -8,13 +8,13 @@ const game = (o = {}) => G.newGame({ mode: 'open', seed: 7, ...o });
 const calm = s => ({ ...s, event: null });
 const run = (s, n, plan = x => x) => { for (let i = 0; i < n && !s.over; i++) { if (s.event) s = G.choose(s, 0); if (!s.over) s = G.nextMonth(plan(s)); } return s; };
 
-test('six ministries, each with a named minister and two distinct candidates', () => {
+test('twelve ministries, each with a named minister and two distinct candidates', () => {
   for (let seed = 1; seed < 40; seed++) {
     const s = run(game({ seed }), 20);
-    assert.equal(Object.keys(s.ministers).length, 6);
+    assert.equal(Object.keys(s.ministers).length, 12);
     const names = [...Object.values(s.ministers), ...Object.values(s.pool).flat()].map(m => m.name);
     assert.ok(names.every(Boolean));
-    assert.equal(new Set(names).size, 18);
+    assert.equal(new Set(names).size, 36);
   }
 });
 

@@ -33,7 +33,8 @@ export const ALERTS = [
   { id: 'quarrel', title: 'خلاف بين الوزراء', domain: 'politics', level: s => (s.feud ? 10 : 0), text: s => `خلاف ${s.ministers[s.feud[0]].name} و${s.ministers[s.feud[1]].name} صار حديث المجلس. دعني أرتب مصالحة.`, do: { act: 'reconcile' } },
 ];
 
-export const MINISTER_FIELDS = { security: 'security', economy: 'economy', justice: 'justice', media: 'media', health: 'health', education: 'education' };
+/** The minister who speaks for a field when no official covers it. */
+const MINISTER_FIELDS = { diplomacy: 'foreign', people: 'social', politics: 'state', security: 'security', economy: 'economy', justice: 'justice', media: 'media', health: 'health', education: 'education' };
 const HEADLINE = { diplomacy: 'threat', security: 'security', economy: 'economy', justice: 'corruption', media: 'trust', health: 'health', education: 'education', people: 'services', politics: 'trust' };
 
 // The figures each field reports on, and the actions it may recommend besides its missions.
@@ -141,7 +142,7 @@ export function discuss(prev, id, me, text) {
 export function modernize(s) {
   s.reports = s.reports.map(r => {
     if (r.version) return r;
-    const a = ALERTS.find(x => x.id === r.alert), domain = a?.domain ?? s.staff.find(p => `staff:${p.id}` === r.who)?.domain ?? MINISTER_FIELDS[r.who] ?? 'people';
+    const a = ALERTS.find(x => x.id === r.alert), domain = a?.domain ?? s.staff.find(p => `staff:${p.id}` === r.who)?.domain ?? POSTS[r.who]?.field ?? 'people';
     const { done, ...rest } = r;
     return { ...rest, domain, subject: a?.title ?? `تقرير دوري: ${DOMAINS[domain].name}`, asked: false, version: 1, figures: figures(s, domain), log: [], talk: [], status: done ? 'approved' : 'open' };
   });

@@ -10,27 +10,27 @@ const POST_IDS = Object.keys(POSTS);
 // Ready topics. `sides` says who leans which way when Claude is not in the room: 1 for, -1 against.
 // Each option: which ministry carries it out, its effects, and who is pleased (`yes`) or not (`no`).
 export const TOPICS = [
-  { id: 'war', title: 'هل نستعد للحرب؟', sides: { security: 1, economy: -1, media: -1, justice: -1, health: -1, education: -1 }, options: [
+  { id: 'war', title: 'هل نستعد للحرب؟', sides: { interior: 1, foreign: -1, finance: -1, social: -1, housing: -1, state: 0.4, security: 1, economy: -1, media: -1, justice: -1, health: -1, education: -1 }, options: [
     { label: 'رفع التسليح إلى أقصى درجة', post: 'security', fx: { army: 7, military: 5, threat: 3, workers: -3 }, yes: ['security'], no: ['economy', 'health'] },
     { label: 'دفاع هادئ ودبلوماسية نشطة', post: 'security', fx: { threat: -6, army: 2, military: -2 }, yes: ['economy', 'media'], no: ['security'] },
     { label: 'تحويل المال إلى الجبهة الداخلية', post: 'economy', fx: { services: 5, workers: 4, army: -4, military: -5 }, yes: ['health', 'education'], no: ['security'] } ] },
-  { id: 'prices', title: 'الأسعار ترتفع، فماذا نفعل؟', sides: { economy: -1, media: 1, health: 1, justice: 1, security: 1, education: 1 }, options: [
+  { id: 'prices', title: 'الأسعار ترتفع، فماذا نفعل؟', sides: { finance: -1, social: 1, housing: 0.5, interior: 0.6, foreign: 0, state: 0.5, economy: -1, media: 1, health: 1, justice: 1, security: 1, education: 1 }, options: [
     { label: 'دعم واسع للسلع', post: 'economy', fx: { inflation: -2.5, workers: 5, retirees: 5 }, yes: ['media', 'health'], no: ['economy'] },
     { label: 'ملاحقة المحتكرين', post: 'justice', fx: { inflation: -1, corruption: -3, business: -6, workers: 3 }, yes: ['justice', 'media'], no: ['economy'] },
     { label: 'ترك السوق يصحح نفسه', post: 'economy', fx: { economy: 3, business: 4, workers: -6, retirees: -4 }, yes: ['economy'], no: ['media', 'health'] } ] },
-  { id: 'press', title: 'كم حرية نعطي الصحافة؟', sides: { media: 1, justice: 1, education: 1, security: -1, economy: 1, health: 1 }, options: [
+  { id: 'press', title: 'كم حرية نعطي الصحافة؟', sides: { interior: -1, state: -0.4, foreign: 1, social: 0.5, finance: 0, housing: 0, media: 1, justice: 1, education: 1, security: -1, economy: 1, health: 1 }, options: [
     { label: 'رفع الرقابة كاملة', post: 'media', fx: { trust: 8, youth: 5, corruption: -2, 'bloc:guard': -6 }, yes: ['media', 'justice', 'education'], no: ['security'] },
     { label: 'خطوط حمراء للأمن فقط', post: 'media', fx: { trust: 3, security: 2 }, yes: ['media', 'security'], no: [] },
     { label: 'تشديد الرقابة', post: 'security', fx: { trust: -8, security: 5, youth: -6, 'bloc:guard': 5 }, yes: ['security'], no: ['media', 'justice', 'education'] } ] },
-  { id: 'health', title: 'المستشفيات أم المدارس أولًا؟', sides: { health: 1, education: -1, economy: -1, media: 1, justice: 1, security: -1 }, options: [
+  { id: 'health', title: 'المستشفيات أم المدارس أولًا؟', sides: { social: 1, finance: -1, housing: -0.5, interior: 0, foreign: 0, state: 0, health: 1, education: -1, economy: -1, media: 1, justice: 1, security: -1 }, options: [
     { label: 'سنة المستشفيات', post: 'health', fx: { health: 8, retirees: 5, youth: -2 }, yes: ['health'], no: ['education'] },
     { label: 'سنة المدارس', post: 'education', fx: { education: 7, youth: 5, retirees: -2 }, yes: ['education'], no: ['health'] },
     { label: 'نصف لكل منهما', post: 'health', fx: { health: 4, education: 3 }, yes: ['economy'], no: [] } ] },
-  { id: 'graft', title: 'كيف نواجه الفساد؟', sides: { justice: 1, media: 1, economy: -1, security: -1, education: 1, health: 1 }, options: [
+  { id: 'graft', title: 'كيف نواجه الفساد؟', sides: { finance: 1, interior: -1, state: -0.6, social: 0.5, housing: -1, foreign: 0, justice: 1, media: 1, economy: -1, security: -1, education: 1, health: 1 }, options: [
     { label: 'فتح كل الملفات مهما كانت الأسماء', post: 'justice', fx: { corruption: -8, trust: 5, business: -5 }, yes: ['justice', 'media'], no: ['economy', 'security'] },
     { label: 'عفو مقابل إعادة الأموال', post: 'justice', fx: { corruption: -3, trust: -4, business: 4 }, yes: ['economy'], no: ['justice', 'media'] },
     { label: 'إصلاح هادئ بلا ضجيج', post: 'justice', fx: { corruption: -4 }, yes: ['security'], no: ['media'] } ] },
-  { id: 'youth', title: 'الشباب غاضبون، كيف نكسبهم؟', sides: { education: 1, media: 1, economy: 1, security: -1, health: 1, justice: 1 }, options: [
+  { id: 'youth', title: 'الشباب غاضبون، كيف نكسبهم؟', sides: { social: 1, housing: 1, interior: -1, finance: -1, foreign: 0, state: 0, education: 1, media: 1, economy: 1, security: -1, health: 1, justice: 1 }, options: [
     { label: 'صندوق لمشاريع الشباب', post: 'economy', fx: { youth: 7, unemployment: -1.5, economy: 1 }, yes: ['economy', 'education'], no: [] },
     { label: 'مجلس شباب يشارك في القرار', post: 'education', fx: { youth: 6, trust: 4, 'bloc:guard': -4 }, yes: ['education', 'media'], no: ['security'] },
     { label: 'خدمة وطنية تعلمهم الانضباط', post: 'security', fx: { army: 5, youth: -5, retirees: 4 }, yes: ['security'], no: ['education', 'media'] } ] },
@@ -63,9 +63,12 @@ export function readDebate(raw, needOptions = true) {
 /** A debate without Claude: a ready topic, argued by who the ministers are. */
 export function offlineDebate(s, topic) {
   const words = String(topic), t = TOPICS.find(x => x.title === words) ?? TOPICS.find(x => x.title.split(' ').some(w => w.length > 4 && words.includes(w.replace('؟', '')))) ?? TOPICS[(s.month + words.length) % TOPICS.length];
-  const lines = POST_IDS.map((p, i) => {
-    const lean = t.sides[p] + (s.ministers[p].ambition - 50) / 160, stance = lean > 0.25 ? 'for' : lean < -0.25 ? 'against' : 'mixed';
-    const own = { economy: `الخزينة فيها ${Math.round(s.treasury)} مليار.`, security: `التهديد على الحدود ${Math.round(s.metrics.threat)}.`, education: `التعليم عند ${Math.round(s.metrics.education)}.`, health: `الصحة عند ${Math.round(s.metrics.health)}.`, justice: `الفساد عند ${Math.round(s.metrics.corruption)}.`, media: `ثقة الناس ${Math.round(s.metrics.trust)}.` }[p];
+  // Six speak: the strongest three on each side, then whoever cares most.
+  const lean = p => (t.sides[p] ?? 0) + (s.ministers[p].ambition - 50) / 160, keen = POST_IDS.slice().sort((a, b) => Math.abs(lean(b)) - Math.abs(lean(a)));
+  const six = [...new Set([...keen.filter(p => lean(p) > 0).slice(0, 3), ...keen.filter(p => lean(p) <= 0).slice(0, 3), ...keen])].slice(0, 6);
+  const lines = POST_IDS.filter(p => six.includes(p)).map((p, i) => {
+    const v = lean(p), stance = v > 0.25 ? 'for' : v < -0.25 ? 'against' : 'mixed';
+    const own = { economy: `الخزينة فيها ${Math.round(s.treasury)} مليار.`, security: `التهديد على الحدود ${Math.round(s.metrics.threat)}.`, education: `التعليم عند ${Math.round(s.metrics.education)}.`, health: `الصحة عند ${Math.round(s.metrics.health)}.`, justice: `الفساد عند ${Math.round(s.metrics.corruption)}.`, media: `ثقة الناس ${Math.round(s.metrics.trust)}.`, finance: `الدين ${Math.round(s.debt)} مليار.`, interior: `الأمن في المدن ${Math.round(s.metrics.security)}.`, foreign: 'السفراء ينتظرون موقفنا.', social: `رضا المتقاعدين ${Math.round(s.groups.retirees)}.`, housing: `الخدمات عند ${Math.round(s.metrics.services)}.`, state: 'والقصر سيُسأل عن النتيجة.' }[p];
     return { post: p, stance, say: `${stance === 'for' ? FOR[(i + s.month) % 6] : stance === 'against' ? AGAINST[(i + s.month) % 6] : 'أرى وجاهة في الرأيين، وأترك القرار لك.'} ${own}` };
   });
   return readDebate({ lines, options: t.options });
@@ -220,7 +223,7 @@ ${who}
 
 أعد JSON فقط:
 {"lines":[{"post":"economy","stance":"for|against|mixed","say":"كلامه"}],"options":[{"label":"قرار في 3 إلى 8 كلمات","post":"الوزارة المنفذة","fx":{"مفتاح":رقم من -8 إلى 8},"yes":["من يرضيه"],"no":["من يغضبه"]}]}
-${said ? 'اجعل options فارغة [] إن لم يغيّر كلام الحاكم الخيارات.' : 'أعد 5 أو 6 مداخلات و3 قرارات مختلفة فعلًا، لكل منها منافع وأضرار.'}
+${said ? 'اجعل options فارغة [] إن لم يغيّر كلام الحاكم الخيارات.' : 'أعد 5 أو 6 مداخلات لمن تعنيهم القضية فقط و3 قرارات مختلفة فعلًا، لكل منها منافع وأضرار.'}
 مفاتيح fx: ${keys()}. خفض البطالة والتضخم والفساد والتهديد قيمته سالبة.`;
 }
 

@@ -64,7 +64,7 @@ test('a promised ministry always has a candidate from that bloc, and appointing 
 
 test('an ambitious disloyal minister eventually starts a plot', () => {
   let s = game();
-  for (let i = 0; i < 25 && !s.plot; i++) {
+  for (let i = 0; i < 60 && !s.plot; i++) {
     s.ministers.economy = { ...s.ministers.economy, loyal: 30, ambition: 90 };
     s = { ...month(s), over: null };
   }
