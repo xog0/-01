@@ -113,7 +113,7 @@ test('booked balance still matches the forecast at war with a pact', () => {
 
 test('a version 11 save is upgraded and moved to the hard level', () => {
   const old = JSON.parse(readFileSync(new URL('./save-v11.json', import.meta.url))), s = G.loadSave(old);
-  assert.ok(s); assert.equal(s.level, 'hard'); assert.equal(s.goals.length, 3); assert.equal(s.treasury, old.treasury);
+  assert.ok(s); assert.equal(s.level, 'hard'); assert.equal(s.goals.length, 3); assert.equal(s.treasury, old.treasury + G.VAST);
   for (const bad of [{ war: { nation: 'x' } }, { crisis: { id: 'x' } }, { nations: {} }, { level: 'x' }, { rival: null }, { goals: 4 }]) assert.equal(G.loadSave({ ...s, ...bad }), null, JSON.stringify(bad));
 });
 

@@ -16,9 +16,9 @@ import { freshReports, stepReports, validReports, modernize, writeRequested } fr
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
 
-export const VERSION = 19;
+export const VERSION = 20;
 /** The treasury of a new rule, in billions; `purse: 'own'` keeps the country's own, harder start. */
-export const OPENING = 1000;
+export const OPENING = 1000, VAST = 100000;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
 export const DECREE_MONTHS = 12, DEMAND_MONTHS = 6, THREAD = 24;
 export { debtLimit, pressure };
@@ -49,7 +49,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
       resource: p?.resource ?? (RESOURCES[resource] ? resource : 'farming'),
       color: p?.color ?? (/^#[0-9a-f]{6}$/i.test(color) ? color : '#0f766e'),
     },
-    treasury: purse === 'own' ? start.treasury : OPENING, debt: start.debt, influence: 5, tax: 22,
+    treasury: purse === 'own' ? start.treasury : purse === 'vast' ? VAST : OPENING, debt: start.debt, influence: 5, tax: 22,
     budget: Object.fromEntries(POST_IDS.map(k => [k, 5])),
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
@@ -844,7 +844,7 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + (fates(s).good - fates(s).bad) * 0.35 + (LEVELS[s.level].press - 1) * 12 - Math.min(20, s.arms.used * 4) + s.badges.length * 0.7 + s.wars.won * 3 + (s.crises.won - s.crises.lost) * 1.5));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition, version 12 reports that could not be edited, version 13 no private life, version 14 no scenarios or successors, version 15 no arsenal or intelligence agency, version 16 six ministries and no weapons industry, version 17 no line ministries, version 18 no head of appointments: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition, version 12 reports that could not be edited, version 13 no private life, version 14 no scenarios or successors, version 15 no arsenal or intelligence agency, version 16 six ministries and no weapons industry, version 17 no line ministries, version 18 no head of appointments, version 19 no vast treasury: add what is missing, keep everything else. */
 function upgrade(old) {
   const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS.hard.press), life: freshLife(), chronicle: [], ...freshForum(), papers: [], ...freshModes(), level: 'hard', progress: {}, lab: freshLab(), ...copy(old), v: VERSION };
   if (!s.rival) { Object.assign(s, freshDrama(s)); s.crises.last = s.month; }
@@ -864,6 +864,10 @@ function upgrade(old) {
   // Citizens the player already knows resume; the others introduce themselves.
   s.lives = Object.fromEntries(CITIZENS.map(c => [c.id, s.lives?.[c.id] ?? lifeStart(c, s.month > 6 ? c.resume : c.first, s.month)]));
   if (!s.goals.length) setGoals(s);
+  if (!s.over && !s.scenario && s.week === null && !s.shadow) { // a gift to every free rule under way; challenges keep their own money
+    s.treasury += VAST;
+    report(s, 'رصد جديد: 100,000 مليار تدخل الخزينة');
+  }
   if (old.v < 8) { // every rule now opens with this grant, including one already under way
     s.treasury += OPENING;
     report(s, `رصد افتتاحي: ${OPENING} مليار للخزينة`);

@@ -115,7 +115,7 @@ test('replacing a minister cancels their mission', () => {
 
 test('a version 7 save is upgraded, keeps everything and receives the opening grant once', () => {
   const old = JSON.parse(readFileSync(new URL('./save-v7.json', import.meta.url))), s = G.loadSave(old);
-  assert.ok(s); assert.equal(s.treasury, old.treasury + 1000); assert.deepEqual(s.revenue, old.revenue);
+  assert.ok(s); assert.ok(Math.abs(s.treasury - old.treasury - 1000 - G.VAST) < 1e-6); assert.deepEqual(s.revenue, old.revenue);
   assert.equal(G.loadSave(JSON.parse(JSON.stringify(s))).treasury, s.treasury);
   for (const bad of [{ staff: [{ name: 5 }] }, { tasks: [{ who: 'x' }] }, { search: { list: 3 } }, { results: null }]) assert.equal(G.loadSave({ ...s, ...bad }), null);
 });

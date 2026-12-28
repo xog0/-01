@@ -187,7 +187,7 @@ export function offlineAuthor(s, id, message) {
   if (/اقوي|اقوى|حاسم|اسرع|اشد/.test(t)) { const d = [...options].sort(by).at(-1); return change(`إن أردت حسمًا فهذا أقوى ما عندي: ${P.doName(d)}. تكلفته ${P.costOf(d)} مليار.`, { do: d }); }
   if (/تفاصيل|فصل|وضح|اشرح|اكثر|اطول/.test(t)) return change('أضفت التفاصيل إلى التقرير.', { text: `${r.text}\n\nتفاصيل إضافية: ${P.reading(s, r.domain)} الخيارات المتاحة: ${options.slice(0, 4).map(d => `${P.doName(d)} (${P.costOf(d)} مليار)`).join('، ')}.` });
   if (/حدث|تحديث|الارقام/.test(t)) return change('حدّثت الأرقام حتى هذا الشهر.', { text: `${r.text}\n\nتحديث: ${P.reading(s, r.domain)}` });
-  if (/اختصر|مختصر|اقصر/.test(t)) return change('اختصرته إلى الخلاصة.', { text: r.text.split(/(?<=[.؟!])\s/).slice(0, 2).join(' ') });
+  if (/اختصر|مختصر|اقصر/.test(t)) return change('اختصرته إلى الخلاصة.', { text: r.text.replace(/([.؟!])\s/g, '$1\u0001').split('\u0001').slice(0, 2).join(' ') });
   if (named && options.some(d => d.mission === named.id)) return change(`عدلت التوصية كما طلبت: ${named.title}.`, { do: { mission: named.id } });
   return change(`التقرير مبني على هذه الأرقام: ${r.figures.map(([n, v]) => `${n} ${v}`).join('، ')}. هل أفصّل أكثر، أم أبحث عن خيار أرخص أو أقوى؟`, null);
 }

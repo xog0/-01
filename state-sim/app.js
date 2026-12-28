@@ -65,14 +65,16 @@ let sector = 'state', post = 'finance', front = 'army', gun = { type: 'armour', 
 let menu = null; // the choice list that is open
 let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
-let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', level: 'hard', look: 'man', secret: 'degree', scenario: 'broke', post: '', domain: 'diplomacy' };
+let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'vast', level: 'hard', look: 'man', secret: 'degree', scenario: 'broke', post: '', domain: 'diplomacy' };
 
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const each = (o, f) => Object.entries(o).map(([k, v]) => f(k, v)).join('');
-const num = (v, d = 0, unit = '') => `<bdi dir="ltr">${v.toFixed(d).replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−')}${unit}</bdi>`;
+/** Thousands separators, for numbers of any size. */
+const grouped = text => { const [whole, rest] = text.split('.'); return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (rest ? `.${rest}` : ''); };
+const num = (v, d = 0, unit = '') => `<bdi dir="ltr">${grouped(v.toFixed(d).replace(/^-(0(\.0+)?)$/, '$1').replace('-', '−'))}${unit}</bdi>`;
 const signed = (v, d = 0) => {
   const text = Math.abs(v).toFixed(d);
-  return `<bdi dir="ltr">${+text === 0 ? '' : v > 0 ? '+' : '−'}${text}</bdi>`;
+  return `<bdi dir="ltr">${+text === 0 ? '' : v > 0 ? '+' : '−'}${grouped(text)}</bdi>`;
 };
 const date = m => `${MONTHS[m % 12]}، السنة ${Math.floor(m / 12) + 1}`;
 // An unavailable button stays tappable and says why, instead of ignoring the tap.
@@ -636,13 +638,16 @@ ${full ? '<p class="up">وصلت إلى أكبر حجم.</p>' : `<div class="sta
 ${own ? `<div class="row">${share < 1 ? btn('buyback', x.id, `شراء حصة الشريك · ${num(R.buyBackCost(s, x.id), 1)}`, { off: !!back, why: back }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>` : ''}</section>`;
 }
 
+/** Sums offered for the fund: the small ones always, the large ones once there is that much. */
+const amounts = have => [10, 100, 500, 1000, 10000, 50000].filter(n => n <= 500 || n <= have);
+
 function revenuePage() {
   const { levies, firms } = R.revenues(s), fund = s.revenue.fund, mark = (k, d) => effects({ fx: Object.fromEntries(Object.entries(k).map(([x, v]) => [x, v * d])) });
   return `<div class="ledger"><p><b class="up">${signed(levies, 1)}</b>من الرسوم شهريًا</p><p><b class="up">${signed(firms, 1)}</b>من الشركات الوطنية شهريًا</p><p><b>${num(fund.balance, 1)}</b>مليار في الصندوق السيادي</p></div>
 <section class="stackd"><h2>الرسوم والإيرادات</h2><p class="soft">لكل مصدر ثلاثة مستويات. الدخل يبدأ فورًا، والأثر على الناس يظهر خلال أشهر.</p><div class="laws">${LEVIES.filter(l => !R.cannotLevy(s, l.id)).map(l => { const n = R.levelOf(s, l.id); return `<section class="card"><div><h3>${l.name}</h3><p class="soft">${l.note}</p></div><div class="row sp"><span>${n ? `<b class="up">${signed(R.levyIncome(s, l.id), 1)}</b> شهريًا` : `كل مستوى نحو ${num(R.levyIncome(s, l.id, 1), 1)} شهريًا`}</span><div class="step">${btn('levy', `${l.id}|${n - 1}`, '−', { off: n <= 0, attr: `aria-label="خفض ${l.name}" data-f="levy${l.id}-"` })}<b>${n}</b>${btn('levy', `${l.id}|${n + 1}`, '+', { off: n >= R.MAX_LEVEL, attr: `aria-label="رفع ${l.name}" data-f="levy${l.id}+"` })}</div></div><p class="fx">${mark(l.mods, Math.max(1, n))}</p></section>`; }).join('')}</div></section>
 <section class="stackd"><h2>الشركات الوطنية</h2><p class="soft">إن لم يكفِ مال الخزينة يُكمَل بقرض، أو يدفع شريك خاص الكلفة مقابل حصة من الربح. اختر لكل شركة بين الربح وخدمة الناس.</p><div class="laws">${FIRMS.map(firmCard).join('')}</div></section>
 <section class="card"><h2>الصندوق السيادي</h2><p>يستثمر فائض الدولة ويكبر مع الوقت. إن فرغت الخزينة يغطي العجز قبل الاقتراض.</p>${fund.balance ? `<p>نتيجة الشهر الماضي <b class="${fund.last < 0 ? 'down' : 'up'}">${signed(fund.last, 1)} مليار</b></p>` : ''}
-<div class="row">${[10, 100, 500].map(n => btn('deposit', n, `إيداع ${n}`, { off: s.treasury < n })).join('')}${[10, 100, 500].map(n => btn('withdraw', n, `سحب ${n}`, { off: fund.balance < n })).join('')}</div>
+<div class="row">${amounts(s.treasury).map(n => btn('deposit', n, `إيداع ${num(n)}`, { off: s.treasury < n })).join('')}</div><div class="row">${amounts(fund.balance).map(n => btn('withdraw', n, `سحب ${num(n)}`, { off: fund.balance < n })).join('')}</div>
 <h3>خطة الاستثمار</h3><div class="three">${each(PLANS, (k, p) => btn('plan', k, `<b>${p.name}</b><span class="soft">${p.note}</span>`, { cls: 'pick', attr: `aria-pressed="${fund.plan === k}"` }))}</div></section>`;
 }
 
@@ -664,7 +669,7 @@ ${works()}
 }
 
 /** A number with − and + buttons, for touch screens. */
-const counter = (id, n, max, label, none) => `<div class="stackd"><span class="soft">${label}</span><div class="row count">${[-10, -1].map(d => btn('count', `${id}|${d}`, `−${-d}`, { cls: 'seg', off: n <= 1, why: 'أقل كمية: 1', attr: `aria-label="إنقاص ${-d}"` })).join('')}<b class="huge" aria-live="polite">${n}</b>${[1, 10].map(d => btn('count', `${id}|${d}`, `+${d}`, { cls: 'seg', off: n >= max, why: max ? `الحد الآن: ${max}` : none, attr: `aria-label="زيادة ${d}"` })).join('')}${btn('count', `${id}|max`, 'الكل', { cls: 'seg', off: n >= max, why: max ? 'هذا أقصى ما لديك الآن' : none })}</div></div>`;
+const counter = (id, n, max, label, none) => `<div class="stackd"><span class="soft">${label}</span><div class="row count">${[...(max >= 100 ? [-100] : []), -10, -1].map(d => btn('count', `${id}|${d}`, `−${-d}`, { cls: 'seg', off: n <= 1, why: 'أقل كمية: 1', attr: `aria-label="إنقاص ${-d}"` })).join('')}<b class="huge" aria-live="polite">${num(n)}</b>${[1, 10, ...(max >= 100 ? [100] : [])].map(d => btn('count', `${id}|${d}`, `+${d}`, { cls: 'seg', off: n >= max, why: max ? `الحد الآن: ${max}` : none, attr: `aria-label="زيادة ${d}"` })).join('')}${btn('count', `${id}|max`, 'الكل', { cls: 'seg', off: n >= max, why: max ? 'هذا أقصى ما لديك الآن' : none })}</div></div>`;
 /** What each counter changes and the most it may reach now. */
 const COUNTS = { make: [() => nuke, 'make', () => A.maxBuild(s)], send: [() => nuke, 'send', () => s.arms.stock], gunmake: [() => gun, 'make', () => Math.floor(s.treasury / K.TYPES[gun.type].cost)], gunuse: [() => gun, 'use', () => s.forge.stock[gun.type]] };
 
@@ -674,7 +679,7 @@ function forgePanel() {
   return `<div class="two"><section class="card"><div class="row sp"><h2>المصانع</h2><b>المستوى ${x.level} من ${K.MAX_LEVEL}</b></div><p class="soft">تنتج سلاحًا بقيمة ${num(K.capacity(s), 0)} مليار في الشهر. وزير الدفاع الأكفأ يسرّعها.</p><div>${btn('enlarge', '', x.level >= K.MAX_LEVEL ? 'المصانع في أقصى حجم' : `توسعة المصانع · ${K.expandCost(s)} مليار`, { off: !!big, why: big })}</div>
 <h3>اختر السلاح</h3><div class="stackd">${each(K.TYPES, (id, w) => btn('gun', id, `<span class="row sp"><b>${w.name}</b><b>${x.stock[id]}</b></span><span class="soft">الجيل ${x.gen[id]} · ${w.cost} مليار لكل ${w.unit} · ${w.note}</span>`, { cls: 'act', attr: `aria-pressed="${k === id}"` }))}</div></section>
 <div class="col"><section class="card" id="gun"><div class="row sp"><h2>${g.name}</h2><b class="huge">${x.stock[k]}</b></div>
-${counter('gunmake', gun.make, COUNTS.gunmake[2](), 'الكمية التي تصنعها أو تبيعها', `الوحدة تكلف ${g.cost} مليار`)}<div class="row">${btn('forge', '', `صنّع ${gun.make} · ${gun.make * g.cost} مليار`, { cls: 'go', off: !!no, why: no })}${btn('develop', '', x.gen[k] >= K.MAX_GEN ? 'أحدث جيل' : `تطوير الجيل ${x.gen[k] + 1} · ${K.designCost(s, k)} مليار`, { off: !!dev, why: dev })}</div>
+${counter('gunmake', gun.make, COUNTS.gunmake[2](), 'الكمية التي تصنعها أو تبيعها', `الوحدة تكلف ${g.cost} مليار`)}<div class="row">${btn('forge', '', `صنّع ${num(gun.make)} · ${num(gun.make * g.cost)} مليار`, { cls: 'go', off: !!no, why: no })}${btn('develop', '', x.gen[k] >= K.MAX_GEN ? 'أحدث جيل' : `تطوير الجيل ${x.gen[k] + 1} · ${K.designCost(s, k)} مليار`, { off: !!dev, why: dev })}</div>
 ${s.war ? `<h3>إلى الجبهة</h3>${counter('gunuse', gun.use, x.stock[k], 'الكمية التي ترسلها الآن', 'لا مخزون')}<div>${btn('deploy', '', `أرسل ${gun.use} إلى الجبهة`, { cls: 'go', off: !!use, why: use })}</div>` : ''}
 <h3>بيع ${gun.make} إلى</h3><div class="row">${NATIONS.map(n => { const why = K.cannotSell(s, k, gun.make, n.id); return btn('sell', n.id, `${n.name}<span class="soft"> · ${num(gun.make * K.unitPrice(s, k))} مليار</span>`, { off: !!why, why }); }).join('')}</div><p class="soft">البيع يحسّن العلاقة ويربح، لكنه يقوي جيش المشتري أيضًا.</p></section>
 <section class="card"><h2>خط الإنتاج</h2>${x.queue.length ? `<ul>${x.queue.map((o, i) => `<li><div class="row sp"><b>${K.TYPES[o.type].name}: ${o.n}</b>${btn('unmake', i, 'إلغاء، ويعود 70% من الباقي')}</div>${gauge('التقدم', o.done / (o.n * K.TYPES[o.type].cost) * 100, `ينتهي بعد ${I.span(Math.max(1, K.eta(s, i)))}`)}</li>`).join('')}</ul>` : '<p class="soft">المصانع تنتظر أمرك.</p>'}${x.design ? `<p><b>قيد التطوير:</b> ${K.TYPES[x.design.type].name}، الجيل ${x.gen[x.design.type] + 1}، بعد ${I.span(Math.max(1, x.design.due - s.month))}.</p>` : ''}
@@ -685,7 +690,7 @@ ${x.offers.length || x.contracts.length ? `<section class="stackd"><h2>طلبي�
 function arsenalPanel() {
   const a = s.arms, soon = A.building(s), no = A.cannotBuild(s, nuke.make), target = NATIONS.find(n => n.id === nuke.at), bad = A.cannotStrike(s, nuke.at, nuke.send);
   return `<section class="card"><div class="row sp"><h2>السلاح النووي</h2><b class="huge">${a.stock}</b></div><p class="soft">أنت وحدك تملكه في المنطقة. ${a.stock ? 'وجوده يردع الإنذارات والتمرد. ' : ''}${soon ? `<b>قيد التصنيع: ${soon}، وتصل الشهر القادم.</b>` : ''}</p>
-${counter('make', nuke.make, A.maxBuild(s), `كم رأسًا تريد أن تصنع؟ الواحد بـ${A.PRICE} مليار`, `الرأس الواحد يكلف ${A.PRICE} مليار`)}<div>${btn('build', '', `صنّع ${nuke.make} · ${nuke.make * A.PRICE} مليار`, { cls: 'go', off: !!no, why: no })}</div>
+${counter('make', nuke.make, A.maxBuild(s), `كم رأسًا تريد أن تصنع؟ الواحد بـ${A.PRICE} مليار`, `الرأس الواحد يكلف ${A.PRICE} مليار`)}<div>${btn('build', '', `صنّع ${num(nuke.make)} · ${num(nuke.make * A.PRICE)} مليار`, { cls: 'go', off: !!no, why: no })}</div>
 ${a.sanctions ? `<p class="down">عقوبات دولية تخنق الاقتصاد، بقي ${I.span(a.sanctions)}.</p>` : ''}
 ${a.stock ? `<h3>الإطلاق</h3><p class="soft">في أي وقت وعلى أي دولة، حتى في السلم. الثمن: عقوبات، وعداء الجيران، وغضب في الداخل.</p><div class="row">${NATIONS.map(n => btn('aim', n.id, n.name, { cls: 'seg', attr: `aria-pressed="${nuke.at === n.id}"` })).join('')}</div>${counter('send', nuke.send, a.stock, 'عدد الرؤوس في الضربة', 'لا رؤوس جاهزة')}<div class="row">${btn('strike', '', nuke.sure && target ? `تأكيد نهائي: اضرب ${target.name}` : 'إطلاق', { cls: 'go', off: !!bad, why: bad })}${nuke.sure ? btn('aim', '', 'تراجع') : ''}</div><h3>التهديد بلا إطلاق</h3><p class="soft">في السلم تطلب الجزية، وفي الحرب تطلب وقف القتال و60 مليارًا. الرفض يحرجك ويزيد العداء.</p><div>${btn('threaten', '', target ? `تهديد ${target.name} · نجاح ${A.threatOdds(s, nuke.at)}%` : 'اختر الهدف من الأعلى', { off: !!A.cannotThreaten(s, nuke.at), why: A.cannotThreaten(s, nuke.at) })}</div>` : ''}</section>`;
 }
@@ -853,7 +858,7 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 <fieldset><legend>من أنت؟</legend><div class="three">${pick('look', 'man', '<b>رجل</b><span class="soft">زوجتك ليلى، وولداك كريم وجنى.</span>')}${pick('look', 'woman', '<b>امرأة</b><span class="soft">زوجك آدم، وولداك كريم وجنى.</span>')}</div></fieldset>
 <fieldset><legend>ما السر الذي تخفيه؟</legend>${secretPicker(draft.secret, 'pick')}</fieldset>
 <fieldset><legend>مستوى الصعوبة</legend><div class="four">${each(LEVELS, (k, l) => pick('level', k, `<b>${l.name}</b><span class="soft">${l.note}</span>`))}</div></fieldset>
-<fieldset><legend>خزينة البداية</legend><div class="three">${pick('purse', 'grant', '<b>رصد افتتاحي</b><span class="soft">1000 مليار لأي دولة تختارها.</span>')}${pick('purse', 'own', `<b>خزينة الدولة كما هي</b><span class="soft">${p ? p.start.treasury : 50} مليار. تحدٍّ أصعب.</span>`)}</div></fieldset>
+<fieldset><legend>خزينة البداية</legend><div class="three">${pick('purse', 'vast', '<b>خزينة هائلة</b><span class="soft">100,000 مليار. افعل ما تشاء.</span>')}${pick('purse', 'grant', '<b>رصد افتتاحي</b><span class="soft">1000 مليار لأي دولة تختارها.</span>')}${pick('purse', 'own', `<b>خزينة الدولة كما هي</b><span class="soft">${p ? p.start.treasury : 50} مليار. تحدٍّ أصعب.</span>`)}</div></fieldset>
 `}
 <div>${btn('start', '', draft.mode === 'shadow' ? 'ابدأ الحملة' : draft.mode === 'weekly' ? 'ابدأ التحدي' : 'تولي الحكم', { cls: 'go', attr: 'style="font-size:20px;padding:12px 40px"' })}</div></div>`;
 }

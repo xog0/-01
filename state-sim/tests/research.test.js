@@ -45,7 +45,7 @@ test('overall progress counts finished and partial research, from 0 to 100', () 
 
 test('a version 8 save keeps the points already earned', () => {
   const old = JSON.parse(readFileSync(new URL('./save-v8.json', import.meta.url))), s = G.loadSave(old);
-  assert.ok(s); assert.equal(s.treasury, old.treasury);
+  assert.ok(s); assert.equal(s.treasury, old.treasury + G.VAST);
   assert.ok(Math.abs(G.progressOf(s, 'grid') - (old.points / 20) * 100) < 1e-9);
   assert.equal(G.loadSave({ ...s, progress: { zzz: 1 } }), null);
 });
