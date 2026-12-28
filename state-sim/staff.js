@@ -2,7 +2,7 @@
 import { OFFICES, MISSIONS, DOMAINS, BLOCS } from './data.js';
 import { clamp, copy, sum, rnd, between, need, playable, applyFx, report, makePerson, boundFx, priceOf } from './core.js';
 
-export const MAX_STAFF = 8, GAIN_MONTHS = 12;
+export const MAX_STAFF = 20, GAIN_MONTHS = 12;
 const CANDIDATES = 3;
 const FIELD_OF_POST = { economy: 'economy', security: 'security', education: 'education', health: 'health', justice: 'justice', media: 'media' };
 
@@ -29,7 +29,8 @@ export function staffMod(s, k) {
 export function cannotSearch(s, office) {
   if (s.over) return 'انتهت اللعبة';
   if (office && s.staff.some(p => p.office === office)) return 'المنصب مشغول';
-  if (s.staff.length >= MAX_STAFF) return `${MAX_STAFF} مناصب، وهذا الحد`;
+  // The research chief has a seat of their own, so a full team never blocks the lab.
+  if (office !== 'research' && s.staff.filter(p => p.office !== 'research').length >= MAX_STAFF) return `عيّنت ${MAX_STAFF} مسؤولًا، وهذا الحد. أعفِ أحدهم أولًا`;
   return null;
 }
 
@@ -55,9 +56,8 @@ export function hire(prev, i) {
   need(p, 'مرشح غير موجود');
   const why = cannotSearch(prev, prev.search.office);
   need(!why, why);
-  need(prev.influence >= 1, 'يحتاج 1 نفوذ');
   const s = copy(prev), { office, title, domain } = s.search;
-  s.influence -= 1; s.serial += 1;
+  s.serial += 1;
   s.staff.push({ ...s.search.list[i], id: s.serial, office, title, domain, since: s.month, loyal: clamp(p.loyal + 8) });
   s.search = null;
   applyFx(s, { [`bloc:${p.bloc}`]: 3 });

@@ -46,8 +46,10 @@ test('the player can invent a post; its title is bounded and its domain checked'
 
 test('posts are limited, names never clash, dismissal frees the post and its mission', () => {
   let s = game();
-  for (const o of OFFICES.slice(0, S.MAX_STAFF)) s = S.hire(S.search({ ...s, influence: 10 }, o.id), 0);
-  assert.throws(() => S.search({ ...s, influence: 10 }, { title: 'منصب', domain: 'media' }));
+  for (const o of OFFICES.filter(o => o.id !== 'research')) s = S.hire(S.search(s, o.id), 0);
+  while (s.staff.length < S.MAX_STAFF) s = S.hire(S.search(s, { title: `مستشار ${s.staff.length}`, domain: 'media' }), 0);
+  assert.throws(() => S.search(s, { title: 'منصب', domain: 'media' }));
+  assert.equal(S.hire(S.search(s, 'research'), 0).staff.length, S.MAX_STAFF + 1, 'the research chief always has a seat');
   const names = [...Object.values(s.ministers), ...Object.values(s.pool).flat(), ...s.staff].map(p => p.name);
   assert.ok(names.every(Boolean)); assert.equal(new Set(names).size, names.length);
   const who = `staff:${s.staff[0].id}`; s = S.assign(s, who, MISSIONS[0].id);
@@ -116,4 +118,10 @@ test('a version 7 save is upgraded, keeps everything and receives the opening gr
   assert.ok(s); assert.equal(s.treasury, old.treasury + 1000); assert.deepEqual(s.revenue, old.revenue);
   assert.equal(G.loadSave(JSON.parse(JSON.stringify(s))).treasury, s.treasury);
   for (const bad of [{ staff: [{ name: 5 }] }, { tasks: [{ who: 'x' }] }, { search: { list: 3 } }, { results: null }]) assert.equal(G.loadSave({ ...s, ...bad }), null);
+});
+
+test('hiring never depends on influence', () => {
+  const s = { ...game(), influence: 0 };
+  assert.equal(S.hire(S.search(s, 'research'), 0).staff.length, 1);
+  assert.ok(S.MAX_STAFF >= 20);
 });

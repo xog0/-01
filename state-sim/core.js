@@ -43,7 +43,7 @@ export function makePerson(s, easy = false) {
   const used = new Set([...Object.values(s.ministers), ...Object.values(s.pool).flat(), ...(s.staff ?? []), ...(s.search?.list ?? [])].map(m => m.name));
   const free = NAMES.filter(n => !used.has(n));
   return {
-    name: free[Math.floor(rnd(s) * free.length)],
+    name: (free.length ? free : NAMES)[Math.floor(rnd(s) * (free.length || NAMES.length))],
     skill: Math.round(between(s, easy ? 45 : 30, easy ? 70 : 95)),
     honest: Math.round(between(s, 20, 95)),
     loyal: Math.round(between(s, easy ? 55 : 45, 80)),
