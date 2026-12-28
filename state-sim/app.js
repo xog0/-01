@@ -45,6 +45,7 @@ let s = null, tab = 'office', sure = false, timer = 0;
 let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
 let desk = 'revenue'; // which half of the investment tab is open
 let dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; // the open report, list filter, unsent message, text being edited
+let menu = null; // the choice list that is open
 let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
 let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', level: 'hard', post: '', domain: 'diplomacy' };
@@ -59,6 +60,17 @@ const signed = (v, d = 0) => {
 const date = m => `${MONTHS[m % 12]}، السنة ${Math.floor(m / 12) + 1}`;
 // An unavailable button stays tappable and says why, instead of ignoring the tap.
 const btn = (a, v, label, o = {}) => `<button type="button" data-a="${a}" data-v="${esc(v ?? '')}" class="${o.cls ?? ''}" ${o.off ? `aria-disabled="true" data-why="${esc(o.why ?? '')}"` : ''} ${o.attr ?? ''}>${label}</button>`;
+
+/**
+ * A choice list drawn by the page. Native <select> menus can freeze the frame the game runs in on some phones,
+ * so none are used. `options` is a list of [value, name, note].
+ */
+function picker(id, label, value, options) {
+  const open = menu === id, now = options.find(o => o[0] === value) ?? options[0];
+  const line = o => `<span>${o[1]}</span>${o[2] ? `<span class="soft">${o[2]}</span>` : ''}`;
+  return `<div class="picker"><span class="lab" id="lab-${id}">${label}</span>${btn('menu', id, `${line(now)}<svg viewBox="0 0 12 8" aria-hidden="true"><path d="${open ? 'M1 7l5-5 5 5' : 'M1 1l5 5 5-5'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`, { cls: 'current', attr: `aria-haspopup="listbox" aria-expanded="${open}" aria-labelledby="lab-${id}" data-f="menu-${id}"` })}
+${open ? `<div class="menu" role="listbox" aria-labelledby="lab-${id}">${options.map(o => btn('option', `${id}|${o[0]}`, line(o), { attr: `role="option" aria-selected="${o === now}"` })).join('')}</div>` : ''}</div>`;
+}
 
 /** Game action button; shows its price, or the reason it is unavailable. */
 function action(id, label, arg) {
@@ -235,7 +247,7 @@ function dossierView(r) {
   return `<article class="doc" id="doc"><header><div class="row sp"><span class="soft">إلى: ${esc(s.country.leader)} · ${date(r.month)} · النسخة ${r.version}</span><b class="${STATUS[r.status][1]}">${STATUS[r.status][0]}${r.urgent && live ? ' · عاجل' : ''}</b></div><h2>${esc(r.subject)}</h2><p>كتبه: <b>${esc(r.name)}</b>، ${esc(r.title)}</p></header>
 <dl class="figs">${r.figures.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${num(v, 1)}</dd></div>`).join('')}</dl>
 <div class="body">${text}</div>
-${r.do ? `<section class="stackd"><h3>التوصية</h3><p><b>${P.doName(r.do)}</b>${P.costOf(r.do) ? ` · ${P.costOf(r.do)} مليار` : ''}</p>${live && !r.do.tab ? `<label for="docdo">تغيير التوصية<select id="docdo">${P.optionsFor(s, r).filter(d => !d.tab).map(d => `<option value="${code(d)}" ${code(d) === code(r.do) ? 'selected' : ''}>${P.doName(d)}${P.costOf(d) ? ` (${P.costOf(d)} مليار)` : ''}</option>`).join('')}</select></label>` : ''}</section>` : ''}
+${r.do ? `<section class="stackd"><h3>التوصية</h3><p><b>${P.doName(r.do)}</b>${P.costOf(r.do) ? ` · ${P.costOf(r.do)} مليار` : ''}</p>${live && !r.do.tab ? `${picker('docdo', 'تغيير التوصية', code(r.do), P.optionsFor(s, r).filter(d => !d.tab).map(d => [code(d), P.doName(d), P.costOf(d) ? `${P.costOf(d)} مليار` : '']))}` : ''}</section>` : ''}
 <div class="row">${live ? `${r.do ? btn('follow', r.id, 'اعتماد وتنفيذ', { off: !!why, why, cls: 'go' }) : ''}${editing ? '' : btn('docedit', r.id, 'تعديل النص بنفسي')}${btn('ignore', r.id, r.do ? 'رفض التقرير' : 'اطلعت عليه')}` : s.over ? '' : btn('reopen', r.id, 'إعادة فتح التقرير')}${btn('copydoc', r.id, 'نسخ التقرير')}</div>${live && why ? `<p class="soft">لا يمكن التنفيذ الآن: ${why}.</p>` : ''}
 <section class="stackd"><h3>مناقشة مع ${esc(r.name)}</h3>${r.talk.length || busy ? `<div class="thread" id="thread" tabindex="0" aria-label="مناقشة التقرير">${r.talk.map(m => `<div class="say ${m.me ? 'me' : ''}"><p>${esc(m.text)}</p></div>`).join('')}${busy ? '<div class="say"><p class="soft">يكتب الآن…</p></div>' : ''}</div>` : '<p class="soft">اسأل عن أي رقم، أو اطلب تعديلًا فيعيد الكاتب صياغة التقرير.</p>'}
 ${fault && !busy ? `<p class="down">${esc(fault)}</p>` : ''}${!here ? '<p class="soft">كاتب التقرير لم يعد في منصبه.</p>' : !live ? '<p class="soft">أعد فتح التقرير لمتابعة النقاش.</p>' : `<label for="docbox">رسالتك<textarea id="docbox" rows="2" maxlength="500" placeholder="مثال: لماذا هذه التوصية؟ وعدّل التقرير ليشمل الجبهة الشرقية">${esc(dossier.box)}</textarea></label><div class="row">${btn('docsend', r.id, busy ? 'بانتظار الرد' : 'إرسال', { cls: 'go', off: !!waitingFor, why: 'بانتظار رد سابق' })}${chips.map(q => btn('docask', q, q, { off: !!waitingFor, why: 'بانتظار رد سابق' })).join('')}</div>`}</section>
@@ -247,7 +259,7 @@ function reportsPage() {
   if (open && open.id !== dossier.id) dossier.id = open.id;
   const team = [...s.staff.map(p => `staff:${p.id}`), ...Object.keys(POSTS)]; if (!S.personOf(s, dossier.author)) dossier.author = 'economy';
   const why = G.cannotRequest(s, dossier.author);
-  return `<section class="card"><h2>طلب تقرير جديد</h2><div class="own"><label for="docauthor">من يكتبه؟<select id="docauthor">${team.map(id => `<option value="${id}" ${id === dossier.author ? 'selected' : ''}>${esc(nameOf(id))} · ${id in POSTS ? POSTS[id].name : esc(staffOf(id).title)}</option>`).join('')}</select></label><span></span>${btn('request', '', 'اطلب التقرير', { cls: 'go', off: !!why, why })}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>
+  return `<section class="card"><h2>طلب تقرير جديد</h2>${picker('docauthor', 'من يكتبه؟', dossier.author, team.map(id => [id, esc(nameOf(id)), id in POSTS ? POSTS[id].name : esc(staffOf(id).title)]))}<div>${btn('request', '', 'اطلب التقرير', { cls: 'go', off: !!why, why })}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>
 <div class="row">${each(FILTERS, (k, n) => btn('docfilter', k, `${n} (${s.reports.filter(r => inFilter(r, k)).length})`, { cls: 'seg', attr: `aria-pressed="${dossier.filter === k}"` }))}</div>
 <div class="desk"><section class="stackd files">${list.length ? list.map(r => btn('dossier', r.id, `<b>${esc(r.subject)}</b><span class="soft">${esc(r.name)} · ${date(r.month)}</span><span class="${STATUS[r.status][1]}">${STATUS[r.status][0]}${r.urgent && r.status === 'open' ? ' · عاجل' : ''}${r.version > 1 ? ` · النسخة ${r.version}` : ''}</span>`, { cls: 'pick', attr: `aria-pressed="${r.id === dossier.id}"` })).join('') : '<p class="soft">لا تقارير هنا. اطلب تقريرًا من الأعلى، أو انتقل إلى الشهر التالي.</p>'}</section>${open ? dossierView(open) : ''}</div>`;
 }
@@ -435,7 +447,7 @@ function staff() {
 ${missions()}
 ${s.staff.length ? `<section class="stackd"><h2>فريقك</h2><div class="laws">${s.staff.map(p => `<section class="card"><div><h3>${esc(p.name)}</h3><p>${esc(p.title)}</p><p class="soft">${blocTag(p.bloc)} · ${trait(p)}</p></div>${bar('الكفاءة', p.skill)}${bar('الولاء', p.loyal)}<div class="row">${btn('contact', `staff:${p.id}`, 'مراسلة')}${btn('agent', `staff:${p.id}`, 'توكيل مهمة')}${btn('dismissstaff', p.id, 'إعفاء')}</div></section>`).join('')}</div></section>` : ''}
 <section class="stackd"><h2>مناصب جديدة</h2><p class="soft">${full ?? `عيّنت ${s.staff.length} من ${S.MAX_STAFF}. التعيين بلا نفوذ، ولكل منصب أثر دائم وراتب شهري.`}</p>
-<section class="card"><h3>منصب من اختراعك</h3><div class="own"><label>اسم المنصب<input id="post" maxlength="40" placeholder="مثال: مستشار شؤون الصحراء" value="${esc(draft.post)}"></label><label>المجال<select id="domain">${each(DOMAINS, (k, d) => `<option value="${k}" ${draft.domain === k ? 'selected' : ''}>${d.name}</option>`)}</select></label>${btn('invent', '', 'عرض المرشحين', { off: !!full, why: full })}</div></section>
+<section class="card"><h3>منصب من اختراعك</h3><div class="own"><label>اسم المنصب<input id="post" maxlength="40" placeholder="مثال: مستشار شؤون الصحراء" value="${esc(draft.post)}"></label>${picker('domain', 'المجال', draft.domain, Object.entries(DOMAINS).map(([k, d]) => [k, d.name]))}${btn('invent', '', 'عرض المرشحين', { off: !!full, why: full })}</div></section>
 <div class="laws">${OFFICES.filter(o => !s.staff.some(p => p.office === o.id)).map(o => `<section class="card"><div><h3>${o.name}</h3><p class="soft">${DOMAINS[o.domain].name} · ${o.note}</p></div><p class="fx">${effects({ fx: o.mods })}</p><div>${btn('search', o.id, 'عرض المرشحين', { off: !!S.cannotSearch(s, o.id), why: S.cannotSearch(s, o.id) })}</div></section>`).join('')}</div></section>`;
 }
 
@@ -520,7 +532,7 @@ function chief() {
   if (!p) return `<section class="card"><h2>مسؤول إنجاز البحوث</h2><p>عيّن مسؤولًا يسرّع العلماء حتى 75%، ويختار البحث التالي تلقائيًا، ويصرف التمويل كل شهر.</p><div>${btn('chief', '', S.cannotSearch(s, 'research') ?? 'عرض المرشحين', { cls: 'go', off: !!S.cannotSearch(s, 'research') })}</div></section>`;
   const { auto, focus, fund } = s.lab, seg = (v, n, on) => btn('lab', v, n, { cls: 'seg', attr: `aria-pressed="${on}"` });
   return `<section class="card"><div class="row sp"><div><h2>${esc(p.name)}</h2><p class="soft">مسؤول إنجاز البحوث · يزيد السرعة ${num(p.skill / 1.3, 0, '%')} · الولاء ${num(p.loyal)}</p></div><div class="row">${btn('contact', `staff:${p.id}`, 'مراسلة')}${btn('dismissstaff', p.id, 'إعفاء')}</div></div>
-<div class="two"><div class="stackd"><h3>اختيار البحث التالي</h3><div class="row">${seg('auto|1', 'تلقائي', auto)}${seg('auto|0', 'أختار بنفسي', !auto)}</div><label>المجال المفضل<select id="focus"><option value="all">كل المجالات، الأسرع أولًا</option>${[...new Set(TECHS.map(t => t.branch))].map(b => `<option ${focus === b ? 'selected' : ''}>${b}</option>`).join('')}</select></label>${next && auto && !s.research ? `<p class="soft">الشهر القادم: ${next.name}</p>` : ''}</div>
+<div class="two"><div class="stackd"><h3>اختيار البحث التالي</h3><div class="row">${seg('auto|1', 'تلقائي', auto)}${seg('auto|0', 'أختار بنفسي', !auto)}</div>${picker('focus', 'المجال المفضل', focus, [['all', 'كل المجالات، الأسرع أولًا'], ...[...new Set(TECHS.map(t => t.branch))].map(b => [b, b])])}${next && auto && !s.research ? `<p class="soft">الشهر القادم: ${next.name}</p>` : ''}</div>
 <div class="stackd"><h3>التمويل الشهري</h3><div class="row">${[0, 1, 2, 3].map(n => seg(`fund|${n}`, n ? `${n * 8} مليار` : 'بلا تمويل', fund === n)).join('')}</div><p class="soft">كل 8 مليارات تضيف 10 نقاط. يتوقف الصرف إن لم تكفِ الخزينة.</p></div></div></section>`;
 }
 
@@ -589,9 +601,19 @@ function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : local
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
-function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+
+// What each choice list changes.
+const PICKED = {
+  docauthor: v => { dossier.author = v; },
+  docdo: v => { const [kind, x] = v.split(':'); s = P.revise(s, dossier.id, { do: { [kind]: x }, by: 'you' }); toast('تغيرت التوصية'); },
+  focus: v => { s = G.setLab(s, { focus: v }); },
+  domain: v => { draft.domain = v; },
+};
 
 const go = {
+  menu: v => { menu = menu === v ? null : v; return 'menu'; },
+  option: v => { const at = v.indexOf('|'); PICKED[v.slice(0, at)](v.slice(at + 1)); },
   tab: v => { tab = v; },
   contact: v => { contact = v; fault = ''; const from = tab; tab = 'talk'; if (from !== 'talk') return 'chat'; },
   send: () => { send(contact, boxes[contact] ?? ''); },
@@ -685,22 +707,17 @@ app.addEventListener('click', e => {
   let r;
   try { r = go[b.dataset.a](b.dataset.v); } catch (err) { toast(err.message); }
   if (r !== 'keep') sure = false;
+  if (r !== 'menu') menu = null;
   render(); save();
   if (r === 'file') (document.getElementById('file') ?? app.querySelector('.file'))?.scrollIntoView({ block: 'center' });
+  if (b.dataset.a === 'option') app.querySelector(`[data-f="menu-${b.dataset.v.split('|')[0]}"]`)?.focus({ preventScroll: true });
   if (r === 'doc') document.getElementById('doc')?.scrollIntoView({ block: 'start' });
   if (r === 'top') app.querySelector('nav')?.scrollIntoView({ block: 'start' });
   if (r === 'agent') app.querySelector('.seg[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
   if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
-app.addEventListener('change', e => {
-  const { id, value } = e.target;
-  if (id === 'focus') s = G.setLab(s, { focus: value });
-  else if (id === 'docauthor') dossier.author = value;
-  else if (id === 'docdo') { const [kind, x] = value.split(':'); try { s = P.revise(s, dossier.id, { do: { [kind]: x }, by: 'you' }); toast('تغيرت التوصية'); } catch (err) { toast(err.message); } }
-  else return;
-  render(); save();
-});
 app.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && menu) { const id = menu; menu = null; render(); app.querySelector(`[data-f="menu-${id}"]`)?.focus(); return; }
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   if (e.target.id === 'box') { e.preventDefault(); send(contact, e.target.value); }
   if (e.target.id === 'docbox') { e.preventDefault(); askAuthor(dossier.id, e.target.value); }
