@@ -111,3 +111,5 @@ textarea{font:inherit;font-size:16px;color:inherit;width:100%;border:1px solid v
 
 .stars{width:78px;height:24px;flex:none}.board{margin:0}.board li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding-bottom:8px}.board b:last-child{font:700 20px/1.3 Alexandria,sans-serif}.mine{color:var(--hot);font-weight:600}
 .file .row>button:not(.go):not([aria-disabled=true]),.reel button{color:var(--ink)}.caption .row button{color:#102a31}
+
+.count{align-items:center}.count .huge{min-width:2ch;text-align:center}

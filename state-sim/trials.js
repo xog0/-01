@@ -98,6 +98,7 @@ export const BADGES = [
   { id: 'peace', name: 'صانع السلام', note: 'تحالف مع دولتين', when: s => Object.values(s.nations).filter(n => n.ally).length >= 2 },
   { id: 'victor', name: 'قائد منتصر', note: 'اربح حربًا', when: s => s.wars.won >= 1 },
   { id: 'overlord', name: 'سيد المنطقة', note: 'دولتان تدفعان لك الجزية', when: s => Object.values(s.nations).filter(n => n.tribute > 0).length >= 2 },
+  { id: 'ghost', name: 'رجل الظل', note: '5 عمليات سرية ناجحة', when: s => s.intel.wins >= 5 },
   { id: 'medic', name: 'رجل المهمات الصعبة', note: 'احتوِ 3 أزمات كبرى', when: s => s.crises.won >= 3 },
   { id: 'beloved', name: 'محبوب الناس', note: 'تأييد 75% أو أكثر', when: (s, f) => f.approval >= 75 },
   { id: 'clean', name: 'أيدٍ نظيفة', note: 'الفساد تحت 15', when: s => s.metrics.corruption < 15 },

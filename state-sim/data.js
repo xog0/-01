@@ -391,6 +391,12 @@ export const EVENTS = [
       { label: 'فرض جزية شهرية', act: 'levy', fx: { military: 5, trust: 2, threat: 4 }, news: 'فرض الجزية على الدولة المهزومة' },
       { label: 'تعويضات تُدفع مرة واحدة', act: 'indemnity', fx: { treasury: 160, workers: 3, retirees: 3 }, news: 'تعويضات حرب بقيمة 160 مليارًا' },
       { label: 'صلح كريم بين جارين', act: 'pardon', fx: { trust: 6, youth: 5, military: -4, threat: -8 }, news: 'صلح يفاجئ العالم' } ] },
+  { id: 'exposed', cat: 'مخابرات', chained: true, title: '{جارة} تعرض رجالك على الشاشات',
+    text: 'ثلاثة رجال بأسماء مستعارة وجوازات من عندك. المذيع يقرأ الأوامر التي وصلتهم، وفي آخر الورقة توقيع يعرفه الجميع.', w: () => 0,
+    choices: [
+      { label: 'الإنكار التام', act: 'deny', fx: { trust: -2 }, news: 'القصر: لا نعرف هؤلاء الرجال' },
+      { label: 'اعتذار وتعويض 45 مليارًا', act: 'amends', fx: { trust: 2, military: -4, influence: -1 }, news: 'اعتذار رسمي عن العملية السرية' },
+      { label: 'نعم فعلناها، وسنفعلها ثانية', act: 'own', fx: { military: 6, youth: -3, trust: -2 }, news: 'اعتراف علني يشعل الحرب' } ] },
   { id: 'revolt', cat: 'حرب', chained: true, title: '{جارة} تمزق اتفاق الجزية',
     text: 'أحرقوا نسختهم في الساحة أمام الكاميرات. رسالتهم إليك من ثلاث كلمات: «لن ندفع بعد اليوم.»', w: () => 0,
     choices: [

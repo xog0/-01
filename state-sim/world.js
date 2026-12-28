@@ -9,7 +9,7 @@ const allies = s => Object.values(s.nations).filter(n => n.ally).length;
 export const beaten = (s, id) => !!s.nations[id]?.beaten || s.chronicle.some(c => c.text === `انتصرت على ${nationOf(id).name}`);
 export const TRIBUTE = { 1: 'خفيفة', 2: 'متوسطة', 3: 'ثقيلة' };
 /** Billions a month a defeated country pays at a level. */
-export const tributeOf = (id, level) => Math.round(level * 2.6 * nationOf(id).wealth * 10) / 10;
+export const tributeOf = (id, level, ruin = 0) => Math.round(level * 2.6 * nationOf(id).wealth * (1 - ruin * 0.25) * 10) / 10;
 const PACT_INCOME = 2.2, ARMS = { cost: 35, army: 6 };
 
 export const DEALS = {
@@ -22,15 +22,16 @@ export const DEALS = {
 
 export function worldFlows(s) {
   const pacts = sum(Object.entries(s.nations).filter(([id, n]) => n.pact && s.war?.nation !== id).map(() => PACT_INCOME));
-  const tribute = sum(Object.entries(s.nations).filter(([id, n]) => n.tribute > 0 && s.war?.nation !== id).map(([id, n]) => tributeOf(id, n.tribute)));
+  const tribute = sum(Object.entries(s.nations).filter(([id, n]) => n.tribute > 0 && s.war?.nation !== id).map(([id, n]) => tributeOf(id, n.tribute, n.ruin)));
   return { pacts, tribute, war: s.war ? 0 - PLANS_OF_WAR[s.war.plan].cost : 0 };
 }
 
 /** Hostile neighbours raise the long-run threat; allies lower it. War strains everything at home. */
 export function worldMod(s, k) {
   if (k === 'threat') return clamp((40 - Math.min(...Object.values(s.nations).map(n => n.relation))) * 0.35, -4, 14) - allies(s) * 4 + (s.war ? 15 : 0);
-  if (!s.war) return 0;
-  return { economy: -4, unemployment: 1, inflation: 1.2, youth: -5, workers: -3, business: -5, military: s.war.front / 10 }[k] ?? 0;
+  const banned = s.arms.sanctions > 0 ? { economy: -7, unemployment: 1.5, inflation: 1.5, business: -5 }[k] ?? 0 : 0; // sanctions after a nuclear strike
+  if (!s.war) return banned;
+  return banned + ({ economy: -4, unemployment: 1, inflation: 1.2, youth: -5, workers: -3, business: -5, military: s.war.front / 10 }[k] ?? 0);
 }
 
 // ---------- Diplomacy ----------
@@ -143,6 +144,18 @@ export function truce(prev) {
   return s;
 }
 
+/** A country gives up: the war with it ends and its delegation comes to hear the player's terms. */
+export function winWar(s, id) {
+  const n = s.nations[id], { name } = nationOf(id);
+  if (s.war?.nation === id) s.war = null;
+  s.wars.won += 1; n.beaten = true; n.relation = 24; n.power = clamp(n.power - 22, 12);
+  s.later = s.later.filter(l => l.nation !== id);
+  s.later.unshift({ month: s.month, fx: {}, post: 'security', event: 'victory', nation: id });
+  applyFx(s, { influence: 3, military: 14, threat: -25 });
+  chronicle(s, `انتصرت على ${name}`, 'war');
+  report(s, `${name} تستسلم، ووفدها ينتظر شروطك`);
+}
+
 function stepWar(s) {
   const w = s.war, n = s.nations[w.nation], plan = PLANS_OF_WAR[w.plan], { ours, theirs } = forces(s), name = nationOf(w.nation).name;
   const edge = (ours - theirs) * 0.75 - (pressure(s) - 1) * 2;
@@ -151,11 +164,8 @@ function stepWar(s) {
   n.power = clamp(n.power - plan.gain * 0.9 + 0.4);
   applyFx(s, { army: -plan.wear, youth: -0.6, workers: -0.4 });
   if (w.front >= 100) {
-    s.war = null; s.wars.won += 1; n.beaten = true; n.relation = 24; n.power = clamp(n.power - 22, 12);
-    s.later.unshift({ month: s.month, fx: {}, post: 'security', event: 'victory', nation: w.nation });
-    applyFx(s, { influence: 3, military: 14, trust: 8, youth: 6, workers: 6, retirees: 6, threat: -25 });
-    chronicle(s, `انتصرت على ${name}`, 'war');
-    report(s, `نصر على ${name}: احتفالات في كل مدينة، ووفدها ينتظر شروطك`);
+    applyFx(s, { trust: 8, youth: 6, workers: 6, retirees: 6 });
+    winWar(s, w.nation);
   } else if (w.front <= -100) {
     s.over = { type: 'invaded', win: false };
   } else if (Math.abs(w.front) > 55) report(s, w.front > 0 ? `قواتك تقترب من عاصمة ${name}` : `قوات ${name} على مشارف العاصمة`);
@@ -165,7 +175,7 @@ function stepWar(s) {
 export function stepWorld(s) {
   if (s.war) stepWar(s);
   if (s.over) return;
-  const press = pressure(s);
+  const press = pressure(s), fear = s.arms.stock > 0 ? 0.3 : 1; // nobody rushes to threaten a nuclear power
   for (const { id, relation: home, name } of NATIONS) {
     const n = s.nations[id];
     if (s.war?.nation === id) continue;
@@ -177,11 +187,11 @@ export function stepWorld(s) {
   // A squeezed country that hates you and can fight stops paying.
   if (!s.war && !s.later.some(l => ['revolt', 'victory'].includes(l.event))) {
     const angry = NATIONS.find(({ id }) => s.nations[id].tribute > 0 && s.nations[id].relation < 8 + s.nations[id].tribute * 5 && s.nations[id].power > s.metrics.army * 0.55);
-    if (angry && rnd(s) < 0.05 + 0.05 * press * s.nations[angry.id].tribute) s.later.push({ month: s.month, fx: {}, post: 'security', event: 'revolt', nation: angry.id });
+    if (angry && rnd(s) < (0.05 + 0.05 * press * s.nations[angry.id].tribute) * fear) s.later.push({ month: s.month, fx: {}, post: 'security', event: 'revolt', nation: angry.id });
   }
   if (s.war || s.month < 6 || s.later.some(l => l.event === 'ultimatum') || s.month - (s.seen.ultimatum ?? -99) < 13) return;
   const foe = NATIONS.filter(({ id }) => !s.nations[id].tribute && s.nations[id].relation < 26 && s.nations[id].power > s.metrics.army * 0.75).sort((a, b) => s.nations[a.id].relation - s.nations[b.id].relation)[0];
-  if (foe && rnd(s) < 0.14 * press) s.later.push({ month: s.month, fx: {}, post: 'security', event: 'ultimatum', nation: foe.id });
+  if (foe && rnd(s) < 0.14 * press * fear) s.later.push({ month: s.month, fx: {}, post: 'security', event: 'ultimatum', nation: foe.id });
 }
 
 /** What a decision about a neighbour does: ultimatums, terms after a victory, and revolts. */
