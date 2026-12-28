@@ -1,10 +1,11 @@
 import * as G from './engine.js';
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS } from './data.js';
 import { scene } from './scene.js';
+import * as T from './talk.js';
 
 const KEY = 'state-sim-save';
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', ministries: 'الوزارات', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', ministries: 'الوزارات', talk: 'المراسلات', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
   bankrupt: ['أفلست الدولة', 'تجاوز الدين الحد الذي يقبله أي مقرض، وتولى الدائنون إدارة الخزينة.'],
@@ -28,6 +29,9 @@ const TOOLS = { health: ['campaign', 'حملة صحية'], justice: ['audit', '�
 
 const app = document.getElementById('app'), say = document.getElementById('say');
 let s = null, tab = 'office', sure = false, timer = 0;
+// Conversations: who is open, unsent text per contact, who is being waited for, last failure.
+let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
+let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
 let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs' };
 
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -58,9 +62,9 @@ function fxLabel(k) {
   if (k === 'debt') return ['الدين', -1];
   if (k === 'influence') return ['النفوذ', 1];
   if (k === 'loyal:@') return ['ولاء الوزير', 1];
-  if (k.startsWith('bloc:')) return [`دعم ${BLOCS[k.slice(5)].name}`, 1];
+  if (k.startsWith('bloc:')) return [`دعم ${BLOCS[k.slice(5)].of}`, 1];
   if (k.startsWith('loyal:')) return [`ولاء وزير ${POSTS[k.slice(6)].short}`, 1];
-  return k in METRICS ? [METRICS[k].name, METRICS[k].good] : [`رضا ${GROUPS[k].name}`, 1];
+  return k in METRICS ? [METRICS[k].name, METRICS[k].good] : [`رضا ${GROUPS[k].of}`, 1];
 }
 const effects = c => each(c.fx, (k, d) => {
   const [n, good] = fxLabel(k), exact = k === 'treasury' || k === 'influence';
@@ -100,7 +104,7 @@ function goal() {
 }
 
 const blocTag = b => `<span class="dot" style="--c:${BLOCS[b].color}"></span> ${BLOCS[b].name}`;
-const promiseText = p => (p.kind === 'post' ? `وزارة ${POSTS[p.what].name} لوزير من ${BLOCS[p.bloc].name}` : `إقرار ${LAWS.find(l => l.id === p.what).name}`);
+const promiseText = p => (p.kind === 'post' ? `وزارة ${POSTS[p.what].name} لوزير من ${BLOCS[p.bloc].of}` : `إقرار ${LAWS.find(l => l.id === p.what).name}`);
 
 /** Political matters that need attention, shown above the desk. */
 function notices() {
@@ -163,10 +167,10 @@ ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k =>
 <div class="three">${each(POSTS, (k, p) => { const m = s.ministers[k]; return `<section class="card"><h2>${p.name}</h2><p class="soft">${p.does}</p>
 <div class="row sp"><span>الميزانية <span class="soft">${num(s.budget[k] * p.cost, 1)} مليار</span></span>${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>
 <h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}
-<div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}</div>
+<div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}</div>
 <details><summary>استبدال الوزير</summary><div class="stackd" style="margin-top:10px">${s.pool[k].map((c, i) => `<div><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)} · ${blocTag(c.bloc)}</p>${action('appoint', 'تعيين', `${k}:${i}`)}</div>`).join('')}</div></details></section>`; })}</div>
 <div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${line('فوائد الدين', -f.interest)}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
-<section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.DEBT_LIMIT} مليار)، %`, s.debt / 2, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${action('borrow', 'اقتراض 10')}${action('repay', 'سداد')}</div></section></div>`;
+<section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
 
 const FATE = { good: ['نهاية سعيدة', 'up'], mixed: ['نهاية هادئة', 'soft'], bad: ['نهاية حزينة', 'down'] };
@@ -187,7 +191,7 @@ function lifeCard(c) {
   const f = FATE[life.end];
   return `<section class="card life"><div class="row">${face(c.id)}<div><h3>${c.name}</h3><p class="soft">${c.role}</p></div></div>
 <p>${life.asked !== null && !s.over ? 'رسالة مفتوحة تنتظر ردك في الأعلى.' : latest ? esc(latest.text) : 'لم تصلك رسالة بعد.'}</p><p class="soft">${latest ? date(latest.month) : ''}${f ? ` · <b class="${f[1]}">${f[0]}</b>` : ''}</p>
-${told.length > 1 || life.log.some(x => x.you) ? `<details><summary>القصة كاملة</summary><ol>${life.log.map(x => `<li class="${x.text ? '' : 'you'}">${x.text ? esc(x.text) : x.you ? `ردّك: ${esc(x.you)}` : 'لم ترد على الرسالة.'}<span class="soft">${date(x.month)}</span></li>`).join('')}</ol></details>` : ''}</section>`;
+${told.length > 1 || life.log.some(x => x.you) ? `<details><summary>القصة كاملة</summary><ol>${life.log.map(x => `<li class="${x.text ? '' : 'you'}">${x.text ? esc(x.text) : x.you ? `ردّك: ${esc(x.you)}` : 'لم ترد على الرسالة.'}<span class="soft">${date(x.month)}</span></li>`).join('')}</ol></details>` : ''}${s.over || G.cannotTalk(s, c.id) ? '' : `<div>${btn('contact', c.id, 'تحدث معه'.replace('معه', ['salma', 'noura', 'maha', 'joud'].includes(c.id) ? 'معها' : 'معه'))}</div>`}</section>`;
 }
 const lives = () => `<div class="lives">${CITIZENS.map(lifeCard).join('')}</div>`;
 
@@ -196,6 +200,69 @@ function people() {
   return `${open.length ? `<section class="stackd"><h2>رسائل تنتظر ردك</h2><div class="letters">${open.map(letter).join('')}</div></section>` : ''}
 <section class="stackd"><h2>حياتهم في عهدك</h2><p class="soft">ثمانية مواطنين تتغير حياتهم بسياساتك وبردودك عليهم.</p>${lives()}</section>
 <section class="card"><h2>رضا الفئات</h2><div class="groups">${each(GROUPS, (k, g) => `<div>${bar(g.name, s.groups[k], { prev: s.prev?.groups[k] })}<p class="soft">يريدون: ${g.wants}</p></div>`)}</div><div>${action('speech', 'خطاب إلى الشعب')}</div></section>`;
+}
+
+// ---------- Conversations ----------
+
+const nameOf = id => (id in POSTS ? s.ministers[id].name : id in GROUPS ? `مجلس ${GROUPS[id].of}` : who(id).name);
+const roleOf = id => (id in POSTS ? `وزارة ${POSTS[id].name}` : id in GROUPS ? 'مجلس مفتوح مع من يمثلهم' : who(id).role);
+
+function thread() {
+  const id = contact, list = s.chats[id] ?? [], gone = G.cannotTalk(s, id), busy = waitingFor === id;
+  const minister = id in POSTS, held = minister && G.cannotOrder(s, id);
+  const quick = minister ? T.ordersOf(s, id).map(o => o.title) : ['ما الذي يضايقك هذه الأيام؟', 'ماذا تطلبون مني؟', 'كيف أثرت قراراتي عليكم؟'];
+  return `<section class="card chat"><div class="row">${FACES[id] ? face(id) : ''}<div><h2>${esc(nameOf(id))}</h2><p class="soft">${roleOf(id)}</p></div></div>
+<div class="thread" id="thread" tabindex="0" aria-label="المحادثة">${list.length ? list.map(m => `<div class="say ${m.me ? 'me' : ''}"><p>${esc(m.text)}</p>${(m.notes ?? []).map(n => `<b class="note">${esc(n)}</b>`).join('')}</div>`).join('') : `<p class="soft">${minister ? 'اكتب أمرك بكلماتك. كل أمر نافذ، وتكلفته تُخصم من الخزينة.' : 'اسأل واسمع. ما تسمعه من مطالب يُحفظ أسفل الصفحة.'}</p>`}${busy ? '<div class="say"><p class="soft">يكتب الآن…</p></div>' : ''}</div>
+${fault ? `<p class="down">${esc(fault)}</p>` : ''}
+${gone ? `<p class="soft">${gone}.</p>` : `<label for="box">${minister ? 'أمرك أو سؤالك' : 'رسالتك'}<textarea id="box" rows="2" maxlength="500" placeholder="${minister ? 'مثال: ارفع ميزانية وزارتك إلى 8، وابنِ مستشفى في كل مدينة' : 'مثال: كيف حال أسرتك؟ وما الذي ينقصكم؟'}">${esc(boxes[id] ?? '')}</textarea></label>
+<div class="row">${btn('send', '', busy ? 'بانتظار الرد' : 'إرسال', { cls: 'go', off: !!waitingFor })}${quick.map(q => btn('quick', q, q, { off: !!waitingFor })).join('')}</div>`}
+${held ? `<p class="soft">${held}. ما زال بإمكانك السؤال وتغيير الميزانية.</p>` : ''}
+<p class="soft">${simple || !claude ? 'الوضع المبسط: ردود جاهزة تفهم الكلمات الرئيسية.' : 'يكتب Claude الردود، وتُحسب من حصة حسابك.'}</p></section>`;
+}
+
+function talk() {
+  const people = (title, ids) => `<h3>${title}</h3><div class="chips">${ids.map(id => btn('contact', id, `${esc(nameOf(id))}<span class="soft">${id in POSTS ? POSTS[id].short : id in GROUPS ? num(s.groups[id], 0, '%') : ''}</span>`, { attr: `aria-pressed="${id === contact}"` })).join('')}</div>`;
+  return `<div class="talk"><section class="stackd contacts">${people('الوزراء', Object.keys(POSTS))}${people('المواطنون', CITIZENS.map(c => c.id))}${people('المجالس المفتوحة', Object.keys(GROUPS))}</section><div class="col">${thread()}
+<section class="card"><h2>مطالب الناس</h2>${s.demands.length ? `<ul>${s.demands.map(d => { const why = G.cannotOrder(s, d.post); return `<li><b>${esc(d.title)}</b><span class="soft">${esc(nameOf(d.who))} · الموعد ${date(d.due)}</span><span>${btn('demand', d.id, `إصدار أمر إلى وزارة ${POSTS[d.post].short}`, { off: !!why || !!waitingFor })}</span>${why ? `<span class="soft">${why}</span>` : ''}</li>`; }).join('')}</ul>` : '<p class="soft">لا مطالب مفتوحة. تحدث مع الناس لتسمع منهم.</p>'}</section>
+<section class="card"><h2>أوامر نافذة</h2><p class="soft">يستمر أثر الأمر سنة، ولكل وزارة أمران على الأكثر.</p>${s.decrees.length ? `<ul>${s.decrees.map(d => `<li><b>${esc(d.title)}</b><span class="soft">وزارة ${POSTS[d.post].short} · ${date(d.month)} · ${d.cost >= 0 ? 'التكلفة' : 'العائد'} ${num(Math.abs(d.cost))} مليار</span><span class="fx">${effects({ fx: d.fx })}</span><span>${btn('revoke', d.id, 'إلغاء الأمر')}</span></li>`).join('')}</ul>` : '<p class="soft">لم تصدر أوامر بعد.</p>'}</section></div></div>`;
+}
+
+const OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
+const FAULTS = { rate_limited: 'وصلت إلى حد الاستخدام الآن. انتظر قليلًا ثم أعد الإرسال.', session_expired: 'انتهت جلستك. سجّل الدخول من جديد ثم أعد الإرسال.', refused: 'لم يُقبل نص هذه الرسالة. غيّر صياغتها.' };
+
+/** Asks Claude, or the ready-made voice where Claude is not available. Throws a message for the player. */
+async function answer(state, id, message) {
+  const minister = id in POSTS;
+  const offline = () => (minister ? T.offlineMinister(state, id, message) : T.offlinePerson(state, id));
+  if (simple || !claude) return offline();
+  try {
+    const raw = await claude.json(minister ? T.ministerPrompt(state, id, message) : T.personPrompt(state, id, message), { cache: false });
+    const out = minister ? T.readMinister(raw) : T.readPerson(raw);
+    if (out) return out;
+  } catch (e) {
+    if (OFF.includes(e?.code)) { simple = true; return offline(); }
+    throw new Error(FAULTS[e?.code] ?? 'تعذر وصول الرد. أعد الإرسال.');
+  }
+  throw new Error('لم يصل الرد كاملًا. أعد الإرسال.');
+}
+
+async function send(id, message, demand) {
+  const words = message.trim().slice(0, 500);
+  if (!words || waitingFor || G.cannotTalk(s, id)) return;
+  const before = s, now = era;
+  s = G.say(s, id, true, words); boxes[id] = ''; waitingFor = id; fault = '';
+  render(); save();
+  let out = null, failed = '';
+  try { out = await answer(before, id, words); } catch (e) { failed = e.message; }
+  if (now !== era) return; // another game was started meanwhile
+  waitingFor = null;
+  if (out && !s.over) {
+    if (id in POSTS) s = T.applyMinister(s, id, out, demand).state; else s = T.applyPerson(s, id, out);
+  } else if (failed && s.chats[id]?.at(-1)?.me) { // take the message back so it can be sent again
+    s = { ...s, chats: { ...s.chats, [id]: s.chats[id].slice(0, -1) } };
+    boxes[id] ||= words; fault = failed;
+  }
+  render(); save();
 }
 
 function army() {
@@ -208,7 +275,7 @@ function army() {
 
 function researchPage() {
   const branches = [...new Set(TECHS.map(t => t.branch))];
-  return `<p class="soft">النقاط تأتي من وزارة التعليم: ميزانية أكبر ومستوى تعليم أعلى يعنيان بحثًا أسرع. رصيدك ${num(s.points)} نقطة.</p><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${branches.map(b => `<section class="card"><h2>${b}</h2>${TECHS.filter(t => t.branch === b).map(t => {
+  return `<p class="soft">النقاط تأتي من وزارة التعليم: ميزانية أكبر ومستوى تعليم أعلى يعنيان بحثًا أسرع. رصيدك ${num(s.points)} نقطة، واكتمل ${s.techs.length} من ${TECHS.length} بحثًا.</p><div>${action('fund', 'تمويل إضافي: 10 نقاط')}</div><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${branches.map(b => `<section class="card"><h2>${b}</h2>${TECHS.filter(t => t.branch === b).map(t => {
     const done = s.techs.includes(t.id), on = s.research === t.id, locked = t.needs && !s.techs.includes(t.needs);
     return `<div class="stackd"><div class="row sp"><div><h3>${t.name}</h3><p class="soft">${t.note} · ${t.cost} نقطة</p></div>${done ? '<b class="up">مكتمل</b>' : btn('research', t.id, on ? 'قيد البحث' : locked ? 'يحتاج البحث السابق' : 'بدء البحث', { off: on || locked })}</div>${on ? bar('التقدم', Math.min(100, (s.points / t.cost) * 100)) : ''}</div>`;
   }).join('')}</section>`).join('')}</div>`;
@@ -222,13 +289,15 @@ function ending() {
 
 const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, color: s.country.color, techs: s.techs });
 
+const badge = k => (k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : 0);
+
 function gameView() {
   const f = G.forecast(s), a = G.approval(s), r = G.coupRisk(s);
   const kpi = (n, v, warn) => `<div class="${warn ? 'warn' : ''}"><b>${v}</b><span>${n}</span></div>`;
   return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذا الحكم' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
-<div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > 130)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
-${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, k === 'people' && G.waiting(s).length ? `${n} <span class="badge">${G.waiting(s).length}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
-<div class="wrap page">${s.over ? ending() : { office, ministries, politics, people, army, research: researchPage }[tab]()}</div>
+<div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > G.debtLimit(s) * 0.65)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
+${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, badge(k) ? `${n} <span class="badge">${badge(k)}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
+<div class="wrap page">${s.over ? ending() : { office, ministries, talk, politics, people, army, research: researchPage }[tab]()}</div>
 ${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
 
@@ -249,20 +318,33 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 function render() {
   const f = document.activeElement?.closest?.('[data-a]');
   const sel = f && (f.dataset.f ? `[data-f="${f.dataset.f}"]` : `[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v)}"]`);
+  const box = document.activeElement?.id === 'box' && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
+  const strips = () => [...app.querySelectorAll('nav .wrap, .chips')], at = strips().map(x => x.scrollLeft);
   app.innerHTML = s ? gameView() : setupView();
   if (sel) app.querySelector(sel)?.focus({ preventScroll: true });
+  const field = document.getElementById('box');
+  if (box && field) { field.focus({ preventScroll: true }); field.setSelectionRange(...box); }
+  strips().forEach((x, i) => { x.scrollLeft = at[i] ?? 0; });
+  const log = document.getElementById('thread'); if (log) log.scrollTop = log.scrollHeight;
 }
 
 function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* storage blocked: play on without saving */ } }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
+function reset() { tab = 'office'; contact = 'economy'; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+
 const go = {
   tab: v => { tab = v; },
+  contact: v => { contact = v; fault = ''; const from = tab; tab = 'talk'; if (from !== 'talk') return 'chat'; },
+  send: () => { send(contact, boxes[contact] ?? ''); },
+  quick: v => { send(contact, v); },
+  demand: v => { const d = s.demands.find(x => x.id === +v); if (!d) return; contact = d.post; send(d.post, `نفّذ هذا المطلب: ${d.title}`, d.id); return 'chat'; },
+  revoke: v => { s = G.revoke(s, +v); toast('أُلغي الأمر'); },
   pick: v => { const [k, x] = v.split('|'); draft[k] = x; },
-  start: () => { s = G.newGame({ ...draft, seed: crypto.getRandomValues(new Int32Array(1))[0] }); tab = 'office'; scrollTo(0, 0); },
-  restart: () => { if (!sure) { sure = true; return 'keep'; } s = null; scrollTo(0, 0); },
-  fresh: () => { s = null; scrollTo(0, 0); },
+  start: () => { s = G.newGame({ ...draft, seed: crypto.getRandomValues(new Int32Array(1))[0] }); reset(); scrollTo(0, 0); },
+  restart: () => { if (!sure) { sure = true; return 'keep'; } s = null; reset(); scrollTo(0, 0); },
+  fresh: () => { s = null; reset(); scrollTo(0, 0); },
   choose: v => { s = G.choose(s, +v); if (s.over) return 'file'; toast('نُفّذ قرارك'); },
   reply: v => { const [id, i] = v.split('|'); s = G.reply(s, id, +i); toast(`وصل ردك إلى ${who(id).name}`); },
   budget: v => { const [k, n] = v.split('|'); s = G.setBudget(s, k, +n); },
@@ -285,15 +367,22 @@ app.addEventListener('click', e => {
   if (r !== 'keep') sure = false;
   render(); save();
   if (r === 'file') (document.getElementById('file') ?? app.querySelector('.file'))?.scrollIntoView({ block: 'center' });
+  if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
-app.addEventListener('input', e => { if (e.target.id in draft) draft[e.target.id] = e.target.value; });
+app.addEventListener('keydown', e => {
+  if (e.target.id === 'box' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(contact, e.target.value); }
+});
+app.addEventListener('input', e => { if (e.target.id === 'box') boxes[contact] = e.target.value; if (e.target.id in draft) draft[e.target.id] = e.target.value; });
 
 function boot(d) {
   s = G.loadSave(d?.s ?? load());
   if (d?.draft) draft = { ...draft, ...d.draft };
   if (d?.tab in TABS) tab = d.tab;
+  if (s && d?.contact && !G.cannotTalk(s, d.contact)) contact = d.contact;
+  if (d?.boxes) boxes = { ...d.boxes };
   render();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ s, tab, draft }));
+hot?.snapshot?.(() => ({ s, tab, draft, contact, boxes }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
+window.claude?.use?.('sample').then(ask => { claude = ask; if (s && tab === 'talk') render(); }).catch(() => { /* stays in the simple mode */ });

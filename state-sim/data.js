@@ -24,12 +24,13 @@ export const METRICS = {
   threat: { name: 'التهديد الحدودي', good: -1 },
 };
 
+// `of` is the name after a preposition or in a possessive.
 export const GROUPS = {
-  youth: { name: 'الشباب', weight: 28, wants: 'وظائف وتعليم جيد' },
-  workers: { name: 'العمال', weight: 30, wants: 'أسعار مستقرة وضرائب محتملة' },
-  business: { name: 'التجار', weight: 14, wants: 'ضرائب منخفضة وسوق نزيه' },
-  retirees: { name: 'المتقاعدون', weight: 18, wants: 'خدمات صحية وأسعار ثابتة' },
-  military: { name: 'العسكريون', weight: 10, wants: 'تمويل وتجهيز واحترام' },
+  youth: { name: 'الشباب', of: 'الشباب', weight: 28, wants: 'وظائف وتعليم جيد' },
+  workers: { name: 'العمال', of: 'العمال', weight: 30, wants: 'أسعار مستقرة وضرائب محتملة' },
+  business: { name: 'التجار', of: 'التجار', weight: 14, wants: 'ضرائب منخفضة وسوق نزيه' },
+  retirees: { name: 'المتقاعدون', of: 'المتقاعدين', weight: 18, wants: 'خدمات صحية وأسعار ثابتة' },
+  military: { name: 'العسكريون', of: 'العسكريين', weight: 10, wants: 'تمويل وتجهيز واحترام' },
 };
 
 export const GOVS = {
@@ -65,23 +66,42 @@ export const MODES = {
   open: { name: 'حكم مفتوح', note: 'احكم ما استطعت، وتقاعد متى شئت بتقييم لإرثك.' },
 };
 
-// `mods` shift the long-run level of a metric; `income` is added every month.
+// `mods` shift the long-run level of a metric; `income` is added every month; `credit` lifts the debt limit to a trillion.
 export const TECHS = [
   { id: 'grid', branch: 'الطاقة', name: 'شبكة كهرباء ذكية', cost: 20, note: 'خدمات +8', mods: { services: 8 } },
   { id: 'solar', branch: 'الطاقة', name: 'طاقة شمسية وطنية', cost: 50, needs: 'grid', note: 'دخل +4 شهريًا', mods: { inflation: -1 }, income: 4 },
+  { id: 'hydrogen', branch: 'الطاقة', name: 'تصدير الهيدروجين الأخضر', cost: 60, needs: 'solar', note: 'دخل +6، وحد الدين تريليون', mods: { economy: 3 }, income: 6, credit: true },
+  { id: 'nuclear', branch: 'الطاقة', name: 'مفاعل نووي سلمي', cost: 90, needs: 'hydrogen', note: 'خدمات +10، ودخل +5، وحد الدين تريليون', mods: { services: 10, inflation: -1 }, income: 5, credit: true },
+  { id: 'survey', branch: 'النفط والغاز', name: 'مسح زلزالي للحقول', cost: 20, note: 'دخل +2 شهريًا', mods: {}, income: 2 },
+  { id: 'refinery', branch: 'النفط والغاز', name: 'مصافٍ حديثة', cost: 45, needs: 'survey', note: 'دخل +5، وحد الدين تريليون', mods: { economy: 3 }, income: 5, credit: true },
+  { id: 'petro', branch: 'النفط والغاز', name: 'مجمع بتروكيماويات', cost: 75, needs: 'refinery', note: 'دخل +6، وبطالة أقل', mods: { unemployment: -1.5, economy: 4 }, income: 6 },
   { id: 'clinics', branch: 'الطب', name: 'عيادات رقمية', cost: 20, note: 'صحة +8، والأوبئة أندر', mods: { health: 8 } },
   { id: 'vaccine', branch: 'الطب', name: 'مصنع لقاحات', cost: 50, needs: 'clinics', note: 'صحة +8، ودخل +2', mods: { health: 8 }, income: 2 },
+  { id: 'genome', branch: 'الطب', name: 'مشروع الجينوم الوطني', cost: 80, needs: 'vaccine', note: 'صحة +10، والمتقاعدون +6', mods: { health: 10, retirees: 6 } },
   { id: 'radar', branch: 'الدفاع', name: 'رادارات حدودية', cost: 25, note: 'أمن +6، وتهديد أقل', mods: { security: 6, threat: -12 } },
   { id: 'drones', branch: 'الدفاع', name: 'مسيّرات محلية', cost: 55, needs: 'radar', note: 'جيش +14', mods: { army: 14 } },
+  { id: 'dome', branch: 'الدفاع', name: 'منظومة دفاع جوي', cost: 85, needs: 'drones', note: 'تهديد أقل بـ15، والعسكريون +6', mods: { threat: -15, military: 6, security: 4 } },
   { id: 'factories', branch: 'الصناعة', name: 'مدن صناعية', cost: 25, note: 'بطالة أقل بـ3 نقاط', mods: { unemployment: -3, economy: 3 } },
   { id: 'exports', branch: 'الصناعة', name: 'صادرات تقنية', cost: 60, needs: 'factories', note: 'اقتصاد +10', mods: { economy: 10 } },
+  { id: 'chips', branch: 'الصناعة', name: 'مصنع أشباه موصلات', cost: 90, needs: 'exports', note: 'اقتصاد +8، ودخل +5', mods: { economy: 8, business: 5 }, income: 5 },
+  { id: 'tablets', branch: 'التعليم والذكاء الاصطناعي', name: 'فصول رقمية', cost: 20, note: 'تعليم +6', mods: { education: 6 } },
+  { id: 'ailab', branch: 'التعليم والذكاء الاصطناعي', name: 'مركز ذكاء اصطناعي', cost: 50, needs: 'tablets', note: 'تعليم +5، واقتصاد +5', mods: { education: 5, economy: 5, youth: 3 } },
+  { id: 'smartgov', branch: 'التعليم والذكاء الاصطناعي', name: 'حكومة ذكية بلا أوراق', cost: 75, needs: 'ailab', note: 'فساد أقل بـ9، وخدمات +6', mods: { corruption: -9, services: 6 } },
+  { id: 'desal', branch: 'المياه والغذاء', name: 'محطات تحلية', cost: 25, note: 'خدمات +5، وصحة +4', mods: { services: 5, health: 4 } },
+  { id: 'farms', branch: 'المياه والغذاء', name: 'مزارع عمودية', cost: 45, needs: 'desal', note: 'تضخم أقل بنقطتين', mods: { inflation: -2, workers: 3 } },
+  { id: 'seeds', branch: 'المياه والغذاء', name: 'بنك بذور مقاومة للجفاف', cost: 70, needs: 'farms', note: 'دخل +3، والعمال +5', mods: { workers: 5, retirees: 3 }, income: 3 },
+  { id: 'metro', branch: 'النقل والفضاء', name: 'مترو العاصمة', cost: 30, note: 'خدمات +6، والشباب +4', mods: { services: 6, youth: 4 } },
+  { id: 'rail', branch: 'النقل والفضاء', name: 'قطار سريع بين المدن', cost: 55, needs: 'metro', note: 'اقتصاد +6، وبطالة أقل', mods: { economy: 6, unemployment: -1 } },
+  { id: 'satellite', branch: 'النقل والفضاء', name: 'قمر صناعي وطني', cost: 85, needs: 'rail', note: 'أمن +6، وثقة +5، والشباب +6', mods: { security: 6, trust: 5, youth: 6 } },
+  { id: 'forensics', branch: 'العدالة الرقمية', name: 'مختبر أدلة جنائية', cost: 25, note: 'أمن +6', mods: { security: 6 } },
+  { id: 'ledger', branch: 'العدالة الرقمية', name: 'سجل عقود مفتوح', cost: 50, needs: 'forensics', note: 'فساد أقل بـ8، وثقة +4', mods: { corruption: -8, trust: 4 } },
 ];
 
 // Parliament. A bloc's support for the president drifts with policy and its share of ministries.
 export const BLOCS = {
-  reform: { name: 'الإصلاحيون', seats: 38, color: '#1f8a8a', wants: 'إعلام حر ونزاهة وتعليم' },
-  guard: { name: 'المحافظون', seats: 34, color: '#8a5a2b', wants: 'أمن وجيش قوي وانضباط' },
-  market: { name: 'حزب السوق', seats: 28, color: '#7b4bb3', wants: 'ضرائب منخفضة واقتصاد مفتوح' },
+  reform: { name: 'الإصلاحيون', of: 'الإصلاحيين', seats: 38, color: '#1f8a8a', wants: 'إعلام حر ونزاهة وتعليم' },
+  guard: { name: 'المحافظون', of: 'المحافظين', seats: 34, color: '#8a5a2b', wants: 'أمن وجيش قوي وانضباط' },
+  market: { name: 'حزب السوق', of: 'حزب السوق', seats: 28, color: '#7b4bb3', wants: 'ضرائب منخفضة واقتصاد مفتوح' },
 };
 
 // `stance` is each bloc's bias; `mods` act on metrics and groups while the law stands; `ends` repeals another law.
@@ -452,7 +472,7 @@ export const CITIZENS = [
         { label: 'برنامج وطني للمعلمين المتقاعدين', fx: { treasury: -4, education: 3, retirees: 4 }, to: 'teacher' },
         { label: 'ارتح، فقد أديت واجبك', fx: {}, to: 'fade' } ] },
       teacher: { after: 3, text: 'في فصلي 22 طالبًا، أصغرهم في الأربعين. أمس كتبت أم محمد اسمها لأول مرة، وبكينا جميعًا.', end: 'good', fx: { education: 1, retirees: 2 } },
-      fade: { after: 3, text: 'هذه الرسالة من ابنته: والدي مرض ولم يعد يتكلم كثيرًا. يسأل أحيانًا إن كان الجرس قد رن.', end: 'bad', fx: { retirees: -2 } } } },
+      fade: { gone: true, after: 3, text: 'هذه الرسالة من ابنته: والدي مرض ولم يعد يتكلم كثيرًا. يسأل أحيانًا إن كان الجرس قد رن.', end: 'bad', fx: { retirees: -2 } } } },
 
   { id: 'maha', name: 'د. مها', role: 'طبيبة طوارئ', group: 'workers', feel: s => s.metrics.health + 6, first: 'shift', resume: 'shift',
     says: ['نعالج المرضى في الممرات منذ أسبوع.', 'ليلة عادية: 80 حالة وثلاثة أسرّة.', 'لأول مرة منذ سنوات تناولت غدائي جالسة.'],
@@ -488,7 +508,7 @@ export const CITIZENS = [
       grudge: { after: 5, if: s => s.groups.military >= 58, yes: 'silentman', no: 'joined' },
       hero: { after: 3, text: 'أُحيل ثلاثة ضباط إلى التقاعد. رُقّيت إلى رائد، ولا يعرف السبب إلا أنت وأنا.', end: 'good', fx: { military: 2 } },
       double: { after: 3, if: s => s.metrics.security >= 50, yes: 'hero', no: 'exposed' },
-      exposed: { text: 'هذه الرسالة من زوجته: وجدوا سيارته عند النهر. قالوا إنه حادث.', end: 'bad', fx: { military: -4 } },
+      exposed: { gone: true, text: 'هذه الرسالة من زوجته: وجدوا سيارته عند النهر. قالوا إنه حادث.', end: 'bad', fx: { military: -4 } },
       silentman: { after: 2, text: 'نُقلت إلى مستودع في الجنوب. عمل هادئ. أحيانًا يكون الهدوء عقوبة.', end: 'mixed' },
       joined: { text: 'لم أعد أكتب إليك لأطلب شيئًا. فقط اعلم أن الضباط يتحدثون، وأنني توقفت عن الاعتراض.', end: 'bad', fx: { military: -5, 'loyal:security': -5 } } } },
 
@@ -504,7 +524,7 @@ export const CITIZENS = [
       offended: { after: 1, text: 'نشرت عرضك للمنصب كاملًا على الصفحة الأولى. شكرًا على العنوان.', fx: { trust: -5 }, to: 'case' },
       case: { after: 4, if: s => s.metrics.trust >= 60 && s.metrics.corruption <= 26, yes: 'award', no: 'exile' },
       threat: { after: 4, if: s => s.laws.includes('emergency') || s.metrics.trust < 42, yes: 'arrest', no: 'award' },
-      arrest: { text: 'هذه الرسالة من أختها: أخذوا جود من بيتها الليلة. لم يقولوا إلى أين.', silent: 'exile', choices: [
+      arrest: { gone: true, text: 'هذه الرسالة من أختها: أخذوا جود من بيتها الليلة. لم يقولوا إلى أين.', silent: 'exile', choices: [
         { label: 'الإفراج عنها الليلة والاعتذار', fx: { influence: -2, trust: 5, 'loyal:security': -5 }, to: 'award' },
         { label: 'ترك الأمر للقضاء', fx: { trust: -3 }, to: 'exile' } ] },
       award: { after: 3, text: 'فزت بجائزة الصحافة العربية. قلت في الكلمة: في بلدي يمكنك أن تسأل. أرجو ألا تجعلني كاذبة.', end: 'good', fx: { trust: 3, youth: 2 } },
@@ -528,5 +548,57 @@ export const CITIZENS = [
         { label: 'توصية بتدريب بدل السجن', fx: { influence: -1, youth: 2, retirees: -2 }, to: 'shop' },
         { label: 'القضاء مستقل', fx: { trust: 1 }, to: 'lost' } ] },
       shop: { after: 4, text: 'فتحت ورشتي! وظّفت اثنين من شباب الحي. نعم، سألتهم عن الورقة، ثم مزقتها.', end: 'good', fx: { youth: 3, security: 2 } },
-      lost: { after: 2, text: 'هذه الرسالة من أمه: حكموا على بلال بسبع سنوات. كان يحتفظ برسالته الأولى إليك.', end: 'bad', fx: { youth: -3 } } } },
+      lost: { gone: true, after: 2, text: 'هذه الرسالة من أمه: حكموا على بلال بسبع سنوات. كان يحتفظ برسالته الأولى إليك.', end: 'bad', fx: { youth: -3 } } } },
+];
+
+// Ready-made orders. `words` matches normalised text (see norm in talk.js) when Claude is not available.
+// The engine decides the real price; `oil` orders exist only in oil countries.
+export const ORDERS = {
+  economy: [
+    { id: 'subsidy', title: 'دعم السلع الأساسية', words: 'دعم|سعر|اسعار|غلاء|خبز|تضخم', fx: { inflation: -2, workers: 4, retirees: 3 } },
+    { id: 'jobs', title: 'برنامج توظيف عاجل', words: 'توظيف|وظيف|وظائف|بطاله|عاطل|شغل', fx: { unemployment: -2, youth: 4, workers: 2 } },
+    { id: 'repair', title: 'إصلاح الكهرباء والطرق', words: 'كهرباء|طرق|شوارع|خدمات|ماء|مياه|اصلاح', fx: { services: 7 } },
+    { id: 'homes', title: 'بناء مساكن ميسرة', words: 'سكن|اسكان|مساكن|ايجار|بيوت|شقق', fx: { youth: 5, workers: 3, services: 2 } },
+    { id: 'pump', title: 'زيادة إنتاج النفط', oil: true, words: 'نفط|بترول|انتاج|غاز', fx: { 'bloc:reform': -6, trust: -5, services: -4, threat: 5 }, cost: -10 } ],
+  security: [
+    { id: 'patrol', title: 'دوريات في كل الأحياء', words: 'دوري|شرطه|جريمه|سرق|امن|احياء|عصاب', fx: { security: 7, youth: -1 } },
+    { id: 'border', title: 'تحصين الحدود', words: 'حدود|تحصين|تهديد|دفاع', fx: { threat: -8, army: 3 } },
+    { id: 'gear', title: 'تجهيز الجنود', words: 'جنود|جيش|عتاد|سلاح|تسليح|تجهيز|رواتب', fx: { military: 6, army: 4 } },
+    { id: 'talks', title: 'تهدئة مع الجيران', words: 'تهدئ|سلام|جيران|تفاوض|هدنه', fx: { threat: -7, military: -2, business: 2 } } ],
+  education: [
+    { id: 'teachers', title: 'توظيف معلمين جدد', words: 'معلم|مدرس|توظيف', fx: { education: 5, workers: 2 } },
+    { id: 'schools', title: 'ترميم المدارس', words: 'مدارس|مدرسه|ترميم|فصول', fx: { education: 5, retirees: 2 } },
+    { id: 'grants', title: 'منح جامعية', words: 'منح|جامع|طلاب|طالب|بعث', fx: { education: 3, youth: 6 } },
+    { id: 'skills', title: 'تدريب مهني مجاني', words: 'تدريب|مهني|حرف|مهن', fx: { unemployment: -1.5, youth: 3, education: 2 } } ],
+  health: [
+    { id: 'beds', title: 'زيادة أسرّة المستشفيات', words: 'سرير|اسره|مستشف|طوارئ|ازدحام', fx: { health: 7 } },
+    { id: 'drugs', title: 'توفير الأدوية مجانًا', words: 'دواء|ادويه|علاج|صيدل', fx: { health: 3, retirees: 6 } },
+    { id: 'vaccines', title: 'حملة تطعيم وطنية', words: 'تطعيم|لقاح|وباء|فيروس', fx: { health: 5, trust: 2 } },
+    { id: 'staff', title: 'رفع رواتب الأطباء والممرضين', words: 'طبيب|اطباء|ممرض|راتب|رواتب', fx: { health: 4, workers: 3 } } ],
+  justice: [
+    { id: 'hunt', title: 'ملاحقة الفاسدين', words: 'فساد|فاسد|رشو|اختلاس|سرق', fx: { corruption: -5, business: -2, trust: 2 } },
+    { id: 'courts', title: 'تسريع المحاكم', words: 'محاكم|محكمه|قضاء|قضايا|تسريع', fx: { corruption: -2, trust: 3, business: 3 } },
+    { id: 'pardon', title: 'عفو عن القضايا البسيطة', words: 'عفو|سجن|سجون|سجين|افراج|سجناء', fx: { youth: 5, security: -3, 'bloc:reform': 3 } },
+    { id: 'contracts', title: 'نشر عقود الحكومة', words: 'عقود|شفافي|نشر|كشف', fx: { corruption: -3, trust: 5, 'bloc:market': -3 } } ],
+  media: [
+    { id: 'numbers', title: 'نشر أرقام الدولة شهريًا', words: 'ارقام|نشر|شفافي|حقائق', fx: { trust: 6 } },
+    { id: 'free', title: 'رفع الرقابة عن الصحف', words: 'رقابه|حريه|صحف|صحاف|حجب', fx: { trust: 6, youth: 3, 'bloc:guard': -4 } },
+    { id: 'show', title: 'برنامج أسبوعي مع المواطنين', words: 'برنامج|تلفاز|مواطن|بث', fx: { trust: 3, workers: 2, retirees: 2 } },
+    { id: 'praise', title: 'حملة تلمع صورة الحكومة', words: 'حمله|دعايه|صوره|تلميع|انجاز', fx: { workers: 4, retirees: 4, trust: -4, 'bloc:reform': -3 } } ],
+};
+
+// What people complain about. `level` above 0 means it hurts; the worst one is voiced first.
+export const CONCERNS = [
+  { groups: ['youth', 'workers'], level: s => (s.metrics.unemployment - 9) * 5, say: 'نبحث عن عمل منذ شهور، وكل باب يقول: ليس الآن.', title: 'نريد وظائف حقيقية', post: 'economy', order: 'jobs' },
+  { groups: ['workers', 'retirees'], level: s => (s.metrics.inflation - 3) * 10, say: 'الأسعار تسبق رواتبنا كل أسبوع.', title: 'خفضوا أسعار السلع', post: 'economy', order: 'subsidy' },
+  { groups: ['retirees', 'workers'], level: s => 52 - s.metrics.health, say: 'ننتظر في المستشفى من الفجر، وقد نعود بلا علاج.', title: 'أسرّة أكثر في المستشفيات', post: 'health', order: 'beds' },
+  { groups: ['retirees'], level: s => 48 - s.metrics.health * 0.9, say: 'نصف المعاش يذهب إلى الصيدلية.', title: 'دواء بسعر نقدر عليه', post: 'health', order: 'drugs' },
+  { groups: ['youth'], level: s => 52 - s.metrics.education, say: 'ندرس من كتب أقدم منا، والجامعة لمن يملك المال.', title: 'منح لمن لا يستطيع الدفع', post: 'education', order: 'grants' },
+  { groups: ['workers', 'business', 'retirees'], level: s => 48 - s.metrics.services, say: 'الكهرباء تنقطع، والشارع كله حفر.', title: 'أصلحوا الكهرباء والطرق', post: 'economy', order: 'repair' },
+  { groups: ['business', 'retirees'], level: s => 50 - s.metrics.security, say: 'أغلق بابي قبل المغرب، والسرقات في حينا زادت.', title: 'دوريات في أحيائنا', post: 'security', order: 'patrol' },
+  { groups: ['business', 'youth'], level: s => s.metrics.corruption - 26, say: 'لا تتحرك معاملة بلا واسطة أو «هدية».', title: 'حاسبوا المرتشين', post: 'justice', order: 'hunt' },
+  { groups: ['youth', 'business'], level: s => 44 - s.metrics.trust, say: 'لا نعرف ما الذي يحدث في البلد إلا من الشائعات.', title: 'قولوا لنا الحقيقة بالأرقام', post: 'media', order: 'numbers' },
+  { groups: ['military'], level: s => 56 - s.groups.military, say: 'رجالي يحتاجون عتادًا ورواتب في موعدها.', title: 'عتاد ورواتب للجنود', post: 'security', order: 'gear' },
+  { groups: ['military'], level: s => s.metrics.threat - 38, say: 'الحدود طويلة، ونقاط الحراسة قليلة.', title: 'حصّنوا الحدود', post: 'security', order: 'border' },
+  { groups: ['youth'], level: () => 4, say: 'الإيجار يأكل الراتب، ومن يتزوج اليوم يحتاج معجزة.', title: 'مساكن نقدر عليها', post: 'economy', order: 'homes' },
 ];

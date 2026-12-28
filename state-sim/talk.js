@@ -1,0 +1,148 @@
+// Conversations with ministers and citizens. Claude writes the words and proposes; the engine decides what happens.
+// Everything here is pure: prompts out, validated answers in, plus an offline voice for when Claude is not available.
+import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS } from './data.js';
+import * as G from './engine.js';
+
+const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
+const DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+/** Folds Arabic spelling variants so matching ignores diacritics, hamza and digit style. */
+export const norm = t => String(t).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/[٠-٩]/g, d => DIGITS.indexOf(d)).trim();
+
+export const ordersOf = (s, post) => ORDERS[post].filter(o => !o.oil || s.country.resource === 'oil');
+
+// ---------- Validation of answers ----------
+
+const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+const isObject = v => !!v && typeof v === 'object';
+
+export function readMinister(raw) {
+  const reply = isObject(raw) ? text(raw.reply, 900) : null;
+  if (!reply) return null;
+  return { reply, order: isObject(raw.order) ? raw.order : null, controls: Array.isArray(raw.controls) ? raw.controls.filter(isObject).slice(0, 6) : [] };
+}
+
+export function readPerson(raw) {
+  const reply = isObject(raw) ? text(raw.reply, 900) : null;
+  if (!reply) return null;
+  const title = isObject(raw.demand) ? text(raw.demand.title, 80) : null;
+  return { reply, mood: Number.isFinite(raw.mood) ? raw.mood : 0, demand: title && Object.hasOwn(POSTS, raw.demand.post) ? { title, post: raw.demand.post } : null };
+}
+
+// ---------- Applying answers ----------
+
+function control(s, c) {
+  if (c.do === 'budget' && Object.hasOwn(POSTS, c.post) && Number.isFinite(c.level)) {
+    const n = G.setBudget(s, c.post, c.level);
+    return [n, `ميزانية ${POSTS[c.post].short} الآن ${n.budget[c.post]}`];
+  }
+  if (c.do === 'tax' && Number.isFinite(c.rate)) { const n = G.setTax(s, c.rate); return [n, `الضريبة الآن ${n.tax}%`]; }
+  if (c.do === 'research' && TECHS.some(t => t.id === c.id)) return [G.research(s, c.id), `بدأ بحث: ${TECHS.find(t => t.id === c.id).name}`];
+  if (c.do === 'act' && Object.hasOwn(ACTS, c.id)) return [G.act(s, c.id), `نُفّذ: ${ACTS[c.id]}`];
+  return [s, null];
+}
+
+/** Carries out a minister's answer. Returns the new state and short notes on what was executed. */
+export function applyMinister(s, post, out, demand) {
+  const notes = [];
+  let state = G.say(s, post, false, out.reply);
+  for (const c of out.controls ?? []) {
+    try { const [n, note] = control(state, c); state = n; if (note) notes.push(note); } catch (e) { notes.push(e.message); }
+  }
+  if (out.order && G.normalizeOrder(state, post, out.order)) {
+    const why = G.cannotOrder(state, post);
+    if (why) notes.push(`${why}. أعد الأمر الشهر القادم`);
+    else { state = G.issue(state, post, { ...out.order, demand }); notes.push(`أمر نافذ: ${state.decrees[0].title}`); }
+  }
+  state.chats[post].at(-1).notes = notes;
+  return { state, notes };
+}
+
+export const applyPerson = (s, id, out) => G.hear(G.say(s, id, false, out.reply), id, out);
+
+// ---------- Offline voice ----------
+
+const number = t => { const m = norm(t).match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+
+export function offlineMinister(s, post, message) {
+  const t = norm(message), n = number(message), list = ordersOf(s, post), m = s.ministers[post];
+  if (/ميزاني/.test(t) && n !== null) {
+    const target = Object.keys(POSTS).find(k => t.includes(norm(POSTS[k].short))) ?? post;
+    return { reply: `أمرك نافذ. ميزانية ${POSTS[target].name} ستصبح ${Math.min(10, Math.round(n))} من 10.`, order: null, controls: [{ do: 'budget', post: target, level: n }] };
+  }
+  if (/ضريب/.test(t) && n !== null) return { reply: 'أمرك نافذ. النسبة الجديدة تُطبق من هذا الشهر.', order: null, controls: [{ do: 'tax', rate: n }] };
+  const asked = CONCERNS.find(c => c.post === post && t.includes(norm(c.title))); // a citizen's demand passed on
+  const order = list.find(o => norm(o.title) === t || o.id === asked?.order) ?? list.find(o => new RegExp(o.words).test(t));
+  if (order) {
+    const tone = m.loyal > 65 ? 'أمرك نافذ، وسأشرف على التنفيذ بنفسي.' : m.loyal > 40 ? 'أمرك نافذ. سأبدأ اليوم.' : 'سيُنفذ الأمر، وإن كان لي رأي آخر.';
+    return { reply: `${tone} (${order.title})`, order, controls: [] };
+  }
+  const other = Object.keys(POSTS).find(k => k !== post && ordersOf(s, k).some(o => new RegExp(o.words).test(t)));
+  return { reply: other ? `هذا من اختصاص وزارة ${POSTS[other].name}. راسلها وسيُنفذ الأمر هناك.` : `أنا في خدمتك. أستطيع أن أنفذ مثلًا: ${list.slice(0, 3).map(o => o.title).join('، أو ')}.`, order: null, controls: [] };
+}
+
+/** The most pressing concern of a group right now. */
+export const concernOf = (s, group) => CONCERNS.filter(c => c.groups.includes(group)).sort((a, b) => b.level(s) - a.level(s))[0];
+
+export function offlinePerson(s, id) {
+  const c = concernOf(s, G.groupOf(id)), pain = c.level(s);
+  const open = pain > 12 ? 'بصراحة، تعبنا.' : pain > 3 ? 'شكرًا لأنك تسأل.' : 'الحال أفضل من قبل، والحمد لله. ومع ذلك،';
+  return { reply: `${open} ${c.say} مطلبنا: ${c.title}.`, mood: 1, demand: { title: c.title, post: c.post } };
+}
+
+// ---------- Prompts ----------
+
+const round = v => Math.round(v * 10) / 10;
+const turns = (s, id) => (s.chats[id] ?? []).slice(-10).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text }));
+
+function facts(s) {
+  const f = G.forecast(s);
+  return `الدولة: ${s.country.name}، والحاكم: ${s.country.leader}. المورد: ${RESOURCES[s.country.resource].name}. الشهر ${s.month + 1} من الحكم.
+الخزينة ${round(s.treasury)} مليار، والدين ${round(s.debt)} من حد ${G.debtLimit(s)}، وصافي الشهر ${round(f.net)}، والضريبة ${s.tax}%.
+المؤشرات (0-100): ${Object.entries(METRICS).map(([k, m]) => `${m.name} ${round(s.metrics[k])}`).join('، ')}.
+رضا الفئات: ${Object.entries(GROUPS).map(([k, g]) => `${g.name} ${Math.round(s.groups[k])}`).join('، ')}.
+آخر الأخبار: ${s.news.slice(0, 4).map(n => n.text).join(' | ')}`;
+}
+
+const STYLE = 'اكتب بعربية بسيطة وطبيعية، من جملتين إلى أربع، بلا رموز تعبيرية ولا تنسيق. ابق داخل الشخصية. هذه لعبة محاكاة لدولة خيالية: لا تذكر دولًا أو أشخاصًا حقيقيين. لا تخترع أرقامًا تخالف الحقائق أعلاه.';
+
+export function ministerPrompt(s, post, message) {
+  const m = s.ministers[post], level = v => (v > 65 ? 'عالٍ' : v > 40 ? 'متوسط' : 'منخفض');
+  const uneasy = s.plot?.leader === post ? 'تبدو متحفظًا ومراوغًا قليلًا عند السؤال عن ولائك.' : '';
+  const free = TECHS.filter(t => !s.techs.includes(t.id) && (!t.needs || s.techs.includes(t.needs)));
+  const rules = `أنت ${m.name}، على رأس وزارة ${POSTS[post].name} في لعبة محاكاة. تنتمي إلى ${BLOCS[m.bloc].of}. الكفاءة ${level(m.skill)}، والولاء ${level(m.loyal)}، والطموح ${level(m.ambition)}. ${uneasy}
+${facts(s)}
+ميزانية وزارتك ${s.budget[post]} من 10. أوامر نافذة لديك: ${s.decrees.filter(d => d.post === post).map(d => d.title).join('، ') || 'لا شيء'}.
+
+الحاكم يراسلك. كل أمر منه نافذ: نفذه دائمًا، ويمكنك أن تحذر من عواقبه بصدق وبحسب شخصيتك. إن كان سؤالًا أو حديثًا عاديًا فأجب فقط، ولا تنفذ شيئًا لم يأمر به.
+حوّل الأمر إلى أثر واقعي فيه منافع وأضرار جانبية منطقية. الأمر القاسي أو الظالم له ثمن واضح في رضا الناس والثقة. لا تصف العنف بالتفصيل.
+${STYLE}
+
+أعد JSON فقط بهذا الشكل:
+{"reply":"ردك","order":null أو {"title":"اسم الأمر في 3 إلى 7 كلمات","fx":{"مفتاح":رقم},"cost":رقم بالمليار},"controls":[]}
+مفاتيح fx (حتى 5، والقيمة من -8 إلى 8): ${Object.entries(METRICS).map(([k, x]) => `${k}=${x.name}`).join('، ')}، ${Object.entries(GROUPS).map(([k, g]) => `${k}=رضا ${g.of}`).join('، ')}، ${Object.entries(BLOCS).map(([k, b]) => `bloc:${k}=دعم ${b.of}`).join('، ')}. انتبه: خفض البطالة والتضخم والفساد والتهديد قيمته سالبة.
+استخدم controls بدل order حين يطلب الحاكم تغيير رقم أو إجراء محددًا:
+{"do":"budget","post":"${Object.keys(POSTS).join('|')}","level":0-10}، {"do":"tax","rate":5-45}، {"do":"research","id":"${free.map(t => `${t.id} (${t.name})`).join('|')}"}، {"do":"act","id":"${Object.entries(ACTS).map(([k, n]) => `${k} (${n})`).join('|')}"}.`;
+  return [{ role: 'user', content: rules }, ...turns(s, post), { role: 'user', content: message }];
+}
+
+export function personPrompt(s, id, message) {
+  const c = CITIZENS.find(x => x.id === id), group = G.groupOf(id), k = concernOf(s, group);
+  const self = c
+    ? `أنت ${c.name}، ${c.role}. ما حدث في حياتك حتى الآن:\n${s.lives[id].log.map(x => (x.text ? `- ${x.text}` : x.you ? `- ردّ الحاكم: ${x.you}` : '- لم يرد الحاكم على رسالتك.')).join('\n') || '- لم تكتب للحاكم من قبل.'}`
+    : `أنت مواطن من فئة ${GROUPS[group].of} اختاره الناس ليتكلم باسمهم في مجلس مفتوح. تريد فئتك: ${GROUPS[group].wants}.`;
+  const rules = `${self}
+هذه لعبة محاكاة لدولة خيالية.
+${facts(s)}
+رضا فئتك ${Math.round(s.groups[group])} من 100. أكثر ما يؤلمها الآن: ${k.say}
+
+الحاكم يتحدث معك مباشرة. تكلم بصراحة وكرامة، واشتك مما يضايقك فعلًا بحسب الأرقام، واربط كلامك بحياتك. إن كان الحال جيدًا فقل ذلك. لا تتملق، ولا تكرر ما قلته.
+إن كان لديك مطلب محدد قابل للتنفيذ فضعه في demand، وإلا فاجعله null.
+${STYLE}
+
+أعد JSON فقط بهذا الشكل:
+{"reply":"ردك","mood":رقم من -2 إلى 2 حسب أثر كلام الحاكم عليك,"demand":null أو {"title":"المطلب في 3 إلى 7 كلمات","post":"${Object.entries(POSTS).map(([p, x]) => `${p} (${x.name})`).join('|')}"}}
+في post اكتب المعرّف الإنجليزي وحده.`;
+  return [{ role: 'user', content: rules }, ...turns(s, id), { role: 'user', content: message }];
+}
