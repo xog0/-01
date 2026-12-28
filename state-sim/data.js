@@ -119,7 +119,10 @@ export const LAWS = [
 export const NAMES = ['سامي الدرعي', 'هالة منصور', 'فيصل العوني', 'ريم الكاتب', 'خالد نصار', 'منى الشامخ', 'طارق بدران', 'لمى الراوي',
   'ياسر الحكيم', 'نادية صبري', 'ماجد الوادي', 'عبير زيدان', 'زياد الخطيب', 'سارة العلي', 'بدر السالم', 'جميلة حداد', 'أنس المرزوق', 'دلال فارس',
   'عمار الصالحي', 'رنا الأيوبي', 'حمد الزهراني', 'سوسن الجابر', 'وليد عثمان', 'هند الموسى', 'كريم الشافعي', 'أمل الدوسري', 'نبيل رشدي',
-  'غادة السعدي', 'صالح المطيري', 'ليلى عمران', 'راكان الحربي', 'شيماء توفيق', 'عادل الفارسي', 'بسمة الهاشمي'];
+  'غادة السعدي', 'صالح المطيري', 'ليلى عمران', 'راكان الحربي', 'شيماء توفيق', 'عادل الفارسي', 'بسمة الهاشمي',
+  'حسان الجندي', 'رغد البلوشي', 'مازن الطائي', 'نوف القحطاني', 'إياد الشهري', 'تهاني الغامدي', 'سعد البنا', 'ميساء الخوري', 'رامي عبود', 'جواهر العتيبي',
+  'هاشم الموصلي', 'ندى الأنصاري', 'غسان درويش', 'لطيفة الكواري', 'بشار الحلبي', 'مريم التميمي', 'عصام النجار', 'شهد الرفاعي', 'مشعل العنزي', 'سمر قاسم',
+  'نزار البغدادي', 'أروى الحسني', 'جمال زكي', 'وفاء المصري', 'فارس الغانم', 'دانة السويدي'];
 
 // fx keys: a metric, a group, treasury | debt | influence, bloc:<bloc>, or loyal:<post> (@ = minister in the event).
 // `next` queues a follow-up event. `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition,
@@ -714,3 +717,53 @@ export const PLANS = {
   balanced: { name: 'متوازنة', rate: 0.007, swing: 0.015, note: 'نحو 9% سنويًا، مع تقلب بسيط' },
   bold: { name: 'جريئة', rate: 0.011, swing: 0.055, note: 'نحو 14% سنويًا، وقد تخسر أشهرًا' },
 };
+
+// ---------- Officials and missions ----------
+// `mods` of a domain apply to posts the player invents.
+export const DOMAINS = {
+  diplomacy: { name: 'الدبلوماسية', mods: { threat: -2 } },
+  security: { name: 'الأمن والجيش', mods: { security: 1.5 } },
+  economy: { name: 'المال والأعمال', mods: { economy: 1 } },
+  justice: { name: 'الرقابة والقانون', mods: { corruption: -1.5 } },
+  media: { name: 'الإعلام', mods: { trust: 1.5 } },
+  health: { name: 'الصحة', mods: { health: 1.5 } },
+  education: { name: 'التعليم والعلوم', mods: { education: 1.5 } },
+  people: { name: 'شؤون الناس', mods: { workers: 1, retirees: 1 } },
+  politics: { name: 'السياسة الداخلية', mods: { business: 1, trust: 0.5 } },
+};
+
+export const OFFICES = [
+  { id: 'deputy', name: 'نائب الحاكم', domain: 'politics', mods: { trust: 2, business: 1 }, note: 'يخفف عنك ويصلح بين الأطراف' },
+  { id: 'envoy', name: 'المبعوث الخاص', domain: 'diplomacy', mods: { threat: -4 }, note: 'صوتك لدى الجيران' },
+  { id: 'advisor', name: 'مستشار الأمن القومي', domain: 'security', mods: { security: 3 }, note: 'عين على الداخل والحدود' },
+  { id: 'chief', name: 'رئيس الأركان', domain: 'security', mods: { army: 3, military: 3 }, note: 'يقود الجيش ويرفع معنوياته' },
+  { id: 'governor', name: 'محافظ البنك المركزي', domain: 'economy', mods: { inflation: -0.8, business: 1 }, note: 'يضبط الأسعار' },
+  { id: 'investor', name: 'رئيس هيئة الاستثمار', domain: 'economy', mods: { economy: 2, business: 2 }, note: 'يجذب الشركات' },
+  { id: 'auditor', name: 'رئيس ديوان الرقابة', domain: 'justice', mods: { corruption: -3 }, note: 'يفتش الوزارات كلها' },
+  { id: 'spokes', name: 'الناطق الرسمي', domain: 'media', mods: { trust: 3 }, note: 'يشرح قراراتك للناس' },
+  { id: 'youthchief', name: 'رئيس هيئة الشباب', domain: 'people', mods: { youth: 3 }, note: 'رياضة وفرص وبرامج' },
+  { id: 'scientist', name: 'كبير العلماء', domain: 'education', mods: { education: 2.5 }, note: 'يقود الجامعات والمختبرات' },
+  { id: 'surgeon', name: 'المدير العام للصحة', domain: 'health', mods: { health: 3 }, note: 'جاهزية المستشفيات' },
+];
+
+// `hard` is 1 to 3. `special` effects live in staff.js. `words` match normalised text when Claude is not available.
+export const MISSIONS = [
+  { id: 'peace', title: 'مفاوضة الجيران على السلام', domain: 'diplomacy', months: 3, cost: 6, hard: 2, fx: { threat: -18, military: -1 }, words: 'سلام|جيران|تفاوض|فاوض|هدنه|حدود' },
+  { id: 'summit', title: 'تنظيم قمة دولية في العاصمة', domain: 'diplomacy', months: 4, cost: 15, hard: 2, fx: { trust: 5, business: 6, threat: -6 }, words: 'قمه|مؤتمر دولي|دولي' },
+  { id: 'debts', title: 'التفاوض على تخفيف الديون', domain: 'diplomacy', months: 3, cost: 4, hard: 3, special: 'debts', fx: { trust: 1 }, words: 'دين|ديون|دائن' },
+  { id: 'intel', title: 'كشف المؤامرات داخل الدولة', domain: 'security', months: 2, cost: 5, hard: 2, special: 'hunt', fx: { security: 2 }, words: 'مؤامر|تجسس|استخبار|خون|ولاء' },
+  { id: 'frontier', title: 'تفقد الجبهات ورفع الجاهزية', domain: 'security', months: 2, cost: 7, hard: 1, fx: { military: 7, army: 5 }, words: 'جبه|جاهزي|جيش|جنود|عسكر' },
+  { id: 'cleanup', title: 'تطهير الأحياء من العصابات', domain: 'security', months: 3, cost: 8, hard: 2, fx: { security: 9, retirees: 3 }, words: 'عصاب|جريم|تهريب|احياء' },
+  { id: 'roadshow', title: 'جولة عالمية لجذب المستثمرين', domain: 'economy', months: 3, cost: 6, hard: 2, special: 'funds', fx: { business: 5 }, words: 'مستثمر|استثمار|جوله عالميه|شركات' },
+  { id: 'jobsdrive', title: 'حملة توظيف في كل المدن', domain: 'economy', months: 3, cost: 9, hard: 2, fx: { unemployment: -2.5, youth: 4 }, words: 'توظيف|وظايف|وظائف|بطال' },
+  { id: 'rush', title: 'تسريع المشاريع المتأخرة', domain: 'economy', months: 1, cost: 6, hard: 1, special: 'rush', fx: { business: 1 }, words: 'مشاريع|مشروع|تسريع|متاخر' },
+  { id: 'recover', title: 'استرداد الأموال المنهوبة', domain: 'justice', months: 4, cost: 5, hard: 3, special: 'recover', fx: { corruption: -4, trust: 3 }, words: 'منهوب|استرداد|اموال|مسروق' },
+  { id: 'inspect', title: 'تفتيش مفاجئ على الوزارات', domain: 'justice', months: 2, cost: 3, hard: 2, fx: { corruption: -7 }, words: 'تفتيش|رقاب|فساد|فاسد' },
+  { id: 'story', title: 'حملة وطنية لاستعادة ثقة الناس', domain: 'media', months: 2, cost: 5, hard: 1, fx: { trust: 8 }, words: 'ثقه|اعلام|حمله وطنيه|صوره' },
+  { id: 'clinicsrun', title: 'قوافل طبية إلى القرى', domain: 'health', months: 2, cost: 7, hard: 1, fx: { health: 8, retirees: 4 }, words: 'قوافل|طبي|قري|مستشف|صحه|علاج' },
+  { id: 'literacy', title: 'محو الأمية في سنة واحدة', domain: 'education', months: 5, cost: 9, hard: 2, fx: { education: 8, workers: 3 }, words: 'اميه|تعليم|مدارس|قراءه' },
+  { id: 'listen', title: 'جولة ميدانية لسماع شكاوى الناس', domain: 'people', months: 2, cost: 3, hard: 1, fx: { workers: 5, retirees: 5, trust: 2 }, words: 'شكاو|ميداني|سماع|ناس' },
+  { id: 'games', title: 'تنظيم بطولة رياضية كبرى', domain: 'people', months: 4, cost: 14, hard: 2, fx: { youth: 9, business: 3 }, words: 'رياض|بطوله|ملاعب|كاس' },
+  { id: 'reconcile', title: 'الإصلاح بين الوزراء المتخاصمين', domain: 'politics', months: 1, cost: 1, hard: 1, special: 'reconcile', fx: { trust: 1 }, words: 'اصلاح بين|مصالح|خلاف|متخاصم' },
+  { id: 'whip', title: 'حشد الدعم داخل البرلمان', domain: 'politics', months: 2, cost: 4, hard: 2, fx: { 'bloc:reform': 6, 'bloc:guard': 6, 'bloc:market': 6 }, words: 'برلمان|كتل|نواب|حشد' },
+];

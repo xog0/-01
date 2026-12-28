@@ -1,9 +1,10 @@
 // Conversations with ministers and citizens. Claude writes the words and proposes; the engine decides what happens.
 // Everything here is pure: prompts out, validated answers in, plus an offline voice for when Claude is not available.
-import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS, PROJECTS, MODELS, LEVIES } from './data.js';
+import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS, PROJECTS, MODELS, LEVIES, MISSIONS, DOMAINS } from './data.js';
 import * as G from './engine.js';
 import * as I from './invest.js';
 import * as R from './revenue.js';
+import * as S from './staff.js';
 
 const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
 const DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -22,7 +23,7 @@ const isObject = v => !!v && typeof v === 'object';
 export function readMinister(raw) {
   const reply = isObject(raw) ? text(raw.reply, 900) : null;
   if (!reply) return null;
-  return { reply, order: isObject(raw.order) ? raw.order : null, controls: Array.isArray(raw.controls) ? raw.controls.filter(isObject).slice(0, 6) : [] };
+  return { reply, mission: isObject(raw.mission) ? raw.mission : typeof raw.mission === 'string' ? raw.mission : null, order: isObject(raw.order) ? raw.order : null, controls: Array.isArray(raw.controls) ? raw.controls.filter(isObject).slice(0, 6) : [] };
 }
 
 export function readPerson(raw) {
@@ -51,6 +52,23 @@ function control(s, c) {
   return [s, null];
 }
 
+/** Starts the mission in an answer, if there is one, and notes what happened. */
+function sendOff(state, who, mission, notes) {
+  if (!mission) return state;
+  const why = S.cannotAssign(state, who, mission);
+  if (why) { notes.push(why); return state; }
+  const n = S.assign(state, who, mission), t = S.taskOf(n, who);
+  notes.push(`مهمة جارية: ${t.title}، وتنتهي بعد ${I.span(t.end - t.start)}`);
+  return n;
+}
+
+/** Carries out an official's answer: words, and a mission when one was given. */
+export function applyStaff(s, who, out) {
+  const notes = [], state = sendOff(G.say(s, who, false, out.reply), who, out.mission, notes);
+  state.chats[who].at(-1).notes = notes;
+  return state;
+}
+
 /** Carries out a minister's answer. Returns the new state and short notes on what was executed. */
 export function applyMinister(s, post, out, demand) {
   const notes = [];
@@ -63,6 +81,7 @@ export function applyMinister(s, post, out, demand) {
     if (why) notes.push(`${why}. أعد الأمر الشهر القادم`);
     else { state = G.issue(state, post, { ...out.order, demand }); notes.push(`أمر نافذ: ${state.decrees[0].title}`); }
   }
+  state = sendOff(state, post, out.mission, notes);
   state.chats[post].at(-1).notes = notes;
   return { state, notes };
 }
@@ -87,7 +106,24 @@ export function applyDealer(s, id, out) {
 
 const number = t => { const m = norm(t).match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
 
+/** Finds a ready mission in the player's words; the person's own field wins a tie. */
+function missionIn(s, who, message) {
+  const t = norm(message), field = S.fieldOf(s, who), hits = MISSIONS.filter(m => t.includes(norm(m.title)) || new RegExp(m.words).test(t));
+  return hits.find(m => t.includes(norm(m.title))) ?? hits.find(m => m.domain === field) ?? hits[0] ?? null;
+}
+
+export function offlineStaff(s, who, message) {
+  const p = S.personOf(s, who), m = missionIn(s, who, message);
+  if (m) return { reply: p.loyal > 55 ? `تشرفني ثقتك. سأبدأ فورًا: ${m.title}.` : `سأتولى الأمر: ${m.title}.`, mission: m.id };
+  const own = MISSIONS.filter(x => x.domain === p.domain).map(x => x.title);
+  return { reply: `أنا في خدمتك بصفتي ${p.title}. يمكنك أن توكلني مثلًا بـ: ${own.slice(0, 2).join('، أو ')}.`, mission: null };
+}
+
 export function offlineMinister(s, post, message) {
+  if (/مهم[هت]/.test(norm(message))) {
+    const job = missionIn(s, post, message);
+    if (job) return { reply: `سأتولى المهمة بنفسي: ${job.title}. وسيدير الوكيل عمل الوزارة حتى أعود.`, order: null, controls: [], mission: job.id };
+  }
   const t = norm(message), n = number(message), list = ordersOf(s, post), m = s.ministers[post];
   if (/ميزاني/.test(t) && n !== null) {
     const target = Object.keys(POSTS).find(k => t.includes(norm(POSTS[k].short))) ?? post;
@@ -130,6 +166,9 @@ export function offlinePerson(s, id) {
 
 // ---------- Prompts ----------
 
+const MISSION_SHAPE = `معرّف مهمة جاهزة إن طابقت الطلب: ${MISSIONS.map(m => `"${m.id}" (${m.title})`).join('، ')}. وإلا فكائن {"title":"اسم المهمة","domain":"${Object.entries(DOMAINS).map(([k, d]) => `${k} (${d.name})`).join('|')}","months":1-8,"cost":رقم,"fx":{"مفتاح":رقم من -8 إلى 8}}`;
+const fxKeys = () => `${Object.entries(METRICS).map(([k, x]) => `${k}=${x.name}`).join('، ')}، ${Object.entries(GROUPS).map(([k, g]) => `${k}=رضا ${g.of}`).join('، ')}، ${Object.entries(BLOCS).map(([k, b]) => `bloc:${k}=دعم ${b.of}`).join('، ')}. انتبه: خفض البطالة والتضخم والفساد والتهديد قيمته سالبة.`;
+
 const round = v => Math.round(v * 10) / 10;
 const turns = (s, id) => (s.chats[id] ?? []).slice(-10).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text }));
 
@@ -153,13 +192,15 @@ export function ministerPrompt(s, post, message) {
 ${facts(s)}
 ميزانية وزارتك ${s.budget[post]} من 10. أوامر نافذة لديك: ${s.decrees.filter(d => d.post === post).map(d => d.title).join('، ') || 'لا شيء'}.
 
+${S.taskOf(s, post) ? `أنت الآن في مهمة: ${S.taskOf(s, post).title}.` : ''}
 الحاكم يراسلك. كل أمر منه نافذ: نفذه دائمًا، ويمكنك أن تحذر من عواقبه بصدق وبحسب شخصيتك. إن كان سؤالًا أو حديثًا عاديًا فأجب فقط، ولا تنفذ شيئًا لم يأمر به.
 حوّل الأمر إلى أثر واقعي فيه منافع وأضرار جانبية منطقية. الأمر القاسي أو الظالم له ثمن واضح في رضا الناس والثقة. لا تصف العنف بالتفصيل.
 ${STYLE}
 
 أعد JSON فقط بهذا الشكل:
-{"reply":"ردك","order":null أو {"title":"اسم الأمر في 3 إلى 7 كلمات","fx":{"مفتاح":رقم},"cost":رقم بالمليار},"controls":[]}
-مفاتيح fx (حتى 5، والقيمة من -8 إلى 8): ${Object.entries(METRICS).map(([k, x]) => `${k}=${x.name}`).join('، ')}، ${Object.entries(GROUPS).map(([k, g]) => `${k}=رضا ${g.of}`).join('، ')}، ${Object.entries(BLOCS).map(([k, b]) => `bloc:${k}=دعم ${b.of}`).join('، ')}. انتبه: خفض البطالة والتضخم والفساد والتهديد قيمته سالبة.
+{"reply":"ردك","order":null أو {"title":"اسم الأمر في 3 إلى 7 كلمات","fx":{"مفتاح":رقم},"cost":رقم بالمليار},"controls":[],"mission":null}
+إن أوكلك بمهمة تستغرق وقتًا (جولة أو تفاوض أو تحقيق مثلًا) فضعها في mission بدل order: ${MISSION_SHAPE}
+مفاتيح fx (حتى 5، والقيمة من -8 إلى 8): ${fxKeys()}
 استخدم controls بدل order حين يطلب الحاكم تغيير رقم أو إجراء محددًا:
 {"do":"budget","post":"${Object.keys(POSTS).join('|')}","level":0-10}، {"do":"tax","rate":5-45}، {"do":"levy","id":"${LEVIES.filter(l => !R.cannotLevy(s, l.id)).map(l => `${l.id} (${l.name})`).join('|')}","level":0-3}، {"do":"research","id":"${free.map(t => `${t.id} (${t.name})`).join('|')}"}، {"do":"act","id":"${Object.entries(ACTS).map(([k, n]) => `${k} (${n})`).join('|')}"}.`;
   return [{ role: 'user', content: rules }, ...turns(s, post), { role: 'user', content: message }];
@@ -200,4 +241,19 @@ ${STYLE}
 {"reply":"ردك","ask":null أو {"price":السعر الذي طلبه الحاكم بالمليار,"months":المدة التي طلبها,"share":نقاط مئوية إضافية طلبها لحصة الدولة,"hiring":true}}
 ضع في ask ما طلبه الحاكم فقط واحذف الباقي. إن طلب خصمًا بنسبة فاحسب السعر الناتج، وإن طلب سعرًا أقل بلا رقم فضع ${Math.round(b.price * 0.88)}، وإن طلب السرعة بلا رقم فضع ${Math.max(1, b.months - 2)}. إن لم يطلب شيئًا فاجعل ask تساوي null.`;
   return [{ role: 'user', content: rules }, ...turns(s, id), { role: 'user', content: message }];
+}
+
+export function staffPrompt(s, who, message) {
+  const p = S.personOf(s, who), task = S.taskOf(s, who), level = v => (v > 65 ? 'عالٍ' : v > 40 ? 'متوسط' : 'منخفض');
+  const rules = `أنت ${p.name}، ومنصبك: ${p.title} (${DOMAINS[p.domain].name})، في لعبة محاكاة لدولة خيالية. الكفاءة ${level(p.skill)}، والولاء ${level(p.loyal)}، والطموح ${level(p.ambition)}.
+${facts(s)}
+${task ? `أنت الآن في مهمة: ${task.title}، وبقي ${I.span(Math.max(1, task.end - s.month))}.` : 'لا مهمة لديك الآن.'} نتائج سابقة: ${s.results.filter(r => r.name === p.name).map(r => `${r.title} (${{ win: 'نجاح', part: 'نجاح جزئي', fail: 'فشل' }[r.grade]})`).join('، ') || 'لا شيء'}.
+
+الحاكم الذي عيّنك يراسلك. إن أوكلك بمهمة فاقبلها دائمًا وقل كيف ستنفذها، وحذر من مخاطرها بصدق. لا تعد بنتيجة مؤكدة. إن كان سؤالًا فأجب أو انصح بحسب مجالك، ولا تبدأ مهمة لم يطلبها.
+${STYLE}
+
+أعد JSON فقط بهذا الشكل: {"reply":"ردك","mission":null}
+وعند التوكيل تكون mission: ${MISSION_SHAPE}
+مفاتيح fx (حتى 5): ${fxKeys()}`;
+  return [{ role: 'user', content: rules }, ...turns(s, who), { role: 'user', content: message }];
 }

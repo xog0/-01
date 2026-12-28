@@ -1,13 +1,14 @@
 import * as G from './engine.js';
-import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS, PROJECTS, FIELDS, MODELS, LEVIES, FIRMS, POLICIES, PLANS } from './data.js';
+import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS, PROJECTS, FIELDS, MODELS, LEVIES, FIRMS, POLICIES, PLANS, OFFICES, MISSIONS, DOMAINS } from './data.js';
 import { scene } from './scene.js';
 import * as T from './talk.js';
 import * as I from './invest.js';
 import * as R from './revenue.js';
+import * as S from './staff.js';
 
 const KEY = 'state-sim-save';
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', ministries: 'الوزارات', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', ministries: 'الوزارات', staff: 'الفريق والمهام', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
   bankrupt: ['أفلست الدولة', 'تجاوز الدين الحد الذي يقبله أي مقرض، وتولى الدائنون إدارة الخزينة.'],
@@ -34,8 +35,9 @@ let s = null, tab = 'office', sure = false, timer = 0;
 // Conversations: who is open, unsent text per contact, who is being waited for, last failure.
 let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
 let desk = 'revenue'; // which half of the investment tab is open
+let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
-let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs' };
+let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', post: '', domain: 'diplomacy' };
 
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const each = (o, f) => Object.entries(o).map(([k, v]) => f(k, v)).join('');
@@ -163,16 +165,15 @@ function ministries() {
   const f = G.forecast(s), line = (n, v) => `<dt>${n}</dt><dd>${signed(v, 1)}</dd>`;
   const stepper = (a, k, v, unit, name, lo, hi) => `<div class="step">${btn(a, `${k}|${v - 1}`, '−', { off: v <= lo, attr: `aria-label="خفض ${name}" data-f="${a}${k}-"` })}<b>${num(v, 0, unit)}</b>${btn(a, `${k}|${v + 1}`, '+', { off: v >= hi, attr: `aria-label="رفع ${name}" data-f="${a}${k}+"` })}</div>`;
   const ally = G.alliance(s);
-  const trait = m => (m.ambition > 70 ? 'طموح عالٍ' : m.ambition > 45 ? 'طموح متوسط' : 'طموح منخفض');
   const honesty = m => (m.known ? `النزاهة ${m.honest}` : 'النزاهة غير معروفة');
   return `${s.feud ? `<p class="card"><b class="down">خلاف سياسي:</b> ${esc(s.ministers[s.feud[0]].name)} و${esc(s.ministers[s.feud[1]].name)} يعطلان بعضهما، وعمل الوزارتين أضعف بالربع. <span class="row">${action('reconcile', 'مصالحة')}${s.feud.map(k => action('side', `الانحياز إلى ${esc(s.ministers[k].name)}`, k)).join('')}</span></p>` : ''}
 ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k => esc(s.ministers[k].name)).join(' و')} ولاؤهم منخفض، وهذا يرفع خطر الانقلاب.</p>` : ''}
 <div class="three">${each(POSTS, (k, p) => { const m = s.ministers[k]; return `<section class="card"><h2>${p.name}</h2><p class="soft">${p.does}</p>
 <div class="row sp"><span>الميزانية <span class="soft">${num(s.budget[k] * p.cost, 1)} مليار</span></span>${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>
 <h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}
-<div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}</div>
+<div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}${btn('agent', k, S.taskOf(s, k) ? 'في مهمة' : 'توكيل مهمة')}</div>
 <details><summary>استبدال الوزير</summary><div class="stackd" style="margin-top:10px">${s.pool[k].map((c, i) => `<div><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)} · ${blocTag(c.bloc)}</p>${action('appoint', 'تعيين', `${k}:${i}`)}</div>`).join('')}</div></details></section>`; })}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
 
@@ -207,17 +208,18 @@ function people() {
 
 // ---------- Conversations ----------
 
-const nameOf = id => (T.bidFor(s, id) ? I.companyOf(T.bidFor(s, id).company).boss : id in POSTS ? s.ministers[id].name : id in GROUPS ? `مجلس ${GROUPS[id].of}` : who(id).name);
-const roleOf = id => (T.bidFor(s, id) ? `${I.companyOf(T.bidFor(s, id).company).name} · ${I.projectOf(T.bidFor(s, id).project).name}` : id in POSTS ? `وزارة ${POSTS[id].name}` : id in GROUPS ? 'مجلس مفتوح مع من يمثلهم' : who(id).role);
+const staffOf = id => (String(id).startsWith('staff:') ? S.personOf(s, id) : null);
+const nameOf = id => (staffOf(id) ? staffOf(id).name : T.bidFor(s, id) ? I.companyOf(T.bidFor(s, id).company).boss : id in POSTS ? s.ministers[id].name : id in GROUPS ? `مجلس ${GROUPS[id].of}` : who(id).name);
+const roleOf = id => (staffOf(id) ? esc(staffOf(id).title) : T.bidFor(s, id) ? `${I.companyOf(T.bidFor(s, id).company).name} · ${I.projectOf(T.bidFor(s, id).project).name}` : id in POSTS ? `وزارة ${POSTS[id].name}` : id in GROUPS ? 'مجلس مفتوح مع من يمثلهم' : who(id).role);
 
 function thread() {
   const id = contact, list = s.chats[id] ?? [], gone = G.cannotTalk(s, id), busy = waitingFor === id;
-  const bid = T.bidFor(s, id), minister = id in POSTS, held = minister && G.cannotOrder(s, id);
-  const quick = bid ? ['خفضوا السعر 10%', 'سلّموا المشروع أسرع', 'وظفوا أبناء البلد', 'نريد حصة أكبر من الأرباح'] : minister ? T.ordersOf(s, id).map(o => o.title) : ['ما الذي يضايقك هذه الأيام؟', 'ماذا تطلبون مني؟', 'كيف أثرت قراراتي عليكم؟'];
+  const bid = T.bidFor(s, id), minister = id in POSTS, official = staffOf(id), held = minister && G.cannotOrder(s, id);
+  const quick = official ? MISSIONS.filter(m => m.domain === official.domain).map(m => m.title) : bid ? ['خفضوا السعر 10%', 'سلّموا المشروع أسرع', 'وظفوا أبناء البلد', 'نريد حصة أكبر من الأرباح'] : minister ? T.ordersOf(s, id).map(o => o.title) : ['ما الذي يضايقك هذه الأيام؟', 'ماذا تطلبون مني؟', 'كيف أثرت قراراتي عليكم؟'];
   return `<section class="card chat"><div class="row">${FACES[id] ? face(id) : ''}<div><h2>${esc(nameOf(id))}</h2><p class="soft">${roleOf(id)}</p></div></div>
-<div class="thread" id="thread" tabindex="0" aria-label="المحادثة">${list.length ? list.map(m => `<div class="say ${m.me ? 'me' : ''}"><p>${esc(m.text)}</p>${(m.notes ?? []).map(n => `<b class="note">${esc(n)}</b>`).join('')}</div>`).join('') : `<p class="soft">${minister ? 'اكتب أمرك بكلماتك. كل أمر نافذ، وتكلفته تُخصم من الخزينة.' : bid ? 'فاوض بكلماتك على السعر أو المدة أو الحصة. كل جولة تستهلك من صبرهم.' : 'اسأل واسمع. ما تسمعه من مطالب يُحفظ أسفل الصفحة.'}</p>`}${busy ? '<div class="say"><p class="soft">يكتب الآن…</p></div>' : ''}</div>
+<div class="thread" id="thread" tabindex="0" aria-label="المحادثة">${list.length ? list.map(m => `<div class="say ${m.me ? 'me' : ''}"><p>${esc(m.text)}</p>${(m.notes ?? []).map(n => `<b class="note">${esc(n)}</b>`).join('')}</div>`).join('') : `<p class="soft">${minister ? 'اكتب أمرك بكلماتك. كل أمر نافذ، وتكلفته تُخصم من الخزينة.' : official ? 'أوكل مهمة بكلماتك، أو اطلب رأيًا.' : bid ? 'فاوض بكلماتك على السعر أو المدة أو الحصة. كل جولة تستهلك من صبرهم.' : 'اسأل واسمع. ما تسمعه من مطالب يُحفظ أسفل الصفحة.'}</p>`}${busy ? '<div class="say"><p class="soft">يكتب الآن…</p></div>' : ''}</div>
 ${bid ? `<div class="row sp"><span>العرض: <b>${num(bid.price, 1)} مليار</b> خلال ${I.span(bid.months)} · ${patience(bid)}</span>${btn('desk', 'projects', 'العودة إلى العروض')}</div>` : ''}${fault ? `<p class="down">${esc(fault)}</p>` : ''}
-${gone ? `<p class="soft">${gone}.</p>` : `<label for="box">${minister ? 'أمرك أو سؤالك' : 'رسالتك'}<textarea id="box" rows="2" maxlength="500" placeholder="${minister ? 'مثال: ارفع ميزانية وزارتك إلى 8، وابنِ مستشفى في كل مدينة' : bid ? 'مثال: نريد خصم 15%، وتوظيف أبناء البلد' : 'مثال: كيف حال أسرتك؟ وما الذي ينقصكم؟'}">${esc(boxes[id] ?? '')}</textarea></label>
+${gone ? `<p class="soft">${gone}.</p>` : `<label for="box">${minister || official ? 'أمرك أو سؤالك' : 'رسالتك'}<textarea id="box" rows="2" maxlength="500" placeholder="${minister ? 'مثال: ارفع ميزانية وزارتك إلى 8، وابنِ مستشفى في كل مدينة' : official ? 'مثال: سافر إلى دول الجوار واتفق معهم على سوق مشتركة' : bid ? 'مثال: نريد خصم 15%، وتوظيف أبناء البلد' : 'مثال: كيف حال أسرتك؟ وما الذي ينقصكم؟'}">${esc(boxes[id] ?? '')}</textarea></label>
 <div class="row">${btn('send', '', busy ? 'بانتظار الرد' : 'إرسال', { cls: 'go', off: !!waitingFor })}${quick.map(q => btn('quick', q, q, { off: !!waitingFor })).join('')}</div>`}
 ${held ? `<p class="soft">${held}. ما زال بإمكانك السؤال وتغيير الميزانية.</p>` : ''}
 <p class="soft">${simple || !claude ? 'الوضع المبسط: ردود جاهزة تفهم الكلمات الرئيسية.' : 'يكتب Claude الردود، وتُحسب من حصة حسابك.'}</p></section>`;
@@ -225,7 +227,7 @@ ${held ? `<p class="soft">${held}. ما زال بإمكانك السؤال وت�
 
 function talk() {
   const people = (title, ids) => `<h3>${title}</h3><div class="chips">${ids.map(id => btn('contact', id, `${esc(nameOf(id))}<span class="soft">${id in POSTS ? POSTS[id].short : id in GROUPS ? num(s.groups[id], 0, '%') : ''}</span>`, { attr: `aria-pressed="${id === contact}"` })).join('')}</div>`;
-  return `<div class="talk"><section class="stackd contacts">${people('الوزراء', Object.keys(POSTS))}${people('المواطنون', CITIZENS.map(c => c.id))}${people('المجالس المفتوحة', Object.keys(GROUPS))}${s.invest.bids.length ? people('المفاوضون', s.invest.bids.map(b => `bid:${b.id}`)) : ''}</section><div class="col">${thread()}
+  return `<div class="talk"><section class="stackd contacts">${people('الوزراء', Object.keys(POSTS))}${s.staff.length ? people('الفريق', s.staff.map(p => `staff:${p.id}`)) : ''}${people('المواطنون', CITIZENS.map(c => c.id))}${people('المجالس المفتوحة', Object.keys(GROUPS))}${s.invest.bids.length ? people('المفاوضون', s.invest.bids.map(b => `bid:${b.id}`)) : ''}</section><div class="col">${thread()}
 <section class="card"><h2>مطالب الناس</h2>${s.demands.length ? `<ul>${s.demands.map(d => { const why = G.cannotOrder(s, d.post); return `<li><b>${esc(d.title)}</b><span class="soft">${esc(nameOf(d.who))} · الموعد ${date(d.due)}</span><span>${btn('demand', d.id, `إصدار أمر إلى وزارة ${POSTS[d.post].short}`, { off: !!why || !!waitingFor })}</span>${why ? `<span class="soft">${why}</span>` : ''}</li>`; }).join('')}</ul>` : '<p class="soft">لا مطالب مفتوحة. تحدث مع الناس لتسمع منهم.</p>'}</section>
 <section class="card"><h2>أوامر نافذة</h2><p class="soft">يستمر أثر الأمر سنة، ولكل وزارة أمران على الأكثر.</p>${s.decrees.length ? `<ul>${s.decrees.map(d => `<li><b>${esc(d.title)}</b><span class="soft">وزارة ${POSTS[d.post].short} · ${date(d.month)} · ${d.cost >= 0 ? 'التكلفة' : 'العائد'} ${num(Math.abs(d.cost))} مليار</span><span class="fx">${effects({ fx: d.fx })}</span><span>${btn('revoke', d.id, 'إلغاء الأمر')}</span></li>`).join('')}</ul>` : '<p class="soft">لم تصدر أوامر بعد.</p>'}</section></div></div>`;
 }
@@ -235,12 +237,12 @@ const FAULTS = { rate_limited: 'وصلت إلى حد الاستخدام الآن
 
 /** Asks Claude, or the ready-made voice where Claude is not available. Throws a message for the player. */
 async function answer(state, id, message) {
-  const minister = id in POSTS, bid = T.bidFor(state, id);
-  const offline = () => (bid ? T.offlineDealer(state, id, message) : minister ? T.offlineMinister(state, id, message) : T.offlinePerson(state, id));
+  const minister = id in POSTS, bid = T.bidFor(state, id), official = String(id).startsWith('staff:');
+  const offline = () => (official ? T.offlineStaff(state, id, message) : bid ? T.offlineDealer(state, id, message) : minister ? T.offlineMinister(state, id, message) : T.offlinePerson(state, id));
   if (simple || !claude) return offline();
   try {
-    const raw = await claude.json(bid ? T.dealerPrompt(state, id, message) : minister ? T.ministerPrompt(state, id, message) : T.personPrompt(state, id, message), { cache: false });
-    const out = bid ? T.readDealer(raw) : minister ? T.readMinister(raw) : T.readPerson(raw);
+    const raw = await claude.json(official ? T.staffPrompt(state, id, message) : bid ? T.dealerPrompt(state, id, message) : minister ? T.ministerPrompt(state, id, message) : T.personPrompt(state, id, message), { cache: false });
+    const out = bid ? T.readDealer(raw) : minister || official ? T.readMinister(raw) : T.readPerson(raw);
     if (out) return out;
   } catch (e) {
     if (OFF.includes(e?.code)) { simple = true; return offline(); }
@@ -260,13 +262,45 @@ async function send(id, message, demand) {
   if (now !== era) return; // another game was started meanwhile
   waitingFor = null;
   if (out && !s.over && !G.cannotTalk(s, id)) {
-    if (T.bidFor(s, id)) s = T.applyDealer(s, id, out);
+    if (staffOf(id)) s = T.applyStaff(s, id, out);
+    else if (T.bidFor(s, id)) s = T.applyDealer(s, id, out);
     else if (id in POSTS) s = T.applyMinister(s, id, out, demand).state; else s = T.applyPerson(s, id, out);
   } else if (failed && s.chats[id]?.at(-1)?.me) { // take the message back so it can be sent again
     s = { ...s, chats: { ...s.chats, [id]: s.chats[id].slice(0, -1) } };
     boxes[id] ||= words; fault = failed;
   }
   render(); save();
+}
+
+// ---------- Officials and missions ----------
+
+const trait = m => (m.ambition > 70 ? 'طموح عالٍ' : m.ambition > 45 ? 'طموح متوسط' : 'طموح منخفض');
+const GRADE = { win: ['نجاح', 'up'], part: ['نجاح جزئي', 'soft'], fail: ['فشل', 'down'] };
+
+function missions() {
+  const team = [...Object.keys(POSTS), ...s.staff.map(p => `staff:${p.id}`)], busy = S.taskOf(s, agent), field = S.fieldOf(s, agent);
+  const list = MISSIONS.slice().sort((a, b) => (b.domain === field) - (a.domain === field) || S.odds(s, agent, b.id) - S.odds(s, agent, a.id));
+  const card = m => {
+    const why = S.cannotAssign(s, agent, m.id);
+    return `<section class="card"><div><h3>${m.title}</h3><p class="soft">${DOMAINS[m.domain].name}${m.domain === field ? ' · من اختصاصه' : ''} · ${I.span(m.months)} · ${m.cost} مليار</p></div><p class="fx">${effects({ fx: m.fx })}${m.special ? `<span>${SPECIALS[m.special]}</span>` : ''}</p>${bar('فرصة النجاح', S.odds(s, agent, m.id) * 100)}<div>${btn('assign', m.id, why ?? 'توكيل', { off: !!why })}</div></section>`;
+  };
+  return `<section class="stackd"><h2>توكيل مهمة</h2><p class="soft">اختر من ينفذها، ثم المهمة. الوزير الذي يخرج في مهمة يقل عمل وزارته قليلًا حتى يعود.</p>
+<div class="row">${team.map(id => btn('agent', id, `${esc(nameOf(id))}<span class="soft"> · ${id in POSTS ? POSTS[id].short : esc(staffOf(id).title)}${S.taskOf(s, id) ? ' · في مهمة' : ''}</span>`, { cls: 'seg', attr: `aria-pressed="${id === agent}"` })).join('')}</div>
+${busy ? `<p class="card">${esc(nameOf(agent))} في مهمة الآن: ${esc(busy.title)}.</p>` : `<div>${btn('contact', agent, 'مهمة بكلماتك: اكتبها في رسالة')}</div><div class="laws">${list.slice(0, 6).map(card).join('')}</div><details><summary>كل المهام الأخرى (${list.length - 6})</summary><div class="laws" style="margin-top:12px">${list.slice(6).map(card).join('')}</div></details>`}</section>`;
+}
+const SPECIALS = { hunt: 'يكشف المؤامرات أو نزاهة الوزراء', debts: 'يشطب جزءًا من الدين', funds: 'يجلب أموالًا للخزينة', recover: 'يعيد أموالًا للخزينة', rush: 'يقرّب افتتاح المشاريع', reconcile: 'ينهي خلاف الوزراء' };
+
+function staff() {
+  if (!S.personOf(s, agent)) agent = 'economy';
+  const q = s.search, full = S.cannotSearch(s);
+  return `${q ? `<section class="stackd"><div class="row sp"><h2>مرشحون لمنصب: ${esc(q.title)}</h2>${btn('endsearch', '', 'إلغاء الترشيح')}</div><div class="three">${q.list.map((p, i) => `<section class="card"><h3>${esc(p.name)}</h3><p class="soft">${blocTag(p.bloc)} · ${trait(p)}</p>${bar('الكفاءة', p.skill)}${bar('الولاء', p.loyal)}<p class="soft">الراتب ${num(S.salaryOf(p), 1)} مليار شهريًا</p><div>${btn('hire', i, 'تعيين<span> · 1 نفوذ</span>', { cls: 'go', off: s.influence < 1 })}</div></section>`).join('')}</div></section>` : ''}
+<div class="two"><section class="card"><h2>المهام الجارية</h2>${s.tasks.length ? `<ul>${s.tasks.map(t => `<li><b>${esc(t.title)}</b><span class="soft">${esc(nameOf(t.who))} · تنتهي في ${date(t.end)}</span>${bar('التقدم', ((s.month - t.start) / (t.end - t.start)) * 100, { good: 1 }).replace('bar bad', 'bar')}<span>${btn('recall', t.who, 'استدعاء')}</span></li>`).join('')}</ul>` : '<p class="soft">لا أحد في مهمة الآن.</p>'}</section>
+<section class="card"><h2>نتائج المهام</h2>${s.results.length ? `<ul>${s.results.slice(0, 5).map(r => `<li><b>${esc(r.title)}</b><span><b class="${GRADE[r.grade][1]}">${GRADE[r.grade][0]}</b>${r.note ? ` · ${esc(r.note)}` : ''}</span><span class="soft">${esc(r.name)} · ${date(r.month)}</span></li>`).join('')}</ul>` : '<p class="soft">تظهر النتائج هنا بعد عودة أول مبعوث.</p>'}</section></div>
+${missions()}
+${s.staff.length ? `<section class="stackd"><h2>فريقك</h2><div class="laws">${s.staff.map(p => `<section class="card"><div><h3>${esc(p.name)}</h3><p>${esc(p.title)}</p><p class="soft">${blocTag(p.bloc)} · ${trait(p)}</p></div>${bar('الكفاءة', p.skill)}${bar('الولاء', p.loyal)}<div class="row">${btn('contact', `staff:${p.id}`, 'مراسلة')}${btn('agent', `staff:${p.id}`, 'توكيل مهمة')}${btn('dismissstaff', p.id, 'إعفاء')}</div></section>`).join('')}</div></section>` : ''}
+<section class="stackd"><h2>مناصب جديدة</h2><p class="soft">${full ?? `عيّنت ${s.staff.length} من ${S.MAX_STAFF}. لكل منصب أثر دائم وراتب شهري.`}</p>
+<section class="card"><h3>منصب من اختراعك</h3><div class="own"><label>اسم المنصب<input id="post" maxlength="40" placeholder="مثال: مستشار شؤون الصحراء" value="${esc(draft.post)}"></label><label>المجال<select id="domain">${each(DOMAINS, (k, d) => `<option value="${k}" ${draft.domain === k ? 'selected' : ''}>${d.name}</option>`)}</select></label>${btn('invent', '', 'عرض المرشحين', { off: !!full })}</div></section>
+<div class="laws">${OFFICES.filter(o => !s.staff.some(p => p.office === o.id)).map(o => `<section class="card"><div><h3>${o.name}</h3><p class="soft">${DOMAINS[o.domain].name} · ${o.note}</p></div><p class="fx">${effects({ fx: o.mods })}</p><div>${btn('search', o.id, 'عرض المرشحين', { off: !!full })}</div></section>`).join('')}</div></section>`;
 }
 
 // ---------- Investment ----------
@@ -303,7 +337,7 @@ function revenuePage() {
     ? `<p><b class="up">${signed(R.firmIncome(s, x.id), 1)}</b> مليار شهريًا</p><div class="row">${each(POLICIES, (k, p) => btn('policy', `${x.id}|${k}`, p.name, { cls: 'seg', attr: `aria-pressed="${own.policy === k}"` }))}</div><div class="row">${own.level < R.MAX_LEVEL ? btn('expand', x.id, `توسعة · ${num(R.expandCost(s, x.id), 1)}`, { off: s.treasury < R.expandCost(s, x.id) }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>`
     : `<p>تأسيسها ${num(x.cost)} مليار، وربحها نحو ${num(x.income, 1)} شهريًا</p><div>${btn('found', x.id, s.treasury < x.cost ? `يحتاج ${x.cost} مليار` : 'تأسيس الشركة', { off: s.treasury < x.cost })}</div>`}</section>`; }).join('')}</div></section>
 <section class="card"><h2>الصندوق السيادي</h2><p>يستثمر فائض الدولة ويكبر مع الوقت. إن فرغت الخزينة يغطي العجز قبل الاقتراض.</p>${fund.balance ? `<p>نتيجة الشهر الماضي <b class="${fund.last < 0 ? 'down' : 'up'}">${signed(fund.last, 1)} مليار</b></p>` : ''}
-<div class="row">${[10, 50, 100].map(n => btn('deposit', n, `إيداع ${n}`, { off: s.treasury < n })).join('')}${[10, 50, 100].map(n => btn('withdraw', n, `سحب ${n}`, { off: fund.balance < n })).join('')}</div>
+<div class="row">${[10, 100, 500].map(n => btn('deposit', n, `إيداع ${n}`, { off: s.treasury < n })).join('')}${[10, 100, 500].map(n => btn('withdraw', n, `سحب ${n}`, { off: fund.balance < n })).join('')}</div>
 <h3>خطة الاستثمار</h3><div class="three">${each(PLANS, (k, p) => btn('plan', k, `<b>${p.name}</b><span class="soft">${p.note}</span>`, { cls: 'pick', attr: `aria-pressed="${fund.plan === k}"` }))}</div></section>`;
 }
 
@@ -348,7 +382,7 @@ function ending() {
 
 const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
 
-const badge = k => (k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
+const badge = k => (k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
 
 function gameView() {
   if (G.cannotTalk(s, contact) === 'جهة غير معروفة') contact = 'economy'; // the offer they spoke for is gone
@@ -357,7 +391,7 @@ function gameView() {
   return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذا الحكم' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
 <div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > G.debtLimit(s) * 0.65)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
 ${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, badge(k) ? `${n} <span class="badge">${badge(k)}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
-<div class="wrap page">${s.over ? ending() : { office, ministries, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
+<div class="wrap page">${s.over ? ending() : { office, ministries, staff, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
 ${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
 
@@ -372,6 +406,7 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 <p>نظام الحكم</p><div class="three">${each(GOVS, (k, g) => pick('gov', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>
 <p>المورد الرئيسي</p><div class="three">${each(RESOURCES, (k, g) => pick('resource', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div></fieldset>`}
 <fieldset><legend>كيف تفوز؟</legend><div class="three">${each(MODES, (k, g) => pick('mode', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>${draft.mode === 'vision' ? `<div class="three">${each(VISIONS, (k, g) => pick('vision', k, `<b>${g.name}</b><span class="soft">${g.goal}</span>`))}</div>` : ''}</fieldset>
+<fieldset><legend>خزينة البداية</legend><div class="three">${pick('purse', 'grant', '<b>رصد افتتاحي</b><span class="soft">1000 مليار لأي دولة تختارها.</span>')}${pick('purse', 'own', `<b>خزينة الدولة كما هي</b><span class="soft">${p ? p.start.treasury : 50} مليار. تحدٍّ أصعب.</span>`)}</div></fieldset>
 <div>${btn('start', '', 'تولي الحكم', { cls: 'go', attr: 'style="font-size:20px;padding:12px 40px"' })}</div></div>`;
 }
 
@@ -392,7 +427,7 @@ function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : local
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
-function reset() { tab = 'office'; contact = 'economy'; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; boxes = {}; waitingFor = null; fault = ''; era += 1; }
 
 const go = {
   tab: v => { tab = v; },
@@ -400,6 +435,14 @@ const go = {
   send: () => { send(contact, boxes[contact] ?? ''); },
   quick: v => { send(contact, v); },
   demand: v => { const d = s.demands.find(x => x.id === +v); if (!d) return; contact = d.post; send(d.post, `نفّذ هذا المطلب: ${d.title}`, d.id); return 'chat'; },
+  agent: v => { agent = v; const from = tab; tab = 'staff'; if (from !== 'staff') return 'agent'; },
+  search: v => { s = S.search(s, v); return 'top'; },
+  invent: () => { s = S.search(s, { title: draft.post, domain: draft.domain }); draft.post = ''; return 'top'; },
+  endsearch: () => { s = S.endSearch(s); },
+  hire: v => { s = S.hire(s, +v); agent = `staff:${s.staff.at(-1).id}`; toast(s.news[0].text); },
+  dismissstaff: v => { s = S.dismissStaff(s, v); toast(s.news[0].text); },
+  assign: v => { s = S.assign(s, agent, v); toast(s.news[0].text); return 'top'; },
+  recall: v => { s = S.recall(s, v); toast(s.news[0].text); },
   desk: v => { desk = v; tab = 'invest'; },
   levy: v => { const [id, n] = v.split('|'); s = R.setLevy(s, id, +n); },
   found: v => { s = R.found(s, v); toast(s.news[0].text); },
@@ -449,6 +492,8 @@ app.addEventListener('click', e => {
   if (r !== 'keep') sure = false;
   render(); save();
   if (r === 'file') (document.getElementById('file') ?? app.querySelector('.file'))?.scrollIntoView({ block: 'center' });
+  if (r === 'top') app.querySelector('nav')?.scrollIntoView({ block: 'start' });
+  if (r === 'agent') app.querySelector('.seg[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
   if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
 app.addEventListener('keydown', e => {

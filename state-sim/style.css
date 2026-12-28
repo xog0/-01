@@ -78,3 +78,7 @@ textarea{font:inherit;font-size:16px;color:inherit;width:100%;border:1px solid v
 .price b{font:700 32px/1.2 Alexandria,sans-serif}.offer>*{min-width:0}.models{border-top:1px solid var(--line);padding-top:12px}.choice2{display:grid;text-align:start;gap:2px}.choice2:not(:disabled) b{color:var(--hot)}
 
 .seg[aria-pressed=true]{background:var(--main);color:var(--onmain);border-color:var(--main)}
+
+select{font:inherit;font-size:16px;color:inherit;min-height:48px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;width:100%}
+.own{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end}@media(max-width:600px){.own{grid-template-columns:minmax(0,1fr)}}
+.seg[aria-pressed=true] .soft{color:inherit}

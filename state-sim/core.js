@@ -1,4 +1,7 @@
 // Shared helpers for the simulation modules. They change the draft state they are given; callers copy first.
+import { METRICS, GROUPS, BLOCS, NAMES } from './data.js';
+
+const BLOC_IDS = Object.keys(BLOCS);
 export const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
 export const copy = s => structuredClone(s);
 export const sum = a => a.reduce((x, y) => x + y, 0);
@@ -32,3 +35,41 @@ export function applyFx(s, fx, post) {
 }
 
 export function report(s, text) { s.news = [{ month: s.month, text }, ...s.news].slice(0, 40); }
+
+export const anyBloc = s => BLOC_IDS[Math.floor(rnd(s) * BLOC_IDS.length)];
+
+/** A new political figure whose name nobody in the state already has. */
+export function makePerson(s, easy = false) {
+  const used = new Set([...Object.values(s.ministers), ...Object.values(s.pool).flat(), ...(s.staff ?? []), ...(s.search?.list ?? [])].map(m => m.name));
+  const free = NAMES.filter(n => !used.has(n));
+  return {
+    name: free[Math.floor(rnd(s) * free.length)],
+    skill: Math.round(between(s, easy ? 45 : 30, easy ? 70 : 95)),
+    honest: Math.round(between(s, 20, 95)),
+    loyal: Math.round(between(s, easy ? 55 : 45, 80)),
+    ambition: Math.round(between(s, 20, 90)),
+    known: false,
+    bloc: anyBloc(s),
+  };
+}
+
+export const ORDER_KEYS = [...Object.keys(METRICS), ...Object.keys(GROUPS), ...BLOC_IDS.map(b => `bloc:${b}`)];
+/** Positive when a change helps the player. */
+export const goodness = (k, d) => d * (METRICS[k]?.good ?? 1);
+
+/** Keeps at most five known effects, each within 8 points. Anything else in the input is ignored. */
+export function boundFx(raw) {
+  const fx = {};
+  for (const k of ORDER_KEYS) {
+    if (Object.keys(fx).length >= 5) break;
+    const v = Object.hasOwn(raw, k) ? raw[k] : 0;
+    if (typeof v === 'number' && Number.isFinite(v) && v) fx[k] = clamp(v, -8, 8);
+  }
+  return fx;
+}
+
+/** Fair price in billions: benefits cost money, harm lowers the price. */
+export function priceOf(fx) {
+  const parts = Object.entries(fx).map(([k, d]) => goodness(k, d));
+  return (sum(parts.filter(x => x > 0)) + sum(parts.filter(x => x < 0)) * 0.7) * 0.7;
+}
