@@ -154,13 +154,26 @@ function politics() {
 <div class="laws">${LAWS.map(l => { const on = s.laws.includes(l.id), v = G.votes(s, l.id), foe = l.ends && s.laws.includes(l.ends); return `<section class="card"><h3>${l.name}</h3><p class="soft">${l.note}${foe ? `. يلغي ${LAWS.find(x => x.id === l.ends).name}` : ''}</p>${on ? '<b class="up">قانون نافذ</b>' : `<div class="vote" role="img" aria-label="توقع ${v.total} صوتًا مؤيدًا">${each(v.by, (k, n) => `<i style="width:${n}%;background:${BLOCS[k].color}"></i>`)}</div><div class="row sp"><span>التوقع ${num(v.total)} صوتًا</span>${action('propose', 'طرح للتصويت', l.id)}</div>`}</section>`; }).join('')}</div></section>`;
 }
 
+const ADVICE = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', shuffle: 'تغيير القيادات', press: 'مؤتمر صحفي', campaign: 'حملة صحية', reconcile: 'مصالحة الوزيرين' };
+const adviceName = d => (d.mission ? `توكيل المهمة: ${MISSIONS.find(m => m.id === d.mission).title}` : d.act ? ADVICE[d.act] : d.budget ? `رفع ميزانية ${POSTS[d.budget].short} درجة` : `فتح ${TABS[d.tab]}`);
+const openReports = () => s.reports.filter(r => !r.done && s.month - r.month < 3);
+
+/** What the team has written to the player, with a button that carries out each recommendation. */
+function reports() {
+  const list = openReports();
+  return list.length ? `<section class="stackd"><h2>تقارير فريقك</h2><div class="letters">${list.map(r => {
+    const why = r.do && G.cannotFollow(s, r.id);
+    return `<section class="card"><div class="row sp"><div><h3>${esc(r.name)}</h3><p class="soft">${esc(r.title)} · ${date(r.month)}</p></div>${r.urgent ? '<b class="down">عاجل</b>' : ''}</div><p>${esc(r.text)}</p><div class="row">${r.do ? btn('follow', r.id, adviceName(r.do), { off: !!why, why, cls: 'go' }) : ''}${btn('contact', r.who, 'مراسلة')}${btn('ignore', r.id, r.do ? 'تجاهل' : 'اطلعت عليه')}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>`;
+  }).join('')}</div></section>` : '';
+}
+
 function office() {
   const e = G.eventOf(s), m = e && s.ministers[s.event.post];
   const fill = t => esc(t).replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name);
   const file = e
     ? `<section class="file" id="file"><span class="tag">ملف عاجل: ${e.cat}</span><h2>${fill(e.title)}</h2><p>${fill(e.text)}</p>${e.choices.map((c, i) => btn('choose', i, `<b>${c.label}</b><span class="fx">${effects(c)}</span>`, { cls: 'choice' })).join('')}</section>`
     : `<section class="file calm" id="file"><h2>لا ملفات عاجلة على مكتبك</h2><p>راجع الميزانية والوزراء، ثم انتقل إلى الشهر التالي.</p></section>`;
-  return `${notices()}<div class="two"><div class="col">${file}
+  return `${notices()}<div class="two"><div class="col">${file}${reports()}
 <div class="row">${action('speech', 'خطاب إلى الشعب')}${s.feud ? action('reconcile', 'مصالحة الوزيرين المتخاصمين') : ''}${s.mode === 'open' ? action('retire', 'التقاعد وتقييم الإرث') : ''}</div>
 <section class="stackd"><h2>تأييد الشعب</h2>${history()}</section></div>
 <div class="col"><section class="stackd"><h2>حال الدولة</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], { ...d, prev: s.prev?.metrics[k] }))}</section>
@@ -421,7 +434,7 @@ function ending() {
 
 const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
 
-const badge = k => (k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
+const badge = k => (k === 'office' ? openReports().length : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
 
 function gameView() {
   if (G.cannotTalk(s, contact) === 'جهة غير معروفة') contact = 'economy'; // the offer they spoke for is gone
@@ -477,6 +490,13 @@ const go = {
   agent: v => { agent = v; const from = tab; tab = 'staff'; if (from !== 'staff') return 'agent'; },
   search: v => { s = S.search(s, v); return 'top'; },
   invent: () => { s = S.search(s, { title: draft.post, domain: draft.domain }); draft.post = ''; return 'top'; },
+  follow: v => {
+    const d = s.reports.find(x => x.id === +v)?.do;
+    s = G.follow(s, v);
+    if (d.tab) { tab = d.tab; if (d.tab === 'invest') desk = 'revenue'; return 'top'; }
+    toast(`نُفّذت التوصية: ${adviceName(d)}`);
+  },
+  ignore: v => { s = G.ignore(s, v); },
   chief: () => { s = S.search(s, 'research'); tab = 'staff'; return 'top'; },
   lab: v => { const [k, x] = v.split('|'); s = G.setLab(s, k === 'auto' ? { auto: x === '1' } : { fund: +x }); },
   endsearch: () => { s = S.endSearch(s); },

@@ -70,6 +70,7 @@ function remove(s, id) {
   s.staff = s.staff.filter(x => x !== p);
   dropTask(s, `staff:${id}`);
   delete s.chats[`staff:${id}`];
+  s.reports = s.reports.filter(r => r.who !== `staff:${id}`);
   return p;
 }
 

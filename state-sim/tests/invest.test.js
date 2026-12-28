@@ -131,7 +131,7 @@ test('talks end with the offer: signing closes rival bids and their chats', () =
   let s = tendered(); s = G.say(s, `bid:${s.invest.bids[1].id}`, true, 'مرحبا');
   const n = I.sign(s, s.invest.bids[0].id, 'ppp');
   assert.equal(n.invest.bids.length, 0);
-  assert.deepEqual(Object.keys(n.chats), []);
+  assert.ok(!Object.keys(n.chats).some(k => k.startsWith('bid:')));
   assert.throws(() => I.sign(s, s.invest.bids[0].id, 'gift'));
 });
 
