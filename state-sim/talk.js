@@ -1,8 +1,9 @@
 // Conversations with ministers and citizens. Claude writes the words and proposes; the engine decides what happens.
 // Everything here is pure: prompts out, validated answers in, plus an offline voice for when Claude is not available.
-import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS, PROJECTS, MODELS } from './data.js';
+import { POSTS, METRICS, GROUPS, BLOCS, TECHS, CITIZENS, RESOURCES, ORDERS, CONCERNS, PROJECTS, MODELS, LEVIES } from './data.js';
 import * as G from './engine.js';
 import * as I from './invest.js';
+import * as R from './revenue.js';
 
 const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
 const DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -44,6 +45,7 @@ function control(s, c) {
     return [n, `ميزانية ${POSTS[c.post].short} الآن ${n.budget[c.post]}`];
   }
   if (c.do === 'tax' && Number.isFinite(c.rate)) { const n = G.setTax(s, c.rate); return [n, `الضريبة الآن ${n.tax}%`]; }
+  if (c.do === 'levy' && Number.isFinite(c.level)) { const n = R.setLevy(s, c.id, c.level), l = LEVIES.find(x => x.id === c.id); return [n, `${l.name}: المستوى ${R.levelOf(n, l.id)} من 3`]; }
   if (c.do === 'research' && TECHS.some(t => t.id === c.id)) return [G.research(s, c.id), `بدأ بحث: ${TECHS.find(t => t.id === c.id).name}`];
   if (c.do === 'act' && Object.hasOwn(ACTS, c.id)) return [G.act(s, c.id), `نُفّذ: ${ACTS[c.id]}`];
   return [s, null];
@@ -91,6 +93,8 @@ export function offlineMinister(s, post, message) {
     const target = Object.keys(POSTS).find(k => t.includes(norm(POSTS[k].short))) ?? post;
     return { reply: `أمرك نافذ. ميزانية ${POSTS[target].name} ستصبح ${Math.min(10, Math.round(n))} من 10.`, order: null, controls: [{ do: 'budget', post: target, level: n }] };
   }
+  const levy = LEVIES.find(l => t.includes(l.word) && !R.cannotLevy(s, l.id));
+  if (post === 'economy' && levy && n !== null) return { reply: 'أمرك نافذ. يبدأ التحصيل بالمستوى الجديد هذا الشهر.', order: null, controls: [{ do: 'levy', id: levy.id, level: n }] };
   if (/ضريب/.test(t) && n !== null) return { reply: 'أمرك نافذ. النسبة الجديدة تُطبق من هذا الشهر.', order: null, controls: [{ do: 'tax', rate: n }] };
   const asked = CONCERNS.find(c => c.post === post && t.includes(norm(c.title))); // a citizen's demand passed on
   const order = list.find(o => norm(o.title) === t || o.id === asked?.order) ?? list.find(o => new RegExp(o.words).test(t));
@@ -157,7 +161,7 @@ ${STYLE}
 {"reply":"ردك","order":null أو {"title":"اسم الأمر في 3 إلى 7 كلمات","fx":{"مفتاح":رقم},"cost":رقم بالمليار},"controls":[]}
 مفاتيح fx (حتى 5، والقيمة من -8 إلى 8): ${Object.entries(METRICS).map(([k, x]) => `${k}=${x.name}`).join('، ')}، ${Object.entries(GROUPS).map(([k, g]) => `${k}=رضا ${g.of}`).join('، ')}، ${Object.entries(BLOCS).map(([k, b]) => `bloc:${k}=دعم ${b.of}`).join('، ')}. انتبه: خفض البطالة والتضخم والفساد والتهديد قيمته سالبة.
 استخدم controls بدل order حين يطلب الحاكم تغيير رقم أو إجراء محددًا:
-{"do":"budget","post":"${Object.keys(POSTS).join('|')}","level":0-10}، {"do":"tax","rate":5-45}، {"do":"research","id":"${free.map(t => `${t.id} (${t.name})`).join('|')}"}، {"do":"act","id":"${Object.entries(ACTS).map(([k, n]) => `${k} (${n})`).join('|')}"}.`;
+{"do":"budget","post":"${Object.keys(POSTS).join('|')}","level":0-10}، {"do":"tax","rate":5-45}، {"do":"levy","id":"${LEVIES.filter(l => !R.cannotLevy(s, l.id)).map(l => `${l.id} (${l.name})`).join('|')}","level":0-3}، {"do":"research","id":"${free.map(t => `${t.id} (${t.name})`).join('|')}"}، {"do":"act","id":"${Object.entries(ACTS).map(([k, n]) => `${k} (${n})`).join('|')}"}.`;
   return [{ role: 'user', content: rules }, ...turns(s, post), { role: 'user', content: message }];
 }
 

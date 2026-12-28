@@ -1,12 +1,13 @@
 import * as G from './engine.js';
-import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS, PROJECTS, FIELDS, MODELS } from './data.js';
+import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS, PROJECTS, FIELDS, MODELS, LEVIES, FIRMS, POLICIES, PLANS } from './data.js';
 import { scene } from './scene.js';
 import * as T from './talk.js';
 import * as I from './invest.js';
+import * as R from './revenue.js';
 
 const KEY = 'state-sim-save';
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', ministries: 'الوزارات', talk: 'المراسلات', invest: 'الاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', ministries: 'الوزارات', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
   bankrupt: ['أفلست الدولة', 'تجاوز الدين الحد الذي يقبله أي مقرض، وتولى الدائنون إدارة الخزينة.'],
@@ -32,6 +33,7 @@ const app = document.getElementById('app'), say = document.getElementById('say')
 let s = null, tab = 'office', sure = false, timer = 0;
 // Conversations: who is open, unsent text per contact, who is being waited for, last failure.
 let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
+let desk = 'revenue'; // which half of the investment tab is open
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
 let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs' };
 
@@ -170,7 +172,7 @@ ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k =>
 <h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}
 <div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}</div>
 <details><summary>استبدال الوزير</summary><div class="stackd" style="margin-top:10px">${s.pool[k].map((c, i) => `<div><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)} · ${blocTag(c.bloc)}</p>${action('appoint', 'تعيين', `${k}:${i}`)}</div>`).join('')}</div></details></section>`; })}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
 
@@ -214,7 +216,7 @@ function thread() {
   const quick = bid ? ['خفضوا السعر 10%', 'سلّموا المشروع أسرع', 'وظفوا أبناء البلد', 'نريد حصة أكبر من الأرباح'] : minister ? T.ordersOf(s, id).map(o => o.title) : ['ما الذي يضايقك هذه الأيام؟', 'ماذا تطلبون مني؟', 'كيف أثرت قراراتي عليكم؟'];
   return `<section class="card chat"><div class="row">${FACES[id] ? face(id) : ''}<div><h2>${esc(nameOf(id))}</h2><p class="soft">${roleOf(id)}</p></div></div>
 <div class="thread" id="thread" tabindex="0" aria-label="المحادثة">${list.length ? list.map(m => `<div class="say ${m.me ? 'me' : ''}"><p>${esc(m.text)}</p>${(m.notes ?? []).map(n => `<b class="note">${esc(n)}</b>`).join('')}</div>`).join('') : `<p class="soft">${minister ? 'اكتب أمرك بكلماتك. كل أمر نافذ، وتكلفته تُخصم من الخزينة.' : bid ? 'فاوض بكلماتك على السعر أو المدة أو الحصة. كل جولة تستهلك من صبرهم.' : 'اسأل واسمع. ما تسمعه من مطالب يُحفظ أسفل الصفحة.'}</p>`}${busy ? '<div class="say"><p class="soft">يكتب الآن…</p></div>' : ''}</div>
-${bid ? `<div class="row sp"><span>العرض: <b>${num(bid.price, 1)} مليار</b> خلال ${I.span(bid.months)} · ${patience(bid)}</span>${btn('tab', 'invest', 'العودة إلى العروض')}</div>` : ''}${fault ? `<p class="down">${esc(fault)}</p>` : ''}
+${bid ? `<div class="row sp"><span>العرض: <b>${num(bid.price, 1)} مليار</b> خلال ${I.span(bid.months)} · ${patience(bid)}</span>${btn('desk', 'projects', 'العودة إلى العروض')}</div>` : ''}${fault ? `<p class="down">${esc(fault)}</p>` : ''}
 ${gone ? `<p class="soft">${gone}.</p>` : `<label for="box">${minister ? 'أمرك أو سؤالك' : 'رسالتك'}<textarea id="box" rows="2" maxlength="500" placeholder="${minister ? 'مثال: ارفع ميزانية وزارتك إلى 8، وابنِ مستشفى في كل مدينة' : bid ? 'مثال: نريد خصم 15%، وتوظيف أبناء البلد' : 'مثال: كيف حال أسرتك؟ وما الذي ينقصكم؟'}">${esc(boxes[id] ?? '')}</textarea></label>
 <div class="row">${btn('send', '', busy ? 'بانتظار الرد' : 'إرسال', { cls: 'go', off: !!waitingFor })}${quick.map(q => btn('quick', q, q, { off: !!waitingFor })).join('')}</div>`}
 ${held ? `<p class="soft">${held}. ما زال بإمكانك السؤال وتغيير الميزانية.</p>` : ''}
@@ -293,7 +295,24 @@ ${done.length ? `<h3>تعمل الآن</h3><ul>${done.map(w => row(w, `<span cla
 ${deals.length ? `<h3>عقود سارية</h3><ul>${deals.map(d => `<li><b>${I.exportOf(d.item).name}</b><span class="soft">${d.buyer} · حتى ${date(d.until)}</span><span class="up">${signed(d.monthly, 1)} مليار شهريًا</span></li>`).join('')}</ul>` : ''}${offers.length || deals.length ? '' : '<p class="soft">لا عروض الآن. تصل العروض من الخارج مع الوقت، والأبحاث تفتح سلعًا جديدة.</p>'}</section></div>`;
 }
 
+function revenuePage() {
+  const { levies, firms } = R.revenues(s), fund = s.revenue.fund, mark = (k, d) => effects({ fx: Object.fromEntries(Object.entries(k).map(([x, v]) => [x, v * d])) });
+  return `<div class="ledger"><p><b class="up">${signed(levies, 1)}</b>من الرسوم شهريًا</p><p><b class="up">${signed(firms, 1)}</b>من الشركات الوطنية شهريًا</p><p><b>${num(fund.balance, 1)}</b>مليار في الصندوق السيادي</p></div>
+<section class="stackd"><h2>الرسوم والإيرادات</h2><p class="soft">لكل مصدر ثلاثة مستويات. الدخل يبدأ فورًا، والأثر على الناس يظهر خلال أشهر.</p><div class="laws">${LEVIES.filter(l => !R.cannotLevy(s, l.id)).map(l => { const n = R.levelOf(s, l.id); return `<section class="card"><div><h3>${l.name}</h3><p class="soft">${l.note}</p></div><div class="row sp"><span>${n ? `<b class="up">${signed(R.levyIncome(s, l.id), 1)}</b> شهريًا` : `كل مستوى نحو ${num(R.levyIncome(s, l.id, 1), 1)} شهريًا`}</span><div class="step">${btn('levy', `${l.id}|${n - 1}`, '−', { off: n <= 0, attr: `aria-label="خفض ${l.name}" data-f="levy${l.id}-"` })}<b>${n}</b>${btn('levy', `${l.id}|${n + 1}`, '+', { off: n >= R.MAX_LEVEL, attr: `aria-label="رفع ${l.name}" data-f="levy${l.id}+"` })}</div></div><p class="fx">${mark(l.mods, Math.max(1, n))}</p></section>`; }).join('')}</div></section>
+<section class="stackd"><h2>الشركات الوطنية</h2><p class="soft">تملكها الدولة بالكامل. اختر لكل شركة بين الربح وخدمة الناس.</p><div class="laws">${FIRMS.map(x => { const own = s.revenue.firms[x.id]; return `<section class="card"><div><h3>${x.name}</h3><p class="soft">${x.note}${own ? ` · الحجم ${own.level} من ${R.MAX_LEVEL}` : ''}</p></div>${own
+    ? `<p><b class="up">${signed(R.firmIncome(s, x.id), 1)}</b> مليار شهريًا</p><div class="row">${each(POLICIES, (k, p) => btn('policy', `${x.id}|${k}`, p.name, { cls: 'seg', attr: `aria-pressed="${own.policy === k}"` }))}</div><div class="row">${own.level < R.MAX_LEVEL ? btn('expand', x.id, `توسعة · ${num(R.expandCost(s, x.id), 1)}`, { off: s.treasury < R.expandCost(s, x.id) }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>`
+    : `<p>تأسيسها ${num(x.cost)} مليار، وربحها نحو ${num(x.income, 1)} شهريًا</p><div>${btn('found', x.id, s.treasury < x.cost ? `يحتاج ${x.cost} مليار` : 'تأسيس الشركة', { off: s.treasury < x.cost })}</div>`}</section>`; }).join('')}</div></section>
+<section class="card"><h2>الصندوق السيادي</h2><p>يستثمر فائض الدولة ويكبر مع الوقت. إن فرغت الخزينة يغطي العجز قبل الاقتراض.</p>${fund.balance ? `<p>نتيجة الشهر الماضي <b class="${fund.last < 0 ? 'down' : 'up'}">${signed(fund.last, 1)} مليار</b></p>` : ''}
+<div class="row">${[10, 50, 100].map(n => btn('deposit', n, `إيداع ${n}`, { off: s.treasury < n })).join('')}${[10, 50, 100].map(n => btn('withdraw', n, `سحب ${n}`, { off: fund.balance < n })).join('')}</div>
+<h3>خطة الاستثمار</h3><div class="three">${each(PLANS, (k, p) => btn('plan', k, `<b>${p.name}</b><span class="soft">${p.note}</span>`, { cls: 'pick', attr: `aria-pressed="${fund.plan === k}"` }))}</div></section>`;
+}
+
 function invest() {
+  const half = (k, n) => btn('desk', k, n, { cls: 'seg', attr: `aria-pressed="${desk === k}"` });
+  return `<div class="row">${half('revenue', 'إيرادات الدولة')}${half('projects', `المشاريع والعقود${badge('invest') ? ` <span class="badge">${badge('invest')}</span>` : ''}`)}</div>${desk === 'revenue' ? revenuePage() : projectsPage()}`;
+}
+
+function projectsPage() {
   const f = I.flows(s), open = [...new Set(s.invest.bids.map(b => b.project))];
   return `<div class="ledger"><p><b class="up">${signed(f.income, 1)}</b>دخل الاستثمار شهريًا</p><p><b class="${f.works ? 'down' : ''}">${signed(f.works, 1)}</b>أقساط الإنشاء شهريًا</p><p><b>${s.invest.works.filter(w => !w.done).length} من ${I.MAX_WORKS}</b>مشاريع قيد الإنشاء</p></div>
 ${open.map(id => `<section class="stackd"><div class="row sp"><h2>عروض الأسعار: ${I.projectOf(id).name}</h2>${btn('dismiss', id, 'رفض كل العروض')}</div><div class="three">${s.invest.bids.filter(b => b.project === id).map(offerCard).join('')}</div></section>`).join('')}
@@ -381,6 +400,15 @@ const go = {
   send: () => { send(contact, boxes[contact] ?? ''); },
   quick: v => { send(contact, v); },
   demand: v => { const d = s.demands.find(x => x.id === +v); if (!d) return; contact = d.post; send(d.post, `نفّذ هذا المطلب: ${d.title}`, d.id); return 'chat'; },
+  desk: v => { desk = v; tab = 'invest'; },
+  levy: v => { const [id, n] = v.split('|'); s = R.setLevy(s, id, +n); },
+  found: v => { s = R.found(s, v); toast(s.news[0].text); },
+  expand: v => { s = R.expand(s, v); toast(s.news[0].text); },
+  policy: v => { s = R.setPolicy(s, ...v.split('|')); },
+  sellfirm: v => { s = R.sellFirm(s, v); toast(s.news[0].text); },
+  deposit: v => { s = R.deposit(s, +v); toast(`أُودع ${v} مليار في الصندوق`); },
+  withdraw: v => { s = R.withdraw(s, +v); toast(`عاد ${v} مليار إلى الخزينة`); },
+  plan: v => { s = R.setPlan(s, v); },
   tender: v => { s = I.tender(s, v); toast('طُرحت المناقصة'); },
   vet: v => { s = I.vet(s, v); },
   ask: v => {

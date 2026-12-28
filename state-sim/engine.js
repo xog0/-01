@@ -2,8 +2,9 @@
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, NAMES, EVENTS, CITIZENS, approvalOf } from './data.js';
 import { clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report } from './core.js';
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
+import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
 
-export const VERSION = 6;
+export const VERSION = 7;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
 export const DECREE_MONTHS = 12, DEMAND_MONTHS = 6, THREAD = 24;
 const DEBT_LIMIT = 200, RICH_LIMIT = 1000;
@@ -49,7 +50,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
     ministers: {}, pool: Object.fromEntries(POST_IDS.map(k => [k, []])), feud: null,
-    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), techs: [], research: null, points: 0, market: 0,
+    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), techs: [], research: null, points: 0, market: 0,
     event: null, seen: {}, later: [], news: [], mail: [], history: [], prev: null,
     lowMonths: 0, spoke: false, over: null,
   };
@@ -77,7 +78,7 @@ export function power(s, post) {
 const perks = s => [...TECHS.filter(t => s.techs.includes(t.id)), ...LAWS.filter(l => s.laws.includes(l.id))];
 /** Orders in force keep part of their effect; all orders together move a level by at most 12. */
 const orderMod = (s, k) => clamp(sum(s.decrees.map(d => (d.fx[k] ?? 0) * 0.6)), -12, 12);
-const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k) + investMod(s, k);
+const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k) + investMod(s, k) + revenueMod(s, k);
 
 /** Lenders trust oil countries, and any country that completes a major energy project, up to a trillion. */
 export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t.credit && s.techs.includes(t.id)) ? RICH_LIMIT : DEBT_LIMIT);
@@ -89,8 +90,8 @@ export function forecast(s) {
   const research = sum(perks(s).map(t => t.income ?? 0));
   const ministries = sum(POST_IDS.map(k => s.budget[k] * POSTS[k].cost));
   const interest = s.debt * (debtLimit(s) === RICH_LIMIT ? 0.006 : 0.012);
-  const fixed = 2, { income: projects, works } = flows(s);
-  return { taxes, resource, research, projects, ministries, interest, fixed, works, net: taxes + resource + research + projects + works - ministries - interest - fixed };
+  const fixed = 2, { income: projects, works } = flows(s), { levies, firms } = revenues(s);
+  return { taxes, resource, research, projects, levies, firms, ministries, interest, fixed, works, net: taxes + resource + research + projects + levies + firms + works - ministries - interest - fixed };
 }
 
 /** Two disloyal ministers side together against the president. */
@@ -616,7 +617,7 @@ export function nextMonth(prev) {
   stepMetrics(s); stepGroups(s); stepPolitics(s); stepParliament(s); stepPlot(s); settlePromises(s); stepResearch(s);
   for (const l of s.later.filter(l => !l.event && l.month <= s.month)) applyFx(s, l.fx, l.post);
   s.later = s.later.filter(l => l.event || l.month > s.month); // due events wait for pickEvent
-  stepTalk(s); stepInvest(s);
+  stepTalk(s); stepInvest(s); stepRevenue(s);
   if (s.treasury < 0) { s.debt += -s.treasury * 1.05; s.treasury = 0; report(s, 'الخزينة فارغة: الدولة تقترض لتغطية العجز'); }
   s.debt = Math.max(0, s.debt);
   s.influence = clamp(s.influence + 0.4 + approval(s) / 80 + (GOVS[s.country.gov].influence ?? 0), 0, 10);
@@ -634,9 +635,9 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + fates(s).good - fates(s).bad));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue: add what is missing, keep everything else. */
 function upgrade(old) {
-  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), ...copy(old), v: VERSION };
+  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...copy(old), v: VERSION };
   for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
   s.metrics = { ...BASE, ...s.metrics };
   for (const k of POST_IDS) {
@@ -679,7 +680,7 @@ export function isValidSave(s) {
       && Object.values(s.chats).every(t => t.every(m => typeof m.text === 'string' && Number.isFinite(m.month) && (m.notes ?? []).every(n => typeof n === 'string')))
       && s.decrees.every(d => d.post in POSTS && typeof d.title === 'string' && Number.isFinite(d.month) && Number.isFinite(d.cost) && Object.entries(d.fx).every(([k, v]) => ORDER_KEYS.includes(k) && Number.isFinite(v)))
       && s.demands.every(d => d.post in POSTS && d.group in GROUPS && groupOf(d.who) && typeof d.title === 'string' && Number.isFinite(d.due))
-      && validInvest(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
+      && validInvest(s) && validRevenue(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
       && [s.news, s.mail, s.history, s.later].every(Array.isArray)
       && s.later.every(l => Number.isFinite(l.month) && (l.event === undefined || EVENTS.some(e => e.id === l.event))) && s.mail.every(x => CITIZENS.some(c => c.id === x.who));
   } catch { return false; }

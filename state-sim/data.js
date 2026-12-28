@@ -678,3 +678,39 @@ export const EXPORTS = [
   { id: 'textile', name: 'منسوجات وأثاث', max: 1.6, mods: {} },
 ];
 export const BUYERS = ['اتحاد الموانئ الشرقية', 'جمهورية كاستور', 'مملكة ألدر', 'سوق الجزر المتحدة', 'جمهورية فالمار', 'اتحاد نهر سيلفا'];
+
+// ---------- Direct revenue ----------
+// Levies have levels 0 to 3; `income` and `mods` are per level.
+export const LEVIES = [
+  { id: 'pump', name: 'إنتاج نفط إضافي', word: 'نفط', resource: 'oil', income: 2.2, mods: { threat: 2, health: -1.5 }, note: 'دخل كبير، لكنه يلوث ويغضب الجيران' },
+  { id: 'vat', name: 'ضريبة القيمة المضافة', word: 'المضافه', income: 1.6, mods: { inflation: 0.7, workers: -3, retirees: -2 }, note: 'يدفعها الجميع مع كل شراء' },
+  { id: 'corporate', name: 'ضريبة أرباح الشركات', word: 'ارباح', income: 1.4, mods: { business: -4, economy: -1, workers: 1 }, note: 'من الشركات لا من الناس' },
+  { id: 'customs', name: 'الجمارك', word: 'جمارك', income: 1.2, mods: { inflation: 0.4, business: -2 }, note: 'رسوم على السلع المستوردة' },
+  { id: 'land', name: 'رسوم الأراضي البيضاء', word: 'اراضي', income: 0.8, mods: { business: -2.5, youth: 1 }, note: 'تدفع الملاك إلى البناء' },
+  { id: 'luxury', name: 'ضريبة الكماليات', word: 'كماليات', income: 0.6, mods: { business: -1.5, workers: 0.5 }, note: 'سيارات فاخرة ومجوهرات' },
+  { id: 'visas', name: 'التأشيرات السياحية', word: 'تاشير', income: 0.6, mods: { services: -1, security: -0.5 }, note: 'زوار أكثر وضغط على الخدمات' },
+  { id: 'sin', name: 'ضريبة التبغ والسكر', word: 'تبغ', income: 0.5, mods: { health: 1, youth: -1.5 }, note: 'صحة أفضل وشباب متضايق' },
+  { id: 'fines', name: 'المخالفات والرسوم البلدية', word: 'مخالفات', income: 0.6, mods: { security: 0.5, youth: -2, workers: -1.5 }, note: 'سريعة، ولا يحبها أحد' },
+];
+
+// National companies. `serve` acts per level when the company puts people before profit.
+export const FIRMS = [
+  { id: 'airline', name: 'الطيران الوطني', cost: 32, income: 1.5, serve: { services: 2, trust: 1 }, note: 'يربط المدن بالعالم' },
+  { id: 'bank', name: 'المصرف الوطني', cost: 45, income: 2.2, serve: { business: 2, youth: 2 }, note: 'قروض للناس والمشاريع' },
+  { id: 'telco', name: 'الاتصالات الوطنية', cost: 36, income: 1.8, serve: { services: 2, youth: 1 }, note: 'إنترنت لكل بيت' },
+  { id: 'energyco', name: 'شركة الطاقة الوطنية', cost: 55, income: 2.7, serve: { services: 3, inflation: -0.3 }, note: 'الأكبر والأعلى ربحًا' },
+  { id: 'foodco', name: 'الشركة الوطنية للغذاء', cost: 24, income: 1.1, serve: { inflation: -0.6, retirees: 1.5 }, note: 'سلع أساسية بسعر عادل' },
+  { id: 'pharma', name: 'الشركة الوطنية للدواء', cost: 28, income: 1.3, serve: { health: 3 }, note: 'دواء محلي' },
+  { id: 'defenseco', name: 'الصناعات العسكرية', cost: 40, income: 1.9, serve: { army: 3, military: 2 }, note: 'تصنع وتبيع العتاد' },
+];
+export const POLICIES = {
+  profit: { name: 'الربح أولًا', profit: 1.35, serve: -0.5 },
+  mixed: { name: 'توازن', profit: 1, serve: 0.3 },
+  serve: { name: 'خدمة الناس', profit: 0.35, serve: 1 },
+};
+// Monthly return of the sovereign fund and how far it can swing.
+export const PLANS = {
+  safe: { name: 'آمنة', rate: 0.004, swing: 0.002, note: 'نحو 5% سنويًا، بلا مفاجآت' },
+  balanced: { name: 'متوازنة', rate: 0.007, swing: 0.015, note: 'نحو 9% سنويًا، مع تقلب بسيط' },
+  bold: { name: 'جريئة', rate: 0.011, swing: 0.055, note: 'نحو 14% سنويًا، وقد تخسر أشهرًا' },
+};
