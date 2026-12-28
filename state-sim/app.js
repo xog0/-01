@@ -52,13 +52,14 @@ const signed = (v, d = 0) => {
   return `<bdi dir="ltr">${+text === 0 ? '' : v > 0 ? '+' : '−'}${text}</bdi>`;
 };
 const date = m => `${MONTHS[m % 12]}، السنة ${Math.floor(m / 12) + 1}`;
-const btn = (a, v, label, o = {}) => `<button type="button" data-a="${a}" data-v="${esc(v ?? '')}" class="${o.cls ?? ''}" ${o.off ? 'disabled' : ''} ${o.attr ?? ''}>${label}</button>`;
+// An unavailable button stays tappable and says why, instead of ignoring the tap.
+const btn = (a, v, label, o = {}) => `<button type="button" data-a="${a}" data-v="${esc(v ?? '')}" class="${o.cls ?? ''}" ${o.off ? `aria-disabled="true" data-why="${esc(o.why ?? '')}"` : ''} ${o.attr ?? ''}>${label}</button>`;
 
 /** Game action button; shows its price, or the reason it is unavailable. */
 function action(id, label, arg) {
   const why = G.cannot(s, id, arg), a = G.ACTIONS[id];
   const price = a.influence ? ` · ${a.influence} نفوذ` : a.treasury ? ` · ${a.treasury} مليار` : '';
-  return btn('act', arg ? `${id}|${arg}` : id, `${label}<span class="soft">${why && !why.startsWith('يحتاج') ? ` · ${why}` : price}</span>`, { off: !!why });
+  return btn('act', arg ? `${id}|${arg}` : id, `${label}<span class="soft">${why && !why.startsWith('يحتاج') ? ` · ${why}` : price}</span>`, { off: !!why, why });
 }
 
 function bar(name, v, { good = 1, prev, unit = '' } = {}) {
@@ -347,8 +348,8 @@ function revenuePage() {
   return `<div class="ledger"><p><b class="up">${signed(levies, 1)}</b>من الرسوم شهريًا</p><p><b class="up">${signed(firms, 1)}</b>من الشركات الوطنية شهريًا</p><p><b>${num(fund.balance, 1)}</b>مليار في الصندوق السيادي</p></div>
 <section class="stackd"><h2>الرسوم والإيرادات</h2><p class="soft">لكل مصدر ثلاثة مستويات. الدخل يبدأ فورًا، والأثر على الناس يظهر خلال أشهر.</p><div class="laws">${LEVIES.filter(l => !R.cannotLevy(s, l.id)).map(l => { const n = R.levelOf(s, l.id); return `<section class="card"><div><h3>${l.name}</h3><p class="soft">${l.note}</p></div><div class="row sp"><span>${n ? `<b class="up">${signed(R.levyIncome(s, l.id), 1)}</b> شهريًا` : `كل مستوى نحو ${num(R.levyIncome(s, l.id, 1), 1)} شهريًا`}</span><div class="step">${btn('levy', `${l.id}|${n - 1}`, '−', { off: n <= 0, attr: `aria-label="خفض ${l.name}" data-f="levy${l.id}-"` })}<b>${n}</b>${btn('levy', `${l.id}|${n + 1}`, '+', { off: n >= R.MAX_LEVEL, attr: `aria-label="رفع ${l.name}" data-f="levy${l.id}+"` })}</div></div><p class="fx">${mark(l.mods, Math.max(1, n))}</p></section>`; }).join('')}</div></section>
 <section class="stackd"><h2>الشركات الوطنية</h2><p class="soft">تملكها الدولة بالكامل. اختر لكل شركة بين الربح وخدمة الناس.</p><div class="laws">${FIRMS.map(x => { const own = s.revenue.firms[x.id]; return `<section class="card"><div><h3>${x.name}</h3><p class="soft">${x.note}${own ? ` · الحجم ${own.level} من ${R.MAX_LEVEL}` : ''}</p></div>${own
-    ? `<p><b class="up">${signed(R.firmIncome(s, x.id), 1)}</b> مليار شهريًا</p><div class="row">${each(POLICIES, (k, p) => btn('policy', `${x.id}|${k}`, p.name, { cls: 'seg', attr: `aria-pressed="${own.policy === k}"` }))}</div><div class="row">${own.level < R.MAX_LEVEL ? btn('expand', x.id, `توسعة · ${num(R.expandCost(s, x.id), 1)}`, { off: s.treasury < R.expandCost(s, x.id) }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>`
-    : `<p>تأسيسها ${num(x.cost)} مليار، وربحها نحو ${num(x.income, 1)} شهريًا</p><div>${btn('found', x.id, s.treasury < x.cost ? `يحتاج ${x.cost} مليار` : 'تأسيس الشركة', { off: s.treasury < x.cost })}</div>`}</section>`; }).join('')}</div></section>
+    ? `<p><b class="up">${signed(R.firmIncome(s, x.id), 1)}</b> مليار شهريًا</p><div class="row">${each(POLICIES, (k, p) => btn('policy', `${x.id}|${k}`, p.name, { cls: 'seg', attr: `aria-pressed="${own.policy === k}"` }))}</div><div class="row">${own.level < R.MAX_LEVEL ? btn('expand', x.id, `توسعة · ${num(R.expandCost(s, x.id), 1)}`, { off: s.treasury < R.expandCost(s, x.id), why: `التوسعة تحتاج ${R.expandCost(s, x.id)} مليار، وفي الخزينة ${Math.round(s.treasury)}` }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>`
+    : `<p>تأسيسها ${num(x.cost)} مليار، وربحها نحو ${num(x.income, 1)} شهريًا</p><div>${btn('found', x.id, R.shortfall(s, x.id) ? `تأسيس بقرض ${num(R.shortfall(s, x.id), 1)} مليار` : 'تأسيس الشركة', { off: !!R.cannotFound(s, x.id), why: R.cannotFound(s, x.id) })}</div>`}</section>`; }).join('')}</div></section>
 <section class="card"><h2>الصندوق السيادي</h2><p>يستثمر فائض الدولة ويكبر مع الوقت. إن فرغت الخزينة يغطي العجز قبل الاقتراض.</p>${fund.balance ? `<p>نتيجة الشهر الماضي <b class="${fund.last < 0 ? 'down' : 'up'}">${signed(fund.last, 1)} مليار</b></p>` : ''}
 <div class="row">${[10, 100, 500].map(n => btn('deposit', n, `إيداع ${n}`, { off: s.treasury < n })).join('')}${[10, 100, 500].map(n => btn('withdraw', n, `سحب ${n}`, { off: fund.balance < n })).join('')}</div>
 <h3>خطة الاستثمار</h3><div class="three">${each(PLANS, (k, p) => btn('plan', k, `<b>${p.name}</b><span class="soft">${p.note}</span>`, { cls: 'pick', attr: `aria-pressed="${fund.plan === k}"` }))}</div></section>`;
@@ -526,7 +527,12 @@ const go = {
 
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
-  if (!b || b.disabled) return;
+  if (!b) return;
+  if (b.ariaDisabled === 'true' || b.getAttribute('aria-disabled') === 'true') {
+    const label = b.innerText.trim().replace(/\s+/g, ' ');
+    toast(b.dataset.why || (label.length > 3 ? `غير متاح الآن: ${label}` : 'وصلت إلى الحد'));
+    return;
+  }
   let r;
   try { r = go[b.dataset.a](b.dataset.v); } catch (err) { toast(err.message); }
   if (r !== 'keep') sure = false;

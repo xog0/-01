@@ -1,5 +1,5 @@
 // Shared helpers for the simulation modules. They change the draft state they are given; callers copy first.
-import { METRICS, GROUPS, BLOCS, NAMES } from './data.js';
+import { METRICS, GROUPS, BLOCS, NAMES, TECHS } from './data.js';
 
 const BLOC_IDS = Object.keys(BLOCS);
 export const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
@@ -73,3 +73,7 @@ export function priceOf(fx) {
   const parts = Object.entries(fx).map(([k, d]) => goodness(k, d));
   return (sum(parts.filter(x => x > 0)) + sum(parts.filter(x => x < 0)) * 0.7) * 0.7;
 }
+
+export const DEBT_LIMIT = 200, RICH_LIMIT = 1000;
+/** Lenders trust oil countries, and any country that completes a major energy project, up to a trillion. */
+export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t.credit && s.techs.includes(t.id)) ? RICH_LIMIT : DEBT_LIMIT);

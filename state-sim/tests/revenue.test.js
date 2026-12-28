@@ -42,7 +42,7 @@ test('a national company earns by policy, grows, and can be sold once', () => {
   assert.ok(sold.treasury > s.treasury && sold.treasury < 200, 'no profit from founding and selling at once');
   assert.throws(() => R.sellFirm(sold, 'airline'));
   assert.throws(() => R.found(s, 'airline'));
-  assert.throws(() => R.found({ ...s, treasury: 1 }, 'bank'));
+  assert.throws(() => R.found({ ...s, treasury: 1, debt: 199 }, 'bank'));
   assert.throws(() => R.setPolicy(s, 'airline', 'x'));
 });
 
@@ -75,4 +75,14 @@ test('a version 6 save is upgraded and keeps its projects', () => {
   const old = JSON.parse(readFileSync(new URL('./save-v6.json', import.meta.url))), s = G.loadSave(old);
   assert.ok(s); assert.deepEqual(s.invest, old.invest);
   for (const bad of [{ levies: { vat: 'x' } }, { fund: null }, { firms: { zzz: { level: 1, policy: 'profit' } } }]) assert.equal(G.loadSave({ ...s, revenue: { ...s.revenue, ...bad } }), null);
+});
+
+test('a company can be founded on credit when the treasury is short, within the credit line', () => {
+  const s = { ...game({ resource: 'oil' }), treasury: 12, debt: 0 };
+  assert.equal(R.cannotFound(s, 'bank'), null);
+  const n = R.found(s, 'bank');
+  assert.equal(n.treasury, 0);
+  assert.ok(Math.abs(n.debt - 33 * 1.05) < 1e-9 && n.revenue.firms.bank);
+  assert.ok(R.cannotFound({ ...s, debt: 790 }, 'bank'));
+  assert.throws(() => R.found({ ...s, debt: 790 }, 'bank'));
 });

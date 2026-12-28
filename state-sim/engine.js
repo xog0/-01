@@ -1,6 +1,6 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, EVENTS, CITIZENS, approvalOf } from './data.js';
-import { clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
+import { RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
 import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask } from './staff.js';
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
@@ -10,7 +10,7 @@ export const VERSION = 10;
 export const OPENING = 1000;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
 export const DECREE_MONTHS = 12, DEMAND_MONTHS = 6, THREAD = 24;
-const DEBT_LIMIT = 200, RICH_LIMIT = 1000;
+export { debtLimit };
 const POST_IDS = Object.keys(POSTS), BLOC_IDS = Object.keys(BLOCS);
 /** How the research chief works: picks the next research, in which field, with how many paid boosts a month. */
 const freshLab = () => ({ auto: true, focus: 'all', fund: 0 });
@@ -71,8 +71,6 @@ const perks = s => [...TECHS.filter(t => s.techs.includes(t.id)), ...LAWS.filter
 const orderMod = (s, k) => clamp(sum(s.decrees.map(d => (d.fx[k] ?? 0) * 0.6)), -12, 12);
 const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k) + investMod(s, k) + revenueMod(s, k) + staffMod(s, k);
 
-/** Lenders trust oil countries, and any country that completes a major energy project, up to a trillion. */
-export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t.credit && s.techs.includes(t.id)) ? RICH_LIMIT : DEBT_LIMIT);
 
 export function forecast(s) {
   const m = s.metrics;

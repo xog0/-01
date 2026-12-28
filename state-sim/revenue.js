@@ -1,6 +1,6 @@
 // Direct state revenue: levies, national companies and the sovereign fund.
 import { LEVIES, FIRMS, POLICIES, PLANS } from './data.js';
-import { clamp, copy, sum, between, need, playable, applyFx, report } from './core.js';
+import { debtLimit, clamp, copy, sum, between, need, playable, applyFx, report } from './core.js';
 
 export const MAX_LEVEL = 3;
 export const freshRevenue = () => ({ levies: {}, firms: {}, fund: { balance: 0, plan: 'balanced', last: 0 } });
@@ -49,13 +49,22 @@ export const expandCost = (s, id) => tenth(firmOf(id).cost * (0.7 + 0.3 * s.reve
 export const firmValue = (s, id) => tenth(firmOf(id).cost * (0.55 + 0.3 * s.revenue.firms[id].level) * (0.6 + s.metrics.economy / 180));
 const owned = (s, id) => need(Object.hasOwn(s.revenue.firms, id), 'الدولة لا تملك هذه الشركة');
 
+/** Billions missing from the treasury to found a company. */
+export const shortfall = (s, id) => Math.max(0, firmOf(id).cost - Math.max(0, s.treasury));
+
+export function cannotFound(s, id) {
+  if (s.over) return 'انتهت اللعبة';
+  if (!firmOf(id) || Object.hasOwn(s.revenue.firms, id)) return 'لا يمكن تأسيس هذه الشركة';
+  const gap = shortfall(s, id);
+  return gap && s.debt + gap > debtLimit(s) * 0.8 ? `ينقصك ${tenth(gap)} مليار، ولا أحد يقبل إقراضك` : null;
+}
+
+/** Pays from the treasury first and borrows whatever is missing. */
 export function found(prev, id) {
-  playable(prev);
-  const f = firmOf(id);
-  need(f && !Object.hasOwn(prev.revenue.firms, id), 'لا يمكن تأسيس هذه الشركة');
-  need(prev.treasury >= f.cost, `يحتاج ${f.cost} مليار`);
-  const s = copy(prev);
-  s.treasury -= f.cost;
+  const why = cannotFound(prev, id);
+  need(!why, why);
+  const f = firmOf(id), s = copy(prev), gap = shortfall(prev, id);
+  s.treasury -= f.cost - gap; s.debt += gap * 1.05;
   s.revenue.firms[id] = { level: 1, policy: 'mixed' };
   report(s, `تأسيس ${f.name}`);
   return s;
