@@ -611,13 +611,23 @@ ${done.length ? `<h3>تعمل الآن</h3><ul>${done.map(w => row(w, `<span cla
 ${deals.length ? `<h3>عقود سارية</h3><ul>${deals.map(d => `<li><b>${I.exportOf(d.item).name}</b><span class="soft">${d.buyer} · حتى ${date(d.until)}</span><span class="up">${signed(d.monthly, 1)} مليار شهريًا</span></li>`).join('')}</ul>` : ''}${offers.length || deals.length ? '' : '<p class="soft">لا عروض الآن. تصل العروض من الخارج مع الوقت، والأبحاث تفتح سلعًا جديدة.</p>'}</section></div>`;
 }
 
+/** A national company: how it is doing, and at least one way to found or grow it whatever the treasury holds. */
+function firmCard(x) {
+  const own = s.revenue.firms[x.id], cost = own ? R.expandCost(s, x.id) : x.cost, gap = R.missing(s, cost), no = own ? R.cannotExpand(s, x.id) : R.cannotFound(s, x.id), pal = R.cannotPartner(s, x.id), full = own?.level >= R.FIRM_LEVEL, share = R.stateShare(s, x.id);
+  const name = own ? 'توسعة' : 'تأسيس', price = gap ? (gap < cost ? `${num(cost, 1)} مليار، منها ${num(gap, 1)} قرض` : `${num(cost, 1)} مليار بقرض`) : `${num(cost, 1)} مليار`;
+  const back = own && share < 1 && R.cannotBuyBack(s, x.id);
+  return `<section class="card"><div><h3>${x.name}</h3><p class="soft">${x.note}</p></div>${own
+    ? `<p><b class="up">${signed(R.firmIncome(s, x.id), 1)}</b> مليار شهريًا · الحجم <b>${own.level}</b> من ${R.FIRM_LEVEL}${share < 1 ? ` · حصة الدولة <b>${num(share * 100, 0, '%')}</b>` : ''}</p><div class="row">${each(POLICIES, (k, p) => btn('policy', `${x.id}|${k}`, p.name, { cls: 'seg', attr: `aria-pressed="${own.policy === k}"` }))}</div>`
+    : `<p>ربحها نحو ${num(x.income, 1)} مليار شهريًا، ويزيد مع كل توسعة</p>`}
+${full ? '<p class="up">وصلت إلى أكبر حجم.</p>' : `<div class="stackd">${btn(own ? 'expand' : 'found', x.id, `<b>${name}</b><span class="soft">${no ?? price}</span>`, { cls: 'act', off: !!no, why: no })}${btn(own ? 'expandwith' : 'foundwith', x.id, `<b>${name} مع شريك خاص</b><span class="soft">${pal ?? (own ? 'يدفع الكلفة كلها، وله معظم ربح التوسعة · الفساد +0.8' : 'يدفع الكلفة كلها، وله نصف الربح · الفساد +0.8')}</span>`, { cls: 'act', off: !!pal, why: pal })}</div>`}
+${own ? `<div class="row">${share < 1 ? btn('buyback', x.id, `شراء حصة الشريك · ${num(R.buyBackCost(s, x.id), 1)}`, { off: !!back, why: back }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>` : ''}</section>`;
+}
+
 function revenuePage() {
   const { levies, firms } = R.revenues(s), fund = s.revenue.fund, mark = (k, d) => effects({ fx: Object.fromEntries(Object.entries(k).map(([x, v]) => [x, v * d])) });
   return `<div class="ledger"><p><b class="up">${signed(levies, 1)}</b>من الرسوم شهريًا</p><p><b class="up">${signed(firms, 1)}</b>من الشركات الوطنية شهريًا</p><p><b>${num(fund.balance, 1)}</b>مليار في الصندوق السيادي</p></div>
 <section class="stackd"><h2>الرسوم والإيرادات</h2><p class="soft">لكل مصدر ثلاثة مستويات. الدخل يبدأ فورًا، والأثر على الناس يظهر خلال أشهر.</p><div class="laws">${LEVIES.filter(l => !R.cannotLevy(s, l.id)).map(l => { const n = R.levelOf(s, l.id); return `<section class="card"><div><h3>${l.name}</h3><p class="soft">${l.note}</p></div><div class="row sp"><span>${n ? `<b class="up">${signed(R.levyIncome(s, l.id), 1)}</b> شهريًا` : `كل مستوى نحو ${num(R.levyIncome(s, l.id, 1), 1)} شهريًا`}</span><div class="step">${btn('levy', `${l.id}|${n - 1}`, '−', { off: n <= 0, attr: `aria-label="خفض ${l.name}" data-f="levy${l.id}-"` })}<b>${n}</b>${btn('levy', `${l.id}|${n + 1}`, '+', { off: n >= R.MAX_LEVEL, attr: `aria-label="رفع ${l.name}" data-f="levy${l.id}+"` })}</div></div><p class="fx">${mark(l.mods, Math.max(1, n))}</p></section>`; }).join('')}</div></section>
-<section class="stackd"><h2>الشركات الوطنية</h2><p class="soft">تملكها الدولة بالكامل. اختر لكل شركة بين الربح وخدمة الناس.</p><div class="laws">${FIRMS.map(x => { const own = s.revenue.firms[x.id]; return `<section class="card"><div><h3>${x.name}</h3><p class="soft">${x.note}${own ? ` · الحجم ${own.level} من ${R.MAX_LEVEL}` : ''}</p></div>${own
-    ? `<p><b class="up">${signed(R.firmIncome(s, x.id), 1)}</b> مليار شهريًا</p><div class="row">${each(POLICIES, (k, p) => btn('policy', `${x.id}|${k}`, p.name, { cls: 'seg', attr: `aria-pressed="${own.policy === k}"` }))}</div><div class="row">${own.level < R.MAX_LEVEL ? btn('expand', x.id, `توسعة · ${num(R.expandCost(s, x.id), 1)}`, { off: s.treasury < R.expandCost(s, x.id), why: `التوسعة تحتاج ${R.expandCost(s, x.id)} مليار، وفي الخزينة ${Math.round(s.treasury)}` }) : ''}${btn('sellfirm', x.id, `خصخصة · ${num(R.firmValue(s, x.id), 1)}`)}</div>`
-    : `<p>تأسيسها ${num(x.cost)} مليار، وربحها نحو ${num(x.income, 1)} شهريًا</p><div>${btn('found', x.id, R.shortfall(s, x.id) ? `تأسيس بقرض ${num(R.shortfall(s, x.id), 1)} مليار` : 'تأسيس الشركة', { off: !!R.cannotFound(s, x.id), why: R.cannotFound(s, x.id) })}</div>`}</section>`; }).join('')}</div></section>
+<section class="stackd"><h2>الشركات الوطنية</h2><p class="soft">إن لم يكفِ مال الخزينة يُكمَل بقرض، أو يدفع شريك خاص الكلفة مقابل حصة من الربح. اختر لكل شركة بين الربح وخدمة الناس.</p><div class="laws">${FIRMS.map(firmCard).join('')}</div></section>
 <section class="card"><h2>الصندوق السيادي</h2><p>يستثمر فائض الدولة ويكبر مع الوقت. إن فرغت الخزينة يغطي العجز قبل الاقتراض.</p>${fund.balance ? `<p>نتيجة الشهر الماضي <b class="${fund.last < 0 ? 'down' : 'up'}">${signed(fund.last, 1)} مليار</b></p>` : ''}
 <div class="row">${[10, 100, 500].map(n => btn('deposit', n, `إيداع ${n}`, { off: s.treasury < n })).join('')}${[10, 100, 500].map(n => btn('withdraw', n, `سحب ${n}`, { off: fund.balance < n })).join('')}</div>
 <h3>خطة الاستثمار</h3><div class="three">${each(PLANS, (k, p) => btn('plan', k, `<b>${p.name}</b><span class="soft">${p.note}</span>`, { cls: 'pick', attr: `aria-pressed="${fund.plan === k}"` }))}</div></section>`;
@@ -964,6 +974,9 @@ const go = {
   levy: v => { const [id, n] = v.split('|'); s = R.setLevy(s, id, +n); },
   found: v => { s = R.found(s, v); toast(s.news[0].text); },
   expand: v => { s = R.expand(s, v); toast(s.news[0].text); },
+  foundwith: v => { s = R.found(s, v, 'partner'); toast(s.news[0].text); },
+  expandwith: v => { s = R.expand(s, v, 'partner'); toast(s.news[0].text); },
+  buyback: v => { s = R.buyBack(s, v); toast(s.news[0].text); },
   policy: v => { s = R.setPolicy(s, ...v.split('|')); },
   sellfirm: v => { s = R.sellFirm(s, v); toast(s.news[0].text); },
   deposit: v => { s = R.deposit(s, +v); toast(`أُودع ${v} مليار في الصندوق`); },
