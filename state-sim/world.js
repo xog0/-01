@@ -1,6 +1,6 @@
 // Neighbouring countries: relations, pacts, alliances and wars.
 import { NATIONS, PLANS_OF_WAR } from './trials.js';
-import { clamp, copy, sum, rnd, between, need, playable, applyFx, report, pressure } from './core.js';
+import { clamp, copy, sum, rnd, between, need, playable, applyFx, report, pressure, chronicle } from './core.js';
 
 export const nationOf = id => NATIONS.find(n => n.id === id);
 export const freshWorld = (press = 1) => ({ nations: Object.fromEntries(NATIONS.map(n => [n.id, { relation: n.relation, power: Math.round(n.power + (press - 1) * 14), pact: false, ally: false, dealt: -1 }])), war: null, wars: { won: 0, lost: 0 } });
@@ -69,7 +69,7 @@ export function startWar(s, id) {
   n.pact = false; n.ally = false; n.relation = Math.min(n.relation, 8);
   s.war = { nation: id, front: 0, plan: 'hold', since: s.month, armed: false };
   applyFx(s, { military: 5, business: -5, trust: 2 });
-  report(s, `الحرب بدأت مع ${nationOf(id).name}`);
+  report(s, `الحرب بدأت مع ${nationOf(id).name}`); chronicle(s, `دخلت الحرب مع ${nationOf(id).name}`, 'war');
 }
 
 /** Fighting strength of each side this month. */
@@ -125,6 +125,7 @@ function stepWar(s) {
   if (w.front >= 100) {
     s.war = null; s.wars.won += 1; n.relation = 38; n.power = clamp(n.power - 20);
     applyFx(s, { treasury: 160, influence: 3, military: 14, trust: 8, youth: 6, workers: 6, retirees: 6, threat: -25 });
+    chronicle(s, `انتصرت على ${name}`, 'war');
     report(s, `نصر على ${name}: تعويضات بقيمة 160 مليارًا واحتفالات في كل مدينة`);
   } else if (w.front <= -100) {
     s.over = { type: 'invaded', win: false };

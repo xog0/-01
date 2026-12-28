@@ -84,3 +84,6 @@ export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t
 
 /** How hard the world pushes: the chosen level, growing slowly over a long rule. */
 export const pressure = s => LEVELS[s.level].press * (1 + Math.min(0.5, s.month / 120));
+
+/** Remembers a decision or turning point for the closing story. */
+export function chronicle(s, text, kind = 'choice') { s.chronicle = [...s.chronicle, { month: s.month, text, kind }].slice(-90); }

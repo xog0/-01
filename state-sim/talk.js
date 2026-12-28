@@ -209,7 +209,7 @@ const fxKeys = () => `${Object.entries(METRICS).map(([k, x]) => `${k}=${x.name}`
 const round = v => Math.round(v * 10) / 10;
 const turns = (s, id) => (s.chats[id] ?? []).slice(-10).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text }));
 
-function facts(s) {
+export function facts(s) {
   const f = G.forecast(s);
   const heat = [s.crisis && `أزمة كبرى جارية: ${D.crisisOf(s.crisis.id).name} (الشدة ${Math.round(s.crisis.severity)} من 100)`, s.war && `حرب مع ${W.nationOf(s.war.nation).name}، والجبهة عند ${Math.round(s.war.front)} (100 نصر، -100 هزيمة)`, `زعيم المعارضة ${D.rivalOf(s).name}، وتأييده ${Math.round(s.rival.support)}%`].filter(Boolean).join('. ');
   return `${heat}.
@@ -221,7 +221,7 @@ function facts(s) {
 آخر الأخبار: ${s.news.slice(0, 4).map(n => n.text).join(' | ')}`;
 }
 
-const STYLE = 'اكتب بعربية بسيطة وطبيعية، من جملتين إلى أربع، بلا رموز تعبيرية ولا تنسيق. ابق داخل الشخصية. هذه لعبة محاكاة لدولة خيالية: لا تذكر دولًا أو أشخاصًا حقيقيين. لا تخترع أرقامًا تخالف الحقائق أعلاه.';
+export const STYLE = 'اكتب بعربية بسيطة وطبيعية، من جملتين إلى أربع، بلا رموز تعبيرية ولا تنسيق. ابق داخل الشخصية. هذه لعبة محاكاة لدولة خيالية: لا تذكر دولًا أو أشخاصًا حقيقيين. لا تخترع أرقامًا تخالف الحقائق أعلاه.';
 
 export function ministerPrompt(s, post, message) {
   const m = s.ministers[post], level = v => (v > 65 ? 'عالٍ' : v > 40 ? 'متوسط' : 'منخفض');

@@ -8,13 +8,18 @@ import * as S from './staff.js';
 import * as W from './world.js';
 import * as D from './drama.js';
 import * as P from './reports.js';
+import * as L from './life.js';
+import * as F from './forum.js';
+import * as N from './paper.js';
+import { CARE, SECRETS } from './lifedata.js';
 import { LEVELS, NATIONS, PLANS_OF_WAR, FACE, BADGES } from './trials.js';
 
 const KEY = 'state-sim-save';
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', ministries: 'الوزارات', staff: 'الفريق والمهام', reports: 'التقارير', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', court: 'القصر', ministries: 'الوزارات', staff: 'الفريق والمهام', reports: 'التقارير', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
+  died: ['رحيل على رأس العمل', 'توقف قلبك قبل أن تنهي آخر ملف. كان الطبيب قد حذرك.'],
   bankrupt: ['أفلست الدولة', 'تجاوز الدين الحد الذي يقبله أي مقرض، وتولى الدائنون إدارة الخزينة.'],
   revolution: ['ثورة في الشوارع', 'ثلاثة أشهر من الغضب الشديد انتهت بدخول الناس إلى القصر.'],
   coup: ['انقلاب عسكري', 'دبابات أمام القصر عند الفجر. والبيان الأول يُقرأ على التلفاز.'],
@@ -45,10 +50,11 @@ let s = null, tab = 'office', sure = false, timer = 0;
 let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
 let desk = 'revenue'; // which half of the investment tab is open
 let dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; // the open report, list filter, unsent message, text being edited
+let room = 'life', topic = '', words = '', reel = null, story = null, issueNo = 0; // the palace: open room, drafts, epilogue slide, narrated ending, paper shown
 let menu = null; // the choice list that is open
 let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
-let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', level: 'hard', post: '', domain: 'diplomacy' };
+let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', level: 'hard', look: 'man', secret: 'degree', post: '', domain: 'diplomacy' };
 
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const each = (o, f) => Object.entries(o).map(([k, v]) => f(k, v)).join('');
@@ -90,6 +96,7 @@ function fxLabel(k) {
   if (k === 'debt') return ['الدين', -1];
   if (k === 'influence') return ['النفوذ', 1];
   if (k === 'loyal:@') return ['ولاء الوزير', 1];
+  if (k.startsWith('l:')) return { health: ['صحتك', 1], stress: ['إرهاقك', -1], spouse: [L.spouseName(s), 1], kids: ['أولادك', 1], risk: ['خطر السر', -1], rival: ['المعارضة', -1] }[k.slice(2)];
   if (k.startsWith('bloc:')) return [`دعم ${BLOCS[k.slice(5)].of}`, 1];
   if (k.startsWith('loyal:')) return [`ولاء وزير ${POSTS[k.slice(6)].short}`, 1];
   return k in METRICS ? [METRICS[k].name, METRICS[k].good] : [`رضا ${GROUPS[k].of}`, 1];
@@ -288,13 +295,113 @@ async function askAuthor(id, message) {
 
 const plainReport = r => `${r.subject}\n${r.name}، ${r.title} · ${date(r.month)} · النسخة ${r.version}\n\n${r.text}\n\n${r.figures.map(([n, v]) => `${n}: ${v}`).join('\n')}${r.do ? `\n\nالتوصية: ${P.doName(r.do)}` : ''}`;
 
+// ---------- The palace: private life, cabinet, summit, paper ----------
+
+/** Asks Claude, or uses the ready voice. Resolves to the checked answer; throws a message for the player. */
+async function consult(prompt, read, offline, asText = false) {
+  if (simple || !claude) return offline();
+  try {
+    const raw = asText ? (await claude(prompt, { cache: false })).text : await claude.json(prompt, { cache: false }), out = read(raw);
+    if (out) return out;
+  } catch (e) {
+    if (OFF.includes(e?.code)) { simple = true; return offline(); }
+    throw new Error(FAULTS[e?.code] ?? 'تعذر وصول الرد. أعد المحاولة.');
+  }
+  throw new Error('لم يصل الرد كاملًا. أعد المحاولة.');
+}
+/** Runs one conversation step: shows waiting, applies the answer to the current game, reports failure. */
+async function step(key, ask, apply, undo) {
+  if (waitingFor) return;
+  const now = era; waitingFor = key; fault = ''; render();
+  let out = null, failed = '';
+  try { out = await ask(); } catch (e) { failed = e.message; }
+  if (now !== era) return;
+  waitingFor = null;
+  try { if (out) apply(out); } catch (e) { failed = e.message; }
+  if (failed) { fault = failed; undo?.(); }
+  render(); save();
+}
+
+const WOMEN = new Set('هالة ريم منى لمى نادية عبير سارة جميلة دلال رنا سوسن هند أمل غادة ليلى شيماء بسمة رغد نوف تهاني ميساء جواهر ندى لطيفة مريم شهد سمر أروى وفاء دانة'.split(' '));
+const CLOTHS = ['#3a4a6b', '#7a2f56', '#26476b', '#5a7d5a', '#8a5a3c', '#4a3a6b', '#23262e'], SKINS = ['#e0ac86', '#c98f6b', '#b67c57', '#d9a27c', '#8d5a3c'];
+const hash = x => [...String(x)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const lookOf = name => { const h = hash(name), w = WOMEN.has(name.split(' ')[0]); return [CLOTHS[h % 7], SKINS[(h >>> 4) % 5], w ? (h % 3 ? 'veil' : 'long') : h % 4 ? 'short' : 'curly', '#2b211d']; };
+const ROOMS = { life: 'حياتك', council: 'مجلس الوزراء', summit: 'القمة', paper: 'الجريدة' };
+function sceneCard() {
+  const x = L.sceneOf(s); if (!x) return '';
+  return `<section class="scene"><span class="tag">${x.at ? 'الماضي' : 'خلف الأبواب'}</span><h2>${x.title}</h2><p class="says">${x.text}</p><div class="three">${x.choices.map((c, i) => { const why = L.cannotLive(s, i); return btn('live', i, `<b>${c.label}</b><span class="fx">${effects(c)}</span>`, { cls: 'choice', off: !!why, why }); }).join('')}</div></section>`;
+}
+const secretPicker = (now, a) => `<div class="lives">${each(SECRETS, (k, x) => btn(a, a === 'pick' ? `secret|${k}` : k, `<b>${x.name}</b><span class="soft">${x.truth}</span><span class="up">${x.giftNote}</span>`, { cls: 'pick', attr: `aria-pressed="${now === k}"` }))}</div>`;
+
+function lifeRoom() {
+  const v = s.life, x = v.secret;
+  return `<div class="two"><section class="card"><h2>${esc(s.country.leader)}</h2>${bar('الصحة', v.health)}${bar('الإرهاق', v.stress, { good: -1 })}${v.alone ? '<p class="soft">تعيش وحدك الآن.</p>' : bar(`علاقتك مع ${L.spouseName(s)}`, v.spouse)}${bar('علاقتك مع كريم وجنى', v.kids)}<p class="soft">الإرهاق فوق 52 يأكل من صحتك كل شهر. وإن وصلت الصحة إلى الصفر انتهى كل شيء.</p><div class="row">${[['man', 'رجل'], ['woman', 'امرأة']].map(([k, n]) => btn('look', k, `المظهر: ${n}`, { cls: 'seg', attr: `aria-pressed="${v.look === k}"` })).join('')}</div></section>
+<section class="card"><h2>${x ? SECRETS[x.id].name : 'اختر ماضيك'}</h2>${x ? `<p>${SECRETS[x.id].truth}</p>${x.state === 'hidden' ? `${bar('اقتراب الانكشاف', x.risk, { good: -1 })}<p class="soft">خصومك يبحثون. كبير الحرس يستطيع إبعاد الخطر، لا إنهاءه.</p>` : `<p><b class="${x.state === 'confessed' ? 'up' : 'down'}">${x.state === 'confessed' ? 'اعترفت به أمام الناس.' : 'انكشف على الصفحة الأولى.'}</b></p>`}` : `<p>لكل حاكم سر. ما تختاره يعطيك شيئًا الآن، ويطاردك لاحقًا.</p>${secretPicker(null, 'secret')}`}</section></div>
+<section class="card"><div class="row sp"><h2>وقتك الخاص هذا الشهر</h2><b>بقي ${v.steps} من ${L.STEPS}</b></div><div class="lives">${CARE.map(a => { const why = L.cannotCare(s, a.id); return btn('care', a.id, `<b>${a.label}</b><span class="fx">${effects({ fx: a.fx })}</span>`, { cls: 'act', off: !!why, why }); }).join('')}</div></section>
+<section class="stackd"><h2>دفتر أيامك</h2>${v.log.length ? `<ul>${v.log.slice(0, 8).map(l => `<li>${esc(l.text)}<span class="soft">${date(l.month)}</span></li>`).join('')}</ul>` : '<p class="soft">لم تكتب شيئًا بعد.</p>'}</section>`;
+}
+
+const STANCE = { for: ['مؤيد', 'up'], against: ['معترض', 'down'], mixed: ['متردد', 'soft'] };
+const mini = look => `<svg class="face" viewBox="0 0 58 58" aria-hidden="true"><path d="M7 58q2-19 22-19t22 19z" fill="${look[0]}"/>${look[2] === 'veil' ? `<path d="M13 46V25a16 17 0 0 1 32 0v21z" fill="${look[0]}"/>` : look[2] === 'long' ? `<path d="M15 44V24a14 15 0 0 1 28 0v20z" fill="${look[3] ?? '#2b211d'}"/>` : ''}<ellipse cx="29" cy="27" rx="10.5" ry="13" fill="${look[1]}"/>${look[2] === 'veil' ? '' : `<path d="M17 25q0-15 12-15t12 15q-5-7-12-7t-12 7z" fill="${look[3] ?? '#2b211d'}"/>`}<g fill="#2b211d"><circle cx="25" cy="26" r="1.5"/><circle cx="33" cy="26" r="1.5"/></g></svg>`;
+
+function councilRoom() {
+  const m = s.council, busy = waitingFor === 'council', no = F.cannotMeet(s);
+  if (!m) return `<section class="card"><h2>ما القضية المطروحة اليوم؟</h2><div class="row">${F.TOPICS.map(x => btn('topic', x.title, x.title, { off: !!no || !!waitingFor, why: no })).join('')}</div><label for="topic">أو اطرح قضيتك<textarea id="topic" rows="2" maxlength="160" placeholder="مثال: هل نبني عاصمة جديدة في الصحراء؟">${esc(topic)}</textarea></label><div>${btn('convene', '', busy ? 'الوزراء يدخلون القاعة…' : 'عقد الجلسة', { cls: 'go', off: !!no || !!waitingFor, why: no ?? 'بانتظار رد' })}</div>${no ? `<p class="soft">${no}.</p>` : ''}</section>`;
+  return `<section class="stackd"><h2>${esc(m.topic)}</h2><div class="table">${m.lines.map(l => (l.post ? `<div class="msg">${mini(lookOf(s.ministers[l.post].name))}<div><b>${esc(s.ministers[l.post].name)}</b> <span class="soft">${POSTS[l.post].short}</span> <b class="${STANCE[l.stance][1]}">${STANCE[l.stance][0]}</b><blockquote>${esc(l.text)}</blockquote></div></div>` : `<div class="say me"><p>${esc(l.text)}</p></div>`)).join('')}${busy ? '<p class="soft">يتجادلون…</p>' : ''}</div></section>
+${m.decided ? `<section class="card"><h2>القرار: ${esc(m.decided)}</h2><p>انتهت الجلسة. بعضهم خرج راضيًا، وبعضهم لم يصافح أحدًا.</p><div>${btn('endcouncil', '', 'مغادرة القاعة', { cls: 'go' })}</div></section>` : `<section class="card"><h2>القرار لك</h2><div class="three">${m.options.map((o, i) => { const why = F.cannotDecide(s, i); return btn('decide', i, `<b>${esc(o.label)}</b><span class="fx">${o.cost ? `<span class="down">الخزينة −${o.cost}</span>` : ''}${effects({ fx: o.fx })}</span><span class="soft">${o.yes.length ? `يرضي: ${o.yes.map(p => POSTS[p].short).join('، ')}` : ''}${o.no.length ? ` · يغضب: ${o.no.map(p => POSTS[p].short).join('، ')}` : ''}</span>`, { cls: 'pick', off: !!why, why }); }).join('')}</div>
+<label for="words">تكلم في المجلس قبل أن تحسم<textarea id="words" rows="2" maxlength="400" placeholder="مثال: وزير الاقتصاد، من أين سنأتي بالمال؟">${esc(words)}</textarea></label><div class="row">${btn('speakup', '', busy ? 'بانتظار الردود' : 'قلها', { off: !!waitingFor, why: 'بانتظار الردود' })}${btn('endcouncil', '', 'رفع الجلسة بلا قرار')}</div></section>`}`;
+}
+
+function summitRoom() {
+  const m = s.summit, busy = waitingFor === 'summit';
+  if (!m) return `<section class="stackd"><h2>مع من تجتمع؟</h2><div class="four">${NATIONS.map(n => { const no = F.cannotSummit(s, n.id); return btn('summit', n.id, `<b><span class="dot" style="--c:${n.color}"></span> ${n.ruler}</b><span>${n.name}</span><span class="soft">العلاقة ${num(s.nations[n.id].relation)}${s.war?.nation === n.id ? ' · في حرب معك' : ''}</span><span class="soft">${no ?? '1 نفوذ'}</span>`, { cls: 'pick', off: !!no, why: no }); }).join('')}</div></section>`;
+  const n = W.nationOf(m.nation), done = m.patience <= 0;
+  return `<section class="card chat"><div class="row sp"><div class="row">${mini([n.color, '#d9a27c', n.id === 'valmar' ? 'long' : 'short', '#8a8178'])}<div><h2>${n.ruler}</h2><p class="soft">${n.name} · ${n.note}</p></div></div><b class="${done ? 'down' : 'soft'}">${done ? 'اللقاء انتهى فعليًا' : `الصبر المتبقي: ${m.patience}`}</b></div>${bar('أجواء اللقاء', Math.max(0, Math.min(100, F.goodwill(s))))}
+<div class="thread" id="thread" tabindex="0" aria-label="حوار القمة">${m.lines.map(l => `<div class="say ${l.me ? 'me' : ''}"><p>${esc(l.text)}</p>${(l.notes ?? []).map(x => `<b class="note">${esc(x)}</b>`).join('')}</div>`).join('')}${busy ? '<div class="say"><p class="soft">يفكر…</p></div>' : ''}</div>
+${done ? '' : `<label for="words">كلامك<textarea id="words" rows="2" maxlength="400" placeholder="مثال: شعبانا يشربان من النهر نفسه. لنوقع اتفاقًا يفيد الاثنين">${esc(words)}</textarea></label><div class="row">${btn('summitsay', '', busy ? 'بانتظار الرد' : 'قلها', { cls: 'go', off: !!waitingFor, why: 'بانتظار رده' })}${each(F.TERMS, (k, x) => (k === 'peace') === (s.war?.nation === m.nation) ? btn('offer', k, `اعرض: ${x.name}`, { off: !!waitingFor, why: 'بانتظار رده' }) : '')}</div>`}<div>${btn('endsummit', '', 'إنهاء القمة')}</div></section>`;
+}
+
+const ART = {
+  tank: '<path d="M30 96h120l14 18H20z" fill="#4a5038"/><rect x="60" y="70" width="60" height="28" rx="6" fill="#5b6242"/><path d="M118 78h64v8h-64z" fill="#4a5038"/><path d="M182 82q14-14 26 0t26 0" stroke="#c93a21" stroke-width="5" fill="none"/>',
+  storm: '<path d="M60 60a26 26 0 0 1 48-12 22 22 0 0 1 38 12 18 18 0 0 1 0 36H64a18 18 0 0 1-4-36z" fill="#39424a"/><path d="M104 92l-16 24h14l-10 22 28-32h-14l10-14z" fill="#e0a63a"/>',
+  chairs: '<path d="M40 50h12v70H40zM40 86h40v10H40zM70 96h8v24h-8zM200 50h-12v70h12zM200 86h-40v10h40zM170 96h-8v24h8z" fill="#7a4a30"/><path d="M96 60l14 14-14 14M144 60l-14 14 14 14" stroke="#c93a21" stroke-width="7" fill="none"/>',
+  boat: '<path d="M50 78h140l-26 34H80z" fill="#7a2230" transform="rotate(14 120 96)"/><path d="M124 30v52l40-8z" fill="#efeade"/><path d="M20 118q18-12 36 0t36 0 36 0 36 0 36 0 30 0v24H20z" fill="#3f8ba6"/>',
+  cart: '<path d="M60 60h120l-14 46H78z" fill="none" stroke="#39424a" stroke-width="6"/><circle cx="90" cy="122" r="9" fill="#39424a"/><circle cx="154" cy="122" r="9" fill="#39424a"/><circle cx="120" cy="82" r="13" fill="#c93a21"/>',
+  sack: '<path d="M96 50q-50 34-34 78h116q16-44-34-78z" fill="#a98a5e"/><path d="M96 50l-10-20h68l-10 20z" fill="#8a6242"/><circle cx="120" cy="92" r="19" fill="#e0a63a"/><path d="M112 92h16M120 84v16" stroke="#7a4a30" stroke-width="5"/>',
+  sun: '<circle cx="120" cy="80" r="32" fill="#e0a63a"/><g stroke="#e0a63a" stroke-width="7"><path d="M120 28V14M120 132v14M68 80H54M172 80h14M84 44L74 34M156 44l10-10M84 116l-10 10M156 116l10 10"/></g>',
+  cup: '<path d="M76 66h76v36a24 24 0 0 1-24 24h-28a24 24 0 0 1-24-24z" fill="#efeade" stroke="#39424a" stroke-width="4"/><path d="M152 74h12a13 13 0 0 1 0 28h-12" fill="none" stroke="#39424a" stroke-width="5"/><path d="M98 54q-8-12 0-22M120 54q-8-12 0-22" stroke="#8a8178" stroke-width="4" fill="none"/>',
+  mask: '<path d="M60 44q60-22 120 0-4 70-60 92-56-22-60-92z" fill="#efeade" stroke="#39424a" stroke-width="4"/><path d="M82 72q14-12 26 0-12 10-26 0zM132 72q14-12 26 0-12 10-26 0z" fill="#22292f"/><path d="M96 106q24 14 48 0" stroke="#c93a21" stroke-width="5" fill="none"/><path d="M120 44v92" stroke="#c93a21" stroke-width="3" stroke-dasharray="7 5"/>',
+};
+const cartoon = id => `<svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="#dcd6c6"/>${ART[id] ?? ART.cup}</svg>`;
+
+function paperRoom() {
+  if (!s.papers.length) return '<p class="card">يصدر العدد الأول مع الشهر القادم.</p>';
+  const p = s.papers[Math.min(issueNo, s.papers.length - 1)], m = N.TONES[p.tone], busy = waitingFor === 'paper';
+  return `<article class="paper"><header><span>${date(p.month)}</span><h2>${m.name}</h2><span>العدد ${p.no}</span></header><p class="motto">${m.motto} · ${m.note}</p><h3 class="headline">${esc(p.headline)}</h3><div class="sheet"><div>${cartoon(p.art)}<p>${esc(p.lead)}</p>${p.long ? p.long.split('\n').filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('') : ''}</div><div>${p.items.length ? `<h4>أخبار الشهر</h4>${p.items.map(x => `<p>${esc(x)}.</p>`).join('')}` : ''}${p.moves.length ? `<h4>بالأرقام</h4>${p.moves.map(x => `<p>${esc(x)}</p>`).join('')}` : ''}<h4>من الشارع</h4><p>«${esc(p.voice.text)}»<br>${esc(p.voice.name)}</p><p class="aside">${esc(p.aside)}</p></div></div></article>
+<div class="row">${p.long || simple || !claude ? '' : btn('editorial', p.no, busy ? 'رئيسة التحرير تكتب…' : 'اقرأ الافتتاحية كاملة', { cls: 'go', off: !!waitingFor, why: 'بانتظار رد سابق' })}${s.papers.map((x, i) => btn('issue', i, `العدد ${x.no}`, { cls: 'seg', attr: `aria-pressed="${x === p}"` })).join('')}</div>`;
+}
+
+function courtPage() {
+  const rooms = { life: lifeRoom, council: councilRoom, summit: summitRoom, paper: paperRoom };
+  return `<div class="row">${each(ROOMS, (k, n) => btn('room', k, n, { cls: 'seg', attr: `aria-pressed="${room === k}"` }))}</div>
+<div class="col" id="room">${fault ? `<p class="down">${esc(fault)}</p>` : ''}${rooms[room]()}</div>`;
+}
+
+// ---------- The epilogue ----------
+
+const SCENERY = { palace: ['#12333e', 'sun'], desk: ['#2b2530', 'chairs'], war: ['#4a1620', 'tank'], storm: ['#22292f', 'storm'], sun: ['#7a5a1c', 'sun'], rain: ['#1f2f3f', 'boat'], home: ['#4a2e22', 'cup'], mask: ['#2a1f33', 'mask'], end: ['#0b1c22', 'sack'] };
+function reelView() {
+  const slides = N.epilogue(s), x = slides[reel], [bg, art] = SCENERY[x.art] ?? SCENERY.end;
+  return `<section class="reel" style="background:${bg}" aria-live="polite"><div class="film">${x.art === 'palace' ? cityOf() : `<svg viewBox="0 0 240 150" aria-hidden="true">${ART[art]}</svg>`}</div><div class="caption"><h2>${esc(x.title)}</h2>${x.lines.map((l, i) => `<p style="animation-delay:${0.5 + i * 0.9}s">${esc(l)}</p>`).join('')}<div class="row">${reel > 0 ? btn('reel', reel - 1, 'السابق') : ''}${reel < slides.length - 1 ? btn('reel', reel + 1, 'التالي', { cls: 'go' }) : btn('reel', '', 'إنهاء', { cls: 'go' })}<span>${reel + 1} من ${slides.length}</span>${reel < slides.length - 1 ? btn('reel', '', 'تخطي') : ''}</div></div></section>`;
+}
+
 function office() {
   const e = G.eventOf(s), m = e && s.ministers[s.event.post];
   const fill = t => esc(t).replace('{جارة}', W.nationOf(s.event.nation)?.name ?? 'دولة مجاورة').replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name);
   const file = e
     ? `<section class="file" id="file"><span class="tag">ملف عاجل: ${e.cat}</span><h2>${fill(e.title)}</h2><p>${fill(e.text)}</p>${e.choices.map((c, i) => btn('choose', i, `<b>${c.label}</b><span class="fx">${effects(c)}</span>`, { cls: 'choice' })).join('')}</section>`
     : `<section class="file calm" id="file"><h2>لا ملفات عاجلة على مكتبك</h2><p>راجع الميزانية والوزراء، ثم انتقل إلى الشهر التالي.</p></section>`;
-  return `${crisisCard()}${warCard(true)}${notices()}${goals()}<div class="two"><div class="col">${file}${newReports()}
+  return `${sceneCard()}${crisisCard()}${warCard(true)}${s.life.secret ? '' : `<section class="card"><p><b>لكل حاكم سر.</b> لم تختر ماضيك بعد.</p><div>${btn('room', 'life', 'اختر ماضيك')}</div></section>`}${notices()}${goals()}<div class="two"><div class="col">${file}${newReports()}
 <div class="row">${action('speech', 'خطاب إلى الشعب')}${s.feud ? action('reconcile', 'مصالحة الوزيرين المتخاصمين') : ''}${s.mode === 'open' ? action('retire', 'التقاعد وتقييم الإرث') : ''}</div>
 ${digest()}<section class="stackd"><h2>تأييد الشعب</h2>${history()}</section>${levelPicker()}</div>
 <div class="col"><section class="stackd"><h2>حال الدولة</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], { ...d, prev: s.prev?.metrics[k] }))}</section>
@@ -549,22 +656,23 @@ ${chief()}
 
 function ending() {
   const [t, text] = ENDINGS[s.over.type];
-  return `<section class="file"><span class="tag">${s.over.win ? 'انتصار' : 'نهاية الحكم'}</span><h2>${t}</h2><p>${text}</p><p>حكمت ${esc(s.country.name)} مدة ${s.month} شهرًا. تقييم إرثك ${G.score(s)} من 100 على مستوى «${LEVELS[s.level].name}»${s.lastVote ? `، وآخر نتيجة انتخابات ${s.lastVote}%` : ''}.</p><div class="row">${btn('fresh', '', 'بدء عهد جديد', { cls: 'go' })}</div></section>
+  return `<section class="file"><span class="tag">${s.over.win ? 'انتصار' : 'نهاية الحكم'}</span><h2>${t}</h2><p>${text}</p><p>حكمت ${esc(s.country.name)} مدة ${s.month} شهرًا. تقييم إرثك ${G.score(s)} من 100 على مستوى «${LEVELS[s.level].name}»${s.lastVote ? `، وآخر نتيجة انتخابات ${s.lastVote}%` : ''}.</p>${story ? `<div class="story">${story.split('\\n').filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}<div class="row">${btn('reel', 0, 'مشاهدة خاتمة عهدك', { cls: 'go' })}${story || simple || !claude ? '' : btn('narrate', '', waitingFor === 'story' ? 'الراوي يكتب…' : 'خاتمة بقلم راوٍ', { off: !!waitingFor, why: 'الراوي يكتب' })}${btn('fresh', '', 'بدء عهد جديد')}</div></section>
 <div class="two"><section class="stackd"><h2>تأييد الشعب خلال حكمك</h2>${history()}</section><section class="stackd"><h2>ماذا بقي بعدك</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], d))}</section></div>${badges()}<section class="stackd"><h2>من عاشوا في عهدك</h2>${lives()}</section>`;
 }
 
 const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, war: !!s.war, crisis: !!s.crisis, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
 
-const badge = k => (k === 'office' ? +!!s.crisis + !!s.event : k === 'reports' ? openReports().length : k === 'army' ? +!!s.war : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
+const badge = k => (k === 'office' ? +!!s.crisis + !!s.event + !!s.life.scene : k === 'reports' ? openReports().length : k === 'army' ? +!!s.war : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
 
 function gameView() {
+  if (s.over && reel !== null) return reelView();
   if (G.cannotTalk(s, contact) === 'جهة غير معروفة') contact = 'economy'; // the offer they spoke for is gone
   const f = G.forecast(s), a = G.approval(s), r = G.coupRisk(s);
   const kpi = (n, v, warn) => `<div class="${warn ? 'warn' : ''}"><b>${v}</b><span>${n}</span></div>`;
   return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذا الحكم' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
 <div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > G.debtLimit(s) * 0.65)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
 ${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, badge(k) ? `${n} <span class="badge">${badge(k)}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
-<div class="wrap page">${s.over ? ending() : { office, ministries, staff, reports: reportsPage, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
+<div class="wrap page">${s.over ? ending() : { office, court: courtPage, ministries, staff, reports: reportsPage, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
 ${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
 
@@ -579,6 +687,8 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 <p>نظام الحكم</p><div class="three">${each(GOVS, (k, g) => pick('gov', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>
 <p>المورد الرئيسي</p><div class="three">${each(RESOURCES, (k, g) => pick('resource', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div></fieldset>`}
 <fieldset><legend>كيف تفوز؟</legend><div class="three">${each(MODES, (k, g) => pick('mode', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>${draft.mode === 'vision' ? `<div class="three">${each(VISIONS, (k, g) => pick('vision', k, `<b>${g.name}</b><span class="soft">${g.goal}</span>`))}</div>` : ''}</fieldset>
+<fieldset><legend>من أنت؟</legend><div class="three">${pick('look', 'man', '<b>رجل</b><span class="soft">زوجتك ليلى، وولداك كريم وجنى.</span>')}${pick('look', 'woman', '<b>امرأة</b><span class="soft">زوجك آدم، وولداك كريم وجنى.</span>')}</div></fieldset>
+<fieldset><legend>ما السر الذي تخفيه؟</legend>${secretPicker(draft.secret, 'pick')}</fieldset>
 <fieldset><legend>مستوى الصعوبة</legend><div class="four">${each(LEVELS, (k, l) => pick('level', k, `<b>${l.name}</b><span class="soft">${l.note}</span>`))}</div></fieldset>
 <fieldset><legend>خزينة البداية</legend><div class="three">${pick('purse', 'grant', '<b>رصد افتتاحي</b><span class="soft">1000 مليار لأي دولة تختارها.</span>')}${pick('purse', 'own', `<b>خزينة الدولة كما هي</b><span class="soft">${p ? p.start.treasury : 50} مليار. تحدٍّ أصعب.</span>`)}</div></fieldset>
 <div>${btn('start', '', 'تولي الحكم', { cls: 'go', attr: 'style="font-size:20px;padding:12px 40px"' })}</div></div>`;
@@ -601,7 +711,7 @@ function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : local
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
-function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+function reset() { tab = 'office'; contact = 'economy'; agent = 'economy'; room = 'life'; topic = ''; words = ''; reel = null; story = null; issueNo = 0; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
 
 // What each choice list changes.
 const PICKED = {
@@ -640,6 +750,24 @@ const go = {
   docsend: v => { askAuthor(v, dossier.box); },
   docask: v => { askAuthor(dossier.id, v); },
   copydoc: v => { navigator.clipboard.writeText(plainReport(P.reportOf(s, v))).then(() => toast('نُسخ التقرير'), () => toast('تعذر النسخ من هذا المتصفح')); },
+  room: v => { const from = tab; room = v; fault = ''; tab = 'court'; if (from !== 'court') return 'top'; },
+  care: v => { s = L.care(s, v); toast(s.life.log[0].text); },
+  live: v => { s = L.live(s, +v); toast('مضت اللحظة، وبقي أثرها'); },
+  secret: v => { s = L.chooseSecret(s, v); toast('صار الماضي جزءًا من اللعبة'); },
+  look: v => { s = { ...s, life: { ...s.life, look: v } }; },
+  topic: v => { go.convene(v); },
+  convene: v => { const q = (v || topic).trim(); if (!q) { toast('اكتب القضية أولًا'); return; } const why = F.cannotMeet(s); if (why) { toast(why); return; } step('council', () => consult(F.councilPrompt(s, T.facts(s), T.STYLE, q), F.readDebate, () => F.offlineDebate(s, q)), d => { s = F.openCouncil(s, q, d); topic = ''; }); },
+  speakup: () => { const q = words.trim(); if (!q || !s.council) return; words = ''; step('council', () => consult(F.councilPrompt(s, T.facts(s), T.STYLE, s.council.topic, q), x => F.readDebate(x, false), () => F.offlineAnswer(s, q)), d => { s = F.speakCouncil(s, q, d); }, () => { words ||= q; }); },
+  decide: v => { s = F.decide(s, +v); toast(s.news[0].text); },
+  endcouncil: () => { s = F.closeCouncil(s); },
+  summit: v => { s = F.openSummit(s, v); words = ''; },
+  summitsay: () => { const q = words.trim(); if (!q || !s.summit) return; words = ''; step('summit', () => consult(F.summitPrompt(s, T.facts(s), T.STYLE, q), F.readSummit, () => F.offlineSummit(s, q)), o => { s = F.talkSummit(s, q, o); }, () => { words ||= q; }); },
+  offer: v => { const q = `أقترح عليك: ${F.TERMS[v].name}.`; step('summit', () => consult(F.summitPrompt(s, T.facts(s), T.STYLE, q), F.readSummit, () => F.offlineSummit(s, q)), o => { s = F.talkSummit(s, q, { ...o, offer: v }); }); },
+  endsummit: () => { s = F.closeSummit(s); toast('انتهت القمة'); },
+  issue: v => { issueNo = +v; },
+  editorial: v => { const p = s.papers.find(x => x.no === +v); step('paper', () => consult(N.longPrompt(s, p, T.facts(s)), x => String(x).trim().slice(0, 1800) || null, () => null, true), long => { s = { ...s, papers: s.papers.map(x => (x.no === p.no ? { ...x, long } : x)) }; }); },
+  reel: v => { reel = v === '' ? null : +v; scrollTo(0, 0); },
+  narrate: () => { step('story', () => consult(N.epiloguePrompt(s, T.facts(s)), x => String(x).trim().slice(0, 3000) || null, () => null, true), x => { story = x; }); },
   follow: v => {
     const d = s.reports.find(x => x.id === +v)?.do;
     s = G.follow(s, v);
@@ -691,7 +819,9 @@ const go = {
     if (s.event) { tab = 'office'; return 'file'; }
     s = G.nextMonth(s);
     if (s.crisis?.since === s.month || (s.war && s.war.since === s.month)) { tab = 'office'; toast(s.news[0].text); return 'top'; }
-    if (s.event || s.over) { tab = 'office'; return 'file'; }
+    if (s.over) { reel = 0; tab = 'office'; scrollTo(0, 0); return; }
+    if (s.life.scene?.month === s.month && !s.event) { tab = 'office'; return 'top'; }
+    if (s.event) { tab = 'office'; return 'file'; }
     toast(date(s.month));
   },
 };
@@ -720,9 +850,11 @@ app.addEventListener('keydown', e => {
   if (e.key === 'Escape' && menu) { const id = menu; menu = null; render(); app.querySelector(`[data-f="menu-${id}"]`)?.focus(); return; }
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   if (e.target.id === 'box') { e.preventDefault(); send(contact, e.target.value); }
+  if (e.target.id === 'topic') { e.preventDefault(); go.convene(''); }
+  if (e.target.id === 'words') { e.preventDefault(); if (s.summit && room === 'summit') go.summitsay(); else go.speakup(); }
   if (e.target.id === 'docbox') { e.preventDefault(); askAuthor(dossier.id, e.target.value); }
 });
-app.addEventListener('input', e => { if (e.target.id === 'box') boxes[contact] = e.target.value; if (e.target.id === 'docbox') dossier.box = e.target.value; if (e.target.id === 'docedit') dossier.edit = e.target.value; if (e.target.id in draft) draft[e.target.id] = e.target.value; });
+app.addEventListener('input', e => { if (e.target.id === 'box') boxes[contact] = e.target.value; if (e.target.id === 'topic') topic = e.target.value; if (e.target.id === 'words') words = e.target.value; if (e.target.id === 'docbox') dossier.box = e.target.value; if (e.target.id === 'docedit') dossier.edit = e.target.value; if (e.target.id in draft) draft[e.target.id] = e.target.value; });
 
 function boot(d) {
   s = G.loadSave(d?.s ?? load());
