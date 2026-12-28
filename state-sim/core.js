@@ -1,4 +1,5 @@
 // Shared helpers for the simulation modules. They change the draft state they are given; callers copy first.
+import { LEVELS } from './trials.js';
 import { METRICS, GROUPS, BLOCS, NAMES, TECHS } from './data.js';
 
 const BLOC_IDS = Object.keys(BLOCS);
@@ -20,12 +21,15 @@ export const playable = s => need(!s.over, 'انتهت اللعبة');
 
 export const shiftBloc = (s, k, d) => { s.blocs[k] = clamp(s.blocs[k] + d); };
 
+/** People who are already content are harder to please: gains shrink from 55 up. */
+export const room = v => (v <= 55 ? 1 : Math.max(0.1, (100 - v) / 45));
+
 export function applyFx(s, fx, post) {
   for (const [key, d] of Object.entries(fx)) {
     if (key === 'treasury' || key === 'debt') s[key] += d;
     else if (key === 'influence') s.influence = clamp(s.influence + d, 0, 10);
     else if (key in s.metrics) s.metrics[key] = clamp(s.metrics[key] + d);
-    else if (key in s.groups) s.groups[key] = clamp(s.groups[key] + d);
+    else if (key in s.groups) s.groups[key] = clamp(s.groups[key] + (d > 0 ? d * room(s.groups[key]) : d));
     else if (key.startsWith('bloc:')) shiftBloc(s, key.slice(5), d);
     else if (key.startsWith('loyal:')) {
       const m = s.ministers[key === 'loyal:@' ? post : key.slice(6)];
@@ -77,3 +81,6 @@ export function priceOf(fx) {
 export const DEBT_LIMIT = 200, RICH_LIMIT = 1000;
 /** Lenders trust oil countries, and any country that completes a major energy project, up to a trillion. */
 export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t.credit && s.techs.includes(t.id)) ? RICH_LIMIT : DEBT_LIMIT);
+
+/** How hard the world pushes: the chosen level, growing slowly over a long rule. */
+export const pressure = s => LEVELS[s.level].press * (1 + Math.min(0.5, s.month / 120));

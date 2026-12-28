@@ -5,6 +5,8 @@ import * as G from './engine.js';
 import * as I from './invest.js';
 import * as R from './revenue.js';
 import * as S from './staff.js';
+import * as W from './world.js';
+import * as D from './drama.js';
 
 const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
 const DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -174,7 +176,9 @@ const turns = (s, id) => (s.chats[id] ?? []).slice(-10).map(m => ({ role: m.me ?
 
 function facts(s) {
   const f = G.forecast(s);
-  return `الدولة: ${s.country.name}، والحاكم: ${s.country.leader}. المورد: ${RESOURCES[s.country.resource].name}. الشهر ${s.month + 1} من الحكم.
+  const heat = [s.crisis && `أزمة كبرى جارية: ${D.crisisOf(s.crisis.id).name} (الشدة ${Math.round(s.crisis.severity)} من 100)`, s.war && `حرب مع ${W.nationOf(s.war.nation).name}، والجبهة عند ${Math.round(s.war.front)} (100 نصر، -100 هزيمة)`, `زعيم المعارضة ${D.rivalOf(s).name}، وتأييده ${Math.round(s.rival.support)}%`].filter(Boolean).join('. ');
+  return `${heat}.
+الدولة: ${s.country.name}، والحاكم: ${s.country.leader}. المورد: ${RESOURCES[s.country.resource].name}. الشهر ${s.month + 1} من الحكم.
 الخزينة ${round(s.treasury)} مليار، والدين ${round(s.debt)} من حد ${G.debtLimit(s)}، وصافي الشهر ${round(f.net)}، والضريبة ${s.tax}%.
 المؤشرات (0-100): ${Object.entries(METRICS).map(([k, m]) => `${m.name} ${round(s.metrics[k])}`).join('، ')}.
 رضا الفئات: ${Object.entries(GROUPS).map(([k, g]) => `${g.name} ${Math.round(s.groups[k])}`).join('، ')}.

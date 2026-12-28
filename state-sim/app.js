@@ -5,17 +5,20 @@ import * as T from './talk.js';
 import * as I from './invest.js';
 import * as R from './revenue.js';
 import * as S from './staff.js';
+import * as W from './world.js';
+import * as D from './drama.js';
+import { LEVELS, NATIONS, PLANS_OF_WAR, FACE, BADGES } from './trials.js';
 
 const KEY = 'state-sim-save';
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', ministries: 'الوزارات', staff: 'الفريق والمهام', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', ministries: 'الوزارات', staff: 'الفريق والمهام', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'البرلمان', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
   bankrupt: ['أفلست الدولة', 'تجاوز الدين الحد الذي يقبله أي مقرض، وتولى الدائنون إدارة الخزينة.'],
   revolution: ['ثورة في الشوارع', 'ثلاثة أشهر من الغضب الشديد انتهت بدخول الناس إلى القصر.'],
   coup: ['انقلاب عسكري', 'دبابات أمام القصر عند الفجر. والبيان الأول يُقرأ على التلفاز.'],
   ousted: ['حُجبت الثقة عنك', 'رفع النواب أيديهم واحدًا بعد آخر، وخرجت من القاعة مواطنًا عاديًا.'],
-  invaded: ['سقطت الحدود', 'جيش ضعيف وجارة طامعة. انتهى حكمك تحت القصف.'],
+  invaded: ['سقطت العاصمة', 'دخلت دبابات العدو الساحة الكبرى. انتهى حكمك تحت القصف.'],
   lost: ['خسرت الانتخابات', 'صوّت الناس لغيرك، وسلّمت المنصب بهدوء.'],
   timeout: ['انتهى زمن الرؤية', 'مرت خمس سنوات ولم يتحقق الهدف الذي وعدت به.'],
   vision: ['تحققت الرؤية', 'ما كان شعارًا صار واقعًا يعيشه الناس.'],
@@ -42,7 +45,7 @@ let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
 let desk = 'revenue'; // which half of the investment tab is open
 let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
-let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', post: '', domain: 'diplomacy' };
+let draft = { preset: 'custom', name: '', leader: '', gov: 'republic', resource: 'oil', color: COLORS[0][0], mode: 'election', vision: 'jobs', purse: 'grant', level: 'hard', post: '', domain: 'diplomacy' };
 
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const each = (o, f) => Object.entries(o).map(([k, v]) => f(k, v)).join('');
@@ -149,6 +152,7 @@ function politics() {
     ? `${bar('جمع الأصوات لحجب الثقة', p.progress, { good: -1 })}<p>عند 100 يُطرح حجب الثقة في البرلمان. تصرف قبلها أو اضمن 50 مقعدًا.</p><div class="row">${action('expose', 'كشف وإقالة')}${action('buyoff', 'شراء الولاء')}</div>`
     : `<p>الوزير الطموح قليل الولاء قد يجمع الأصوات ضدك سرًا. تقرير الاستخبارات يكشف ذلك.</p><div class="row">${action('spy', 'تقرير استخبارات')}</div>`}
 <h3>وعودك</h3>${s.promises.length ? `<ul>${s.promises.map(x => `<li>${promiseText(x)}<span class="soft">الموعد: ${date(x.due)}</span></li>`).join('')}</ul>` : '<p class="soft">لا وعود قائمة. الوعد يرفع الدعم فورًا، وكسره يهدمه بعد 6 أشهر.</p>'}</section></div>
+${rivalCard()}
 <div class="three">${each(BLOCS, (k, b) => `<section class="card"><h2>${blocTag(k)}</h2><p class="soft">${s.seats[k]} مقعدًا · يريدون: ${b.wants}</p>${bar('دعمهم لك', s.blocs[k], { prev: s.prev?.blocs?.[k] })}<p>وزاراتهم: ${G.ministriesOf(s, k).map(x => POSTS[x].short).join('، ') || 'لا شيء'}</p>${s.promises.some(x => x.bloc === k) ? '' : ask(k)}<div class="row">${action('woo', 'عشاء رئاسي', k)}${action('promise', 'وعد بالمطلب', k)}</div></section>`)}</div>
 <section class="stackd"><h2>القوانين</h2><p class="soft">تصويت واحد كل شهرين، والنتيجة قد تختلف عن التوقع بـ5 أصوات. يمر القانون بأكثر من 50.</p>${bill ? `<p>آخر تصويت: <b class="${bill.pass ? 'up' : 'down'}">${LAWS.find(l => l.id === bill.id).name}، ${bill.got} صوتًا، ${bill.pass ? 'أُقر' : 'سقط'}</b></p>` : ''}
 <div class="laws">${LAWS.map(l => { const on = s.laws.includes(l.id), v = G.votes(s, l.id), foe = l.ends && s.laws.includes(l.ends); return `<section class="card"><h3>${l.name}</h3><p class="soft">${l.note}${foe ? `. يلغي ${LAWS.find(x => x.id === l.ends).name}` : ''}</p>${on ? '<b class="up">قانون نافذ</b>' : `<div class="vote" role="img" aria-label="توقع ${v.total} صوتًا مؤيدًا">${each(v.by, (k, n) => `<i style="width:${n}%;background:${BLOCS[k].color}"></i>`)}</div><div class="row sp"><span>التوقع ${num(v.total)} صوتًا</span>${action('propose', 'طرح للتصويت', l.id)}</div>`}</section>`; }).join('')}</div></section>`;
@@ -167,15 +171,64 @@ function reports() {
   }).join('')}</div></section>` : '';
 }
 
+// ---------- Crises, war, goals ----------
+
+function crisisCard() {
+  if (!s.crisis) return '';
+  const c = D.crisisOf(s.crisis.id), v = Math.min(100, s.crisis.severity);
+  return `<section class="alarm"><div class="row sp"><div><span class="tag">أزمة كبرى · الشهر ${s.month - s.crisis.since + 1}</span><h2>${c.name}</h2></div><b class="huge">${num(v, 0, '%')}</b></div><p>${c.text} إن وصلت الشدة إلى 100% وقعت الكارثة.</p>
+<div class="meter" role="progressbar" aria-label="شدة الأزمة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><i style="width:${v.toFixed(0)}%"></i></div>
+<div class="three">${c.answers.map((a, i) => { const why = D.cannotAnswer(s, i); return btn('crisis', i, `<b>${a.label}</b><span class="fx"><span class="up">الشدة −${num(D.cutOf(s, i))}</span>${a.cost ? `<span class="down">الخزينة −${a.cost}</span>` : ''}${a.influence ? `<span class="down">النفوذ −${a.influence}</span>` : ''}${effects({ fx: a.fx })}</span>`, { cls: 'choice', off: !!why, why }); }).join('')}</div>${s.crisis.answered ? '<p>اتخذت إجراء هذا الشهر. انتقل إلى الشهر التالي لترى الأثر.</p>' : ''}</section>`;
+}
+
+/** The front line: your colour advances from the right, theirs from the left. */
+function warCard(brief) {
+  const w = s.war;
+  if (!w) return '';
+  const n = W.nationOf(w.nation), { ours, theirs } = W.forces(s), at = (w.front + 100) / 2, no = W.cannotTruce(s), terms = W.truceTerms(s);
+  return `<section class="alarm war"><div class="row sp"><div><span class="tag">حرب · الشهر ${s.month - w.since + 1}</span><h2>الحرب مع ${n.name}</h2></div><b class="huge">${signed(w.front)}</b></div>
+<div class="front" role="img" aria-label="الجبهة عند ${Math.round(w.front)} من 100"><i style="width:${at.toFixed(1)}%;background:${s.country.color}"></i><i style="flex:1;background:${n.color}"></i></div><div class="row sp"><span>${esc(s.country.name)} · القوة ${num(ours)}</span><span>${n.name} · القوة ${num(theirs)}</span></div>
+<p>${w.front > 40 ? 'النصر قريب. لا تتراجع الآن.' : w.front < -40 ? 'العدو يقترب من العاصمة. إن وصلت الجبهة إلى −100 سقط حكمك.' : ours > theirs ? 'قواتك أقوى. الوقت في صالحك.' : 'العدو أقوى. تحتاج سلاحًا أو حلفاء أو هدنة.'}</p>
+<div class="three">${each(PLANS_OF_WAR, (k, p) => btn('warplan', k, `<b>${p.name}${w.plan === k ? ' (الخطة الحالية)' : ''}</b><span class="soft">${p.note} · ${p.cost} مليار شهريًا</span>`, { cls: 'choice', attr: `aria-pressed="${w.plan === k}"` }))}</div>
+<div class="row">${btn('arm', '', 'جسر سلاح: جيش +6 · 35 مليار', { off: !!W.cannotArm(s), why: W.cannotArm(s) })}${btn('truce', '', `عرض هدنة · 2 نفوذ · ${terms >= 0 ? 'تكسب' : 'تدفع'} ${Math.abs(terms)}`, { off: !!no, why: no })}${brief ? btn('tab', 'army', 'فتح ملف الحرب') : ''}</div></section>`;
+}
+
+function goals() {
+  const left = 12 - (s.month % 12), v = s.verdict;
+  return `<section class="stackd"><div class="row sp"><h2>أهداف السنة ${Math.floor(s.month / 12) + 1}</h2><span class="soft">الحساب بعد ${I.span(left)} · كل هدف: 30 مليارًا و1 نفوذ</span></div><div class="three">${s.goals.map(g => { const p = D.goalProgress(s, g), ok = D.goalMet(s, g), d = D.goalOf(g.id); return `<div class="goal ${ok ? 'met' : ''}"><b>${d.name(g.target)}</b><span class="soft">الآن ${num(d.now(s), d.id === 'unemployment' ? 1 : 0)}${ok ? ' · متحقق' : ''}</span>${gauge('التقدم', p)}</div>`; }).join('')}</div>${v ? `<p class="soft">السنة ${v.year}: تحقق ${v.met} من 3، والتقدير ${{ A: 'ممتاز', B: 'جيد', C: 'ضعيف', D: 'مخيب' }[v.grade]}.</p>` : ''}</section>`;
+}
+
+const levelPicker = () => `<details><summary>مستوى الصعوبة: ${LEVELS[s.level].name}</summary><div class="stackd" style="margin-top:10px">${each(LEVELS, (k, l) => btn('level', k, `<b>${l.name}</b><span class="soft">${l.note}</span>`, { cls: 'pick', attr: `aria-pressed="${s.level === k}"` }))}</div></details>`;
+
+const badges = () => `<section class="stackd"><h2>الأوسمة: ${s.badges.length} من ${BADGES.length}</h2><div class="badges">${BADGES.map(b => { const got = s.badges.includes(b.id); return `<div class="medal ${got ? 'got' : ''}"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M10 0h8l4 16h-8zM30 0h-8l-4 16h8z" fill="${got ? s.country.color : 'var(--line)'}"/><circle cx="20" cy="30" r="15" fill="${got ? '#e0a63a' : 'var(--line)'}"/><path d="M20 20l3 7h7l-5.500 4.5 2 7.500-6.500-4.500-6.500 4.500 2-7.500-5.500-4.500h7z" fill="${got ? '#fff' : 'var(--panel)'}"/></svg><div><b>${b.name}</b><span class="soft">${b.note}</span></div></div>`; }).join('')}</div></section>`;
+
+/** What changed most this month. */
+function digest() {
+  if (!s.prev) return '';
+  const all = [...Object.keys(METRICS).map(k => [METRICS[k].name, s.metrics[k] - s.prev.metrics[k], METRICS[k].good]), ...Object.keys(GROUPS).map(k => [`رضا ${GROUPS[k].of}`, s.groups[k] - s.prev.groups[k], 1])].filter(x => Number.isFinite(x[1]) && Math.abs(x[1]) >= 0.8);
+  const top = all.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5);
+  return top.length ? `<section class="stackd"><h2>أبرز ما تغير هذا الشهر</h2><p class="fx big">${top.map(([n, d, g]) => `<span class="${d * g > 0 ? 'up' : 'down'}">${n} ${signed(d, 1)}</span>`).join('')}</p></section>` : '';
+}
+
+function rivalCard() {
+  const v = D.rivalOf(s), away = s.rival.away > s.month;
+  return `<section class="card"><div class="row sp"><div><h2>زعيم المعارضة: ${v.name}</h2><p class="soft">${v.style}${away ? ' · في السجن الآن' : ''}</p></div><b class="huge">${num(s.rival.support, 0, '%')}</b></div>${bar('تأييده في الشارع', s.rival.support, { good: -1 })}
+<p>كل ما يزيد عن 30% يأخذ من أصواتك. لو كانت الانتخابات اليوم لحصلت على <b class="${D.voteFor(s) >= 50 ? 'up' : 'down'}">${num(D.voteFor(s), 0, '%')}</b>.</p><div class="lives">${each(FACE, (k, f) => { const why = D.cannotFace(s, k); return `<div class="stackd">${btn('face', k, `${f.name}<span class="soft"> · ${f.influence} نفوذ</span>`, { off: !!why, why })}<p class="soft">${f.note}</p></div>`; })}</div></section>`;
+}
+
+function neighbours() {
+  return `<section class="stackd"><h2>الدول المجاورة</h2><p class="soft">العلاقات تبرد وحدها مع الوقت. دولة معادية وقوية قد ترسل إنذارًا، ثم تأتي الحرب.</p><div class="letters">${NATIONS.map(n => { const v = s.nations[n.id], foe = s.war?.nation === n.id; return `<section class="card"><div class="row sp"><div><h3><span class="dot" style="--c:${n.color}"></span> ${n.name}</h3><p class="soft">${n.ruler} · ${n.note}</p></div>${foe ? '<b class="down">في حرب معك</b>' : v.ally ? '<b class="up">حليف</b>' : v.pact ? '<b class="up">شريك تجاري</b>' : ''}</div>${bar('العلاقة', v.relation)}${bar('قوتها العسكرية', v.power, { good: -1 })}${foe ? '' : `<div class="row">${each(W.DEALS, (k, d) => { const why = W.cannotDeal(s, n.id, k); return v[k] ? '' : btn('deal', `${n.id}|${k}`, `${d.name}<span class="soft"> · ${d.treasury ? `${d.treasury} مليار` : `${d.influence} نفوذ`}</span>`, { off: !!why, why }); })}</div>`}</section>`; }).join('')}</div></section>`;
+}
+
 function office() {
   const e = G.eventOf(s), m = e && s.ministers[s.event.post];
-  const fill = t => esc(t).replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name);
+  const fill = t => esc(t).replace('{جارة}', W.nationOf(s.event.nation)?.name ?? 'دولة مجاورة').replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name);
   const file = e
     ? `<section class="file" id="file"><span class="tag">ملف عاجل: ${e.cat}</span><h2>${fill(e.title)}</h2><p>${fill(e.text)}</p>${e.choices.map((c, i) => btn('choose', i, `<b>${c.label}</b><span class="fx">${effects(c)}</span>`, { cls: 'choice' })).join('')}</section>`
     : `<section class="file calm" id="file"><h2>لا ملفات عاجلة على مكتبك</h2><p>راجع الميزانية والوزراء، ثم انتقل إلى الشهر التالي.</p></section>`;
-  return `${notices()}<div class="two"><div class="col">${file}${reports()}
+  return `${crisisCard()}${warCard(true)}${notices()}${goals()}<div class="two"><div class="col">${file}${reports()}
 <div class="row">${action('speech', 'خطاب إلى الشعب')}${s.feud ? action('reconcile', 'مصالحة الوزيرين المتخاصمين') : ''}${s.mode === 'open' ? action('retire', 'التقاعد وتقييم الإرث') : ''}</div>
-<section class="stackd"><h2>تأييد الشعب</h2>${history()}</section></div>
+${digest()}<section class="stackd"><h2>تأييد الشعب</h2>${history()}</section>${levelPicker()}</div>
 <div class="col"><section class="stackd"><h2>حال الدولة</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], { ...d, prev: s.prev?.metrics[k] }))}</section>
 <section class="stackd"><h2>البحوث</h2>${s.research ? gauge(TECHS.find(t => t.id === s.research).name, G.progressOf(s, s.research), `المتبقي ${I.span(G.researchEta(s))}`) : '<p class="soft">لا بحث جارٍ الآن.</p>'}<div>${btn('tab', 'research', 'فتح الأبحاث')}</div></section>
 <section class="stackd"><h2>الأخبار</h2><ul>${s.news.slice(0, 6).map(n => `<li>${esc(n.text)}<span class="soft">${date(n.month)}</span></li>`).join('')}</ul></section></div></div>`;
@@ -193,7 +246,7 @@ ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k =>
 <h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}
 <div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}${btn('agent', k, S.taskOf(s, k) ? 'في مهمة' : 'توكيل مهمة')}</div>
 <details><summary>استبدال الوزير</summary><div class="stackd" style="margin-top:10px">${s.pool[k].map((c, i) => `<div><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)} · ${blocTag(c.bloc)}</p>${action('appoint', 'تعيين', `${k}:${i}`)}</div>`).join('')}</div></details></section>`; })}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${f.lab ? line('تمويل البحوث', -f.lab) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${f.lab ? line('تمويل البحوث', -f.lab) : ''}${f.pacts ? line('الاتفاقات التجارية', f.pacts) : ''}${f.war ? line('كلفة الحرب', f.war) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
 
@@ -387,10 +440,10 @@ ${works()}
 
 function army() {
   const r = G.coupRisk(s), d = s.ministers.security;
-  return `<div class="two"><section class="file"><h2>${r > 55 ? 'خطر الانقلاب حقيقي هذا الشهر' : r > 30 ? 'همسات قلق داخل الثكنات' : 'الجيش يقف خلفك'}</h2><p>${r > 55 ? 'قد يتحرك الضباط في أي شهر. ارفع المعنويات أو غيّر القيادة الآن.' : r > 30 ? 'راقب معنويات العسكريين وولاء وزير الدفاع.' : 'المعنويات جيدة، ووزارة الدفاع لا تشكل خطرًا.'}</p>
+  return `${warCard()}<div class="two"><section class="file"><h2>${r > 55 ? 'خطر الانقلاب حقيقي هذا الشهر' : r > 30 ? 'همسات قلق داخل الثكنات' : 'الجيش يقف خلفك'}</h2><p>${r > 55 ? 'قد يتحرك الضباط في أي شهر. ارفع المعنويات أو غيّر القيادة الآن.' : r > 30 ? 'راقب معنويات العسكريين وولاء وزير الدفاع.' : 'المعنويات جيدة، ووزارة الدفاع لا تشكل خطرًا.'}</p>
 <div class="choice" style="border-radius:8px">${bar('خطر الانقلاب', r, { good: -1, unit: '' })}${bar('معنويات العسكريين', s.groups.military, { prev: s.prev?.groups.military })}${bar(`ولاء ${esc(d.name)}، وزارة الدفاع`, d.loyal)}</div></section>
 <section class="card"><h2>الجاهزية</h2>${['army', 'threat', 'security'].map(k => bar(METRICS[k].name, s.metrics[k], { ...METRICS[k], prev: s.prev?.metrics[k] })).join('')}<p class="soft">جيش أضعف من 25 مع تهديد فوق 72 قد يعني سقوط الحدود.</p></section></div>
-<div class="three"><section class="card"><h3>مناورات عسكرية</h3><p class="soft">تقوي الجيش وتردع الجيران.</p>${action('drill', 'تنفيذ')}</section><section class="card"><h3>زيادة الرواتب</h3><p class="soft">ترفع معنويات العسكريين سريعًا.</p>${action('raise', 'صرف')}</section><section class="card"><h3>تغيير القيادات</h3><p class="soft">يرفع ولاء وزير الدفاع ويضايق الضباط.</p>${action('shuffle', 'توقيع')}</section></div>`;
+<div class="three"><section class="card"><h3>مناورات عسكرية</h3><p class="soft">تقوي الجيش وتردع الجيران.</p>${action('drill', 'تنفيذ')}</section><section class="card"><h3>زيادة الرواتب</h3><p class="soft">ترفع معنويات العسكريين سريعًا.</p>${action('raise', 'صرف')}</section><section class="card"><h3>تغيير القيادات</h3><p class="soft">يرفع ولاء وزير الدفاع ويضايق الضباط.</p>${action('shuffle', 'توقيع')}</section></div>${neighbours()}`;
 }
 
 /** A progress bar with its real percentage. */
@@ -428,13 +481,13 @@ ${chief()}
 
 function ending() {
   const [t, text] = ENDINGS[s.over.type];
-  return `<section class="file"><span class="tag">${s.over.win ? 'انتصار' : 'نهاية الحكم'}</span><h2>${t}</h2><p>${text}</p><p>حكمت ${esc(s.country.name)} مدة ${s.month} شهرًا. تقييم إرثك ${G.score(s)} من 100${s.lastVote ? `، وآخر نتيجة انتخابات ${s.lastVote}%` : ''}.</p><div class="row">${btn('fresh', '', 'بدء عهد جديد', { cls: 'go' })}</div></section>
-<div class="two"><section class="stackd"><h2>تأييد الشعب خلال حكمك</h2>${history()}</section><section class="stackd"><h2>ماذا بقي بعدك</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], d))}</section></div><section class="stackd"><h2>من عاشوا في عهدك</h2>${lives()}</section>`;
+  return `<section class="file"><span class="tag">${s.over.win ? 'انتصار' : 'نهاية الحكم'}</span><h2>${t}</h2><p>${text}</p><p>حكمت ${esc(s.country.name)} مدة ${s.month} شهرًا. تقييم إرثك ${G.score(s)} من 100 على مستوى «${LEVELS[s.level].name}»${s.lastVote ? `، وآخر نتيجة انتخابات ${s.lastVote}%` : ''}.</p><div class="row">${btn('fresh', '', 'بدء عهد جديد', { cls: 'go' })}</div></section>
+<div class="two"><section class="stackd"><h2>تأييد الشعب خلال حكمك</h2>${history()}</section><section class="stackd"><h2>ماذا بقي بعدك</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], d))}</section></div>${badges()}<section class="stackd"><h2>من عاشوا في عهدك</h2>${lives()}</section>`;
 }
 
-const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
+const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, war: !!s.war, crisis: !!s.crisis, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
 
-const badge = k => (k === 'office' ? openReports().length : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
+const badge = k => (k === 'office' ? openReports().length + !!s.crisis : k === 'army' ? +!!s.war : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
 
 function gameView() {
   if (G.cannotTalk(s, contact) === 'جهة غير معروفة') contact = 'economy'; // the offer they spoke for is gone
@@ -458,6 +511,7 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 <p>نظام الحكم</p><div class="three">${each(GOVS, (k, g) => pick('gov', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>
 <p>المورد الرئيسي</p><div class="three">${each(RESOURCES, (k, g) => pick('resource', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div></fieldset>`}
 <fieldset><legend>كيف تفوز؟</legend><div class="three">${each(MODES, (k, g) => pick('mode', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>${draft.mode === 'vision' ? `<div class="three">${each(VISIONS, (k, g) => pick('vision', k, `<b>${g.name}</b><span class="soft">${g.goal}</span>`))}</div>` : ''}</fieldset>
+<fieldset><legend>مستوى الصعوبة</legend><div class="four">${each(LEVELS, (k, l) => pick('level', k, `<b>${l.name}</b><span class="soft">${l.note}</span>`))}</div></fieldset>
 <fieldset><legend>خزينة البداية</legend><div class="three">${pick('purse', 'grant', '<b>رصد افتتاحي</b><span class="soft">1000 مليار لأي دولة تختارها.</span>')}${pick('purse', 'own', `<b>خزينة الدولة كما هي</b><span class="soft">${p ? p.start.treasury : 50} مليار. تحدٍّ أصعب.</span>`)}</div></fieldset>
 <div>${btn('start', '', 'تولي الحكم', { cls: 'go', attr: 'style="font-size:20px;padding:12px 40px"' })}</div></div>`;
 }
@@ -490,6 +544,13 @@ const go = {
   agent: v => { agent = v; const from = tab; tab = 'staff'; if (from !== 'staff') return 'agent'; },
   search: v => { s = S.search(s, v); return 'top'; },
   invent: () => { s = S.search(s, { title: draft.post, domain: draft.domain }); draft.post = ''; return 'top'; },
+  crisis: v => { s = D.answerCrisis(s, +v); toast(s.crisis ? 'نُفذ الإجراء' : s.news[0].text); },
+  warplan: v => { s = W.setPlan(s, v); },
+  arm: () => { s = W.arm(s); toast(s.news[0].text); },
+  truce: () => { s = W.truce(s); toast(s.news[0].text); },
+  deal: v => { const [id, k] = v.split('|'); s = W.deal(s, id, k); toast(s.news[0].text); if (k === 'declare') return 'top'; },
+  face: v => { s = D.faceRival(s, v); toast(s.news[0].text); },
+  level: v => { s = G.setLevel(s, v); toast(`المستوى الآن: ${LEVELS[v].name}`); },
   follow: v => {
     const d = s.reports.find(x => x.id === +v)?.do;
     s = G.follow(s, v);
@@ -540,6 +601,7 @@ const go = {
   next: () => {
     if (s.event) { tab = 'office'; return 'file'; }
     s = G.nextMonth(s);
+    if (s.crisis?.since === s.month || (s.war && s.war.since === s.month)) { tab = 'office'; toast(s.news[0].text); return 'top'; }
     if (s.event || s.over) { tab = 'office'; return 'file'; }
     toast(date(s.month));
   },

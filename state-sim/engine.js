@@ -1,17 +1,20 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, EVENTS, CITIZENS, approvalOf } from './data.js';
-import { RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
+import { pressure, RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
 import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask, assign, cannotAssign } from './staff.js';
+import { freshWorld, worldFlows, worldMod, stepWorld, validWorld, answerUltimatum } from './world.js';
+import { freshDrama, setGoals, stepDrama, validDrama, voteFor } from './drama.js';
+import { LEVELS } from './trials.js';
 import { freshReports, stepReports, validReports } from './reports.js';
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
 
-export const VERSION = 11;
+export const VERSION = 12;
 /** The treasury of a new rule, in billions; `purse: 'own'` keeps the country's own, harder start. */
 export const OPENING = 1000;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
 export const DECREE_MONTHS = 12, DEMAND_MONTHS = 6, THREAD = 24;
-export { debtLimit };
+export { debtLimit, pressure };
 const POST_IDS = Object.keys(POSTS), BLOC_IDS = Object.keys(BLOCS);
 /** How the research chief works: picks the next research, in which field, with how many paid boosts a month. */
 const freshLab = () => ({ auto: true, focus: 'all', fund: 0 });
@@ -24,12 +27,12 @@ const freshPolitics = () => ({
 });
 const freshTalk = () => ({ chats: {}, decrees: [], demands: [], ordered: {}, heard: {}, serial: 0 });
 
-export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, gov = 'republic', resource = 'farming', color = '#0f766e', purse = 'grant', seed = 1 } = {}) {
+export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, gov = 'republic', resource = 'farming', color = '#0f766e', purse = 'grant', level = 'normal', seed = 1 } = {}) {
   const p = PRESETS.find(x => x.id === preset);
   const start = { treasury: 50, debt: 20, ...p?.start };
   const base = BASE;
   const s = {
-    v: VERSION, seed: seed | 0, month: 0, mode: MODES[mode] ? mode : 'open', vision: VISIONS[vision] ? vision : 'jobs', terms: 0,
+    v: VERSION, level: Object.hasOwn(LEVELS, level) ? level : 'normal', seed: seed | 0, month: 0, mode: MODES[mode] ? mode : 'open', vision: VISIONS[vision] ? vision : 'jobs', terms: 0,
     country: {
       name: String(p?.name ?? name ?? '').trim().slice(0, 30) || 'دولتي',
       leader: String(p?.leader ?? leader ?? '').trim().slice(0, 30) || 'الرئيس',
@@ -42,13 +45,14 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
     ministers: {}, pool: Object.fromEntries(POST_IDS.map(k => [k, []])), feud: null,
-    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), techs: [], research: null, points: 0, progress: {}, lab: freshLab(), market: 0,
+    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS[level]?.press), techs: [], research: null, points: 0, progress: {}, lab: freshLab(), market: 0,
     event: null, seen: {}, later: [], news: [], mail: [], history: [], prev: null,
     lowMonths: 0, spoke: false, over: null,
   };
   for (const k of POST_IDS) s.ministers[k] = makePerson(s, true);
   for (const k of POST_IDS) while (s.pool[k].length < 2) s.pool[k].push(makePerson(s));
   s.lives = Object.fromEntries(CITIZENS.map(c => [c.id, lifeStart(c, c.first, 0)]));
+  Object.assign(s, freshDrama(s)); setGoals(s);
   s.history.push(snapshot(s));
   s.news.push({ month: 0, text: `${s.country.leader}: بدء عهد جديد في ${s.country.name}` });
   s.event = { id: 'budgetwar', post: 'education' };
@@ -70,18 +74,21 @@ export function power(s, post) {
 const perks = s => [...TECHS.filter(t => s.techs.includes(t.id)), ...LAWS.filter(l => s.laws.includes(l.id))];
 /** Orders in force keep part of their effect; all orders together move a level by at most 12. */
 const orderMod = (s, k) => clamp(sum(s.decrees.map(d => (d.fx[k] ?? 0) * 0.6)), -12, 12);
-const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k) + investMod(s, k) + revenueMod(s, k) + staffMod(s, k);
+const mod = (s, k) => sum(perks(s).map(t => t.mods[k] ?? 0)) + orderMod(s, k) + investMod(s, k) + revenueMod(s, k) + staffMod(s, k) + worldMod(s, k);
 
+
+/** Running a state gets dearer every year, and faster at harder levels. */
+export const upkeep = s => 1 + (LEVELS[s.level].press - 1) * 0.12 + Math.min(0.6, s.month * 0.004 * LEVELS[s.level].press);
 
 export function forecast(s) {
   const m = s.metrics;
   const taxes = s.tax * (m.economy / 50) * (1 - m.corruption / 250);
   const resource = Math.max(0, RESOURCES[s.country.resource].income + s.market);
   const research = sum(perks(s).map(t => t.income ?? 0));
-  const ministries = sum(POST_IDS.map(k => s.budget[k] * POSTS[k].cost));
+  const ministries = sum(POST_IDS.map(k => s.budget[k] * POSTS[k].cost)) * upkeep(s);
   const interest = s.debt * (debtLimit(s) === RICH_LIMIT ? 0.006 : 0.012);
-  const team = salaries(s), lab = labSpend(s), fixed = 2, { income: projects, works } = flows(s), { levies, firms } = revenues(s);
-  return { taxes, resource, research, projects, levies, firms, ministries, interest, fixed, team, lab, works, net: taxes + resource + research + projects + levies + firms + works - ministries - interest - fixed - team - lab };
+  const team = salaries(s), lab = labSpend(s), fixed = 2, { income: projects, works } = flows(s), { levies, firms } = revenues(s), { pacts, war } = worldFlows(s);
+  return { taxes, resource, research, projects, levies, firms, ministries, interest, fixed, team, lab, works, pacts, war, net: taxes + resource + research + projects + levies + firms + works - ministries - interest - fixed - team - lab + pacts + war };
 }
 
 /** Two disloyal ministers side together against the president. */
@@ -157,12 +164,21 @@ function confidenceVote(s) {
   s.plot = null;
 }
 
+/** Harder levels make the damage of a decision worse; money and gains stay as shown. */
+function harsher(s, fx) {
+  const k = 1 + (LEVELS[s.level].press - 1) * 0.3;
+  return Object.fromEntries(Object.entries(fx).map(([key, d]) => [key, !['treasury', 'influence', 'debt'].includes(key) && goodness(key, d) < 0 ? d * k : d]));
+}
+
+export function setLevel(prev, level) { need(Object.hasOwn(LEVELS, level), 'مستوى غير معروف'); const s = copy(prev); s.level = level; return s; }
+
 export function choose(prev, i) {
   playable(prev);
   const c = eventOf(prev)?.choices[i];
   need(c, 'اختيار غير صالح');
   const s = copy(prev), post = s.event.post;
-  applyFx(s, c.fx, post);
+  applyFx(s, harsher(s, c.fx), post);
+  if (['war', 'tribute', 'mediate'].includes(c.act)) answerUltimatum(s, c.act, s.event.nation);
   if (c.later) s.later.push({ month: s.month + c.later.in, fx: c.later.fx, post });
   if (c.next) s.later.push({ month: s.month + c.next.in, fx: {}, post, event: c.next.id });
   if (c.act === 'fire') appoint(s, post, 0);
@@ -196,7 +212,7 @@ const loan = a => ({ '': 10, 10: 10, 50: 50, 100: 100 })[a];
 
 export const ACTIONS = {
   speech: { influence: 2, no: s => s.spoke && 'خطاب واحد في الشهر',
-    run: s => { for (const k in s.groups) s.groups[k] = clamp(s.groups[k] + 2 + s.metrics.trust / 23); s.spoke = true; report(s, 'خطاب رئاسي متلفز إلى الشعب'); } },
+    run: s => { const v = 2 + s.metrics.trust / 23; applyFx(s, Object.fromEntries(Object.keys(s.groups).map(k => [k, v]))); s.spoke = true; report(s, 'خطاب رئاسي متلفز إلى الشعب'); } },
   reward: { influence: 1, post: true, run: (s, p) => { s.ministers[p].loyal = clamp(s.ministers[p].loyal + 12); } },
   investigate: { influence: 2, post: true, no: (s, p) => s.ministers[p].known && 'اكتمل',
     run: (s, p) => {
@@ -423,8 +439,14 @@ function stepMetrics(s) {
   s.metrics = next;
 }
 
+/** People get used to what they have: the bar rises month by month. */
+export const expectations = s => Math.min(16, s.month * 0.13 * LEVELS[s.level].press);
+
+/** Long-run satisfaction flattens above 62, and sooner feels like enough at easier levels. */
+const content = (s, v) => (v <= 62 ? v : 62 + (v - 62) * (0.5 / Math.sqrt(LEVELS[s.level].press)));
+
 function stepGroups(s) {
-  const m = s.metrics;
+  const m = s.metrics, hope = expectations(s);
   const target = {
     youth: 54 + (m.education - 45) * 0.5 - (m.unemployment - 11) * 2.2 - (m.corruption - 35) * 0.2 + (m.trust - 45) * 0.15,
     workers: 54 - (m.unemployment - 11) * 1.8 - (m.inflation - 4) * 2.5 - (s.tax - 22) * 1.1 + (m.services - 45) * 0.2 + (m.health - 45) * 0.15,
@@ -432,7 +454,7 @@ function stepGroups(s) {
     retirees: 54 + (m.services - 45) * 0.3 + (m.health - 45) * 0.45 - (m.inflation - 4) * 2.8 + (m.security - 48) * 0.35,
     military: 54 + (s.budget.security - 5) * 6 + (m.army - 45) * 0.5 - (m.threat - 35) * 0.15,
   };
-  for (const k in target) s.groups[k] = clamp(s.groups[k] + (clamp(target[k] + mod(s, k)) - s.groups[k]) * 0.16);
+  for (const k in target) s.groups[k] = clamp(s.groups[k] + (clamp(content(s, target[k] + mod(s, k) - hope)) - s.groups[k]) * 0.16);
 }
 
 function stepPolitics(s) {
@@ -468,7 +490,7 @@ function stepParliament(s) {
 function stepPlot(s) {
   if (!s.plot) {
     const leader = POST_IDS.filter(k => s.ministers[k].loyal < 48 && s.ministers[k].ambition > 50).sort((a, b) => s.ministers[b].ambition - s.ministers[a].ambition)[0];
-    if (leader && rnd(s) < 0.22) s.plot = { leader, progress: 10, known: false, called: false };
+    if (leader && rnd(s) < 0.15 * Math.sqrt(LEVELS[s.level].press)) s.plot = { leader, progress: 10, known: false, called: false };
     return;
   }
   const p = s.plot, was = p.progress;
@@ -476,7 +498,7 @@ function stepPlot(s) {
   // Plotters work on parliament while they gather votes, their own bloc most of all.
   for (const k of BLOC_IDS) shiftBloc(s, k, k === s.ministers[p.leader].bloc ? -3 : -1.4);
   const friends = POST_IDS.filter(k => s.ministers[k].loyal < 48).length;
-  p.progress = clamp(p.progress + 5 + friends * 3 + (50 - backing(s).total) * 0.15);
+  p.progress = clamp(p.progress + 4 + friends * 2.5 + (50 - backing(s).total) * 0.15);
   if (!p.known && was < 55 && p.progress >= 55) report(s, 'همسات في أروقة البرلمان عن تحرك ضد الحاكم');
   if (p.progress >= 100 && !p.called) {
     p.called = true;
@@ -629,7 +651,8 @@ function pickEvent(s) {
   if (due) {
     s.later = s.later.filter(l => l !== due);
     if (due.event === 'confidence' && !s.plot) return pickEvent(s); // the plot ended before the vote
-    s.event = { id: due.event, post: due.post };
+    if (due.event === 'ultimatum' && s.war) return pickEvent(s);
+    s.event = { id: due.event, post: due.post, ...(due.nation ? { nation: due.nation } : {}) };
     s.seen[due.event] = s.month;
     return;
   }
@@ -651,6 +674,7 @@ export function visionMet(s) {
 
 function checkEnd(s) {
   const end = (type, win = false) => { s.over = { type, win }; };
+  if (s.over) return; // a lost war already ended it
   s.lowMonths = approval(s) < 22 ? s.lowMonths + 1 : 0;
   if (s.debt > debtLimit(s)) return end('bankrupt');
   if (s.lowMonths >= 3) return end('revolution');
@@ -662,7 +686,7 @@ function checkEnd(s) {
     if (s.month >= VISION_MONTHS) return end('timeout');
   }
   if (s.mode === 'election' && s.month % TERM === 0) {
-    const vote = clamp(approval(s) + between(s, -2, 2));
+    const vote = clamp(voteFor(s) + between(s, -2, 2));
     s.lastVote = Math.round(vote * 10) / 10;
     if (vote < 50) return end('lost');
     s.terms += 1;
@@ -687,7 +711,7 @@ export function nextMonth(prev) {
   stepMetrics(s); stepGroups(s); stepPolitics(s); stepParliament(s); stepPlot(s); settlePromises(s); stepResearch(s, paid);
   for (const l of s.later.filter(l => !l.event && l.month <= s.month)) applyFx(s, l.fx, l.post);
   s.later = s.later.filter(l => l.event || l.month > s.month); // due events wait for pickEvent
-  stepTalk(s); stepInvest(s); stepRevenue(s); stepStaff(s);
+  stepWorld(s); stepDrama(s); stepTalk(s); stepInvest(s); stepRevenue(s); stepStaff(s);
   if (s.treasury < 0) { s.debt += -s.treasury * 1.05; s.treasury = 0; report(s, 'الخزينة فارغة: الدولة تقترض لتغطية العجز'); }
   s.debt = Math.max(0, s.debt);
   s.influence = clamp(s.influence + 0.4 + approval(s) / 80 + (GOVS[s.country.gov].influence ?? 0), 0, 10);
@@ -702,12 +726,13 @@ export function nextMonth(prev) {
 export function score(s) {
   const m = s.metrics;
   return Math.round(clamp(approval(s) * 0.35 + (m.economy + m.education + m.services + m.security + m.health) / 5 * 0.45
-    + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + (fates(s).good - fates(s).bad) * 0.35));
+    + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + (fates(s).good - fates(s).bad) * 0.35 + (LEVELS[s.level].press - 1) * 12 + s.badges.length * 0.7 + s.wars.won * 3 + (s.crises.won - s.crises.lost) * 1.5));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition: add what is missing, keep everything else. */
 function upgrade(old) {
-  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), progress: {}, lab: freshLab(), ...copy(old), v: VERSION };
+  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS.hard.press), level: 'hard', progress: {}, lab: freshLab(), ...copy(old), v: VERSION };
+  if (!s.rival) { Object.assign(s, freshDrama(s)); s.crises.last = s.month; }
   if (old.v < 9 && s.research) { s.progress[s.research] = s.points; s.points = 0; } // points used to be one shared pool
   for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
   s.metrics = { ...BASE, ...s.metrics };
@@ -718,6 +743,7 @@ function upgrade(old) {
     while (s.pool[k].length < 2) s.pool[k].push(makePerson(s));
   }
   if (old.v === 1) report(s, 'ثلاث وزارات جديدة تنضم إلى الحكومة: الصحة والعدل والإعلام');
+  if (!s.goals.length) setGoals(s);
   if (old.v < 8) { // every rule now opens with this grant, including one already under way
     s.treasury += OPENING;
     report(s, `رصد افتتاحي: ${OPENING} مليار للخزينة`);
@@ -755,7 +781,7 @@ export function isValidSave(s) {
       && Object.values(s.chats).every(t => t.every(m => typeof m.text === 'string' && Number.isFinite(m.month) && (m.notes ?? []).every(n => typeof n === 'string')))
       && s.decrees.every(d => d.post in POSTS && typeof d.title === 'string' && Number.isFinite(d.month) && Number.isFinite(d.cost) && Object.entries(d.fx).every(([k, v]) => ORDER_KEYS.includes(k) && Number.isFinite(v)))
       && s.demands.every(d => d.post in POSTS && d.group in GROUPS && groupOf(d.who) && typeof d.title === 'string' && Number.isFinite(d.due))
-      && validInvest(s) && validRevenue(s) && validStaff(s) && validReports(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
+      && validInvest(s) && validRevenue(s) && validStaff(s) && validReports(s) && Object.hasOwn(LEVELS, s.level) && validWorld(s) && validDrama(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
       && [s.news, s.mail, s.history, s.later].every(Array.isArray)
       && s.later.every(l => Number.isFinite(l.month) && (l.event === undefined || EVENTS.some(e => e.id === l.event))) && s.mail.every(x => CITIZENS.some(c => c.id === x.who));
   } catch { return false; }

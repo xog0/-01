@@ -376,6 +376,12 @@ export const EVENTS = [
       { label: 'استعادة الميناء ودفع التعويض', fx: { treasury: -18, workers: 11, military: 4, business: -8 }, news: 'الدولة تستعيد الميناء' },
       { label: 'التفاوض على إعادة العمال', fx: { influence: -2, workers: 3 }, news: 'عودة جزء من عمال الميناء' },
       { label: 'احترام العقد كما هو', fx: { workers: -13, unemployment: 1.5, business: 4 }, news: 'اعتصام مستمر أمام الميناء' } ] },
+  { id: 'ultimatum', cat: 'حرب', chained: true, title: 'إنذار من {جارة}: 48 ساعة',
+    text: 'مدرعاتها على الحدود، وسفيرها يطلب إتاوة سنوية و«ضمانات». العالم كله ينتظر جوابك.', w: () => 0,
+    choices: [
+      { label: 'دفع الإتاوة وكسب الوقت', act: 'tribute', fx: { military: -8, youth: -5, trust: -3 }, news: 'اتفاق مهين يؤجل الحرب' },
+      { label: 'لن نركع: إعلان التعبئة', act: 'war', fx: { military: 6, youth: 3, trust: 3 }, news: 'التعبئة العامة تبدأ' },
+      { label: 'وساطة دولية عاجلة', act: 'mediate', fx: { influence: -2 }, news: 'وسطاء يتنقلون بين العاصمتين' } ] },
   { id: 'confidence', cat: 'برلمان', chained: true, title: 'البرلمان يصوّت غدًا على حجب الثقة عنك',
     text: '{وزير} يقود التحرك من داخل حكومتك، ويقول إن الأصوات جاهزة.', w: () => 0,
     choices: [

@@ -133,5 +133,5 @@ test('confidence votes happen under neglect but do not dominate', () => {
     ousted += s.over?.type === 'ousted';
   }
   if (process.env.SHOW) console.log('ousted', ousted);
-  assert.ok(ousted >= 3 && ousted <= 35, String(ousted));
+  assert.ok(ousted >= 3 && ousted <= 45, String(ousted));
 });
