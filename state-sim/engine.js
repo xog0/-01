@@ -2,7 +2,7 @@
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, EVENTS, CITIZENS, approvalOf } from './data.js';
 import { reign, chronicle, pressure, RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
 import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask, assign, cannotAssign, personOf, fieldOf } from './staff.js';
-import { freshWorld, worldFlows, worldMod, stepWorld, validWorld, answerUltimatum } from './world.js';
+import { freshWorld, worldFlows, worldMod, stepWorld, validWorld, answerUltimatum, nationOf } from './world.js';
 import { freshDrama, setGoals, stepDrama, validDrama, voteFor } from './drama.js';
 import { LEVELS } from './trials.js';
 import { freshLife, stepLife, validLife, chooseSecret } from './life.js';
@@ -113,8 +113,8 @@ export function forecast(s) {
   const research = sum(perks(s).map(t => t.income ?? 0));
   const ministries = sum(POST_IDS.map(k => s.budget[k] * POSTS[k].cost)) * upkeep(s);
   const interest = s.debt * (debtLimit(s) === RICH_LIMIT ? 0.006 : 0.012);
-  const team = salaries(s), lab = labSpend(s), fixed = 2, { income: projects, works } = flows(s), { levies, firms } = revenues(s), { pacts, war } = worldFlows(s);
-  return { taxes, resource, research, projects, levies, firms, ministries, interest, fixed, team, lab, works, pacts, war, net: taxes + resource + research + projects + levies + firms + works - ministries - interest - fixed - team - lab + pacts + war };
+  const team = salaries(s), lab = labSpend(s), fixed = 2, { income: projects, works } = flows(s), { levies, firms } = revenues(s), { pacts, tribute, war } = worldFlows(s);
+  return { taxes, resource, research, projects, levies, firms, ministries, interest, fixed, team, lab, works, pacts, tribute, war, net: taxes + resource + research + projects + levies + firms + works - ministries - interest - fixed - team - lab + pacts + tribute + war };
 }
 
 /** Two disloyal ministers side together against the president. */
@@ -204,7 +204,7 @@ export function choose(prev, i) {
   need(c, 'اختيار غير صالح');
   const s = copy(prev), post = s.event.post;
   applyFx(s, harsher(s, c.fx), post);
-  if (['war', 'tribute', 'mediate'].includes(c.act)) answerUltimatum(s, c.act, s.event.nation);
+  if (['war', 'tribute', 'mediate', 'levy', 'indemnity', 'pardon', 'crush', 'ease', 'free'].includes(c.act)) answerUltimatum(s, c.act, s.event.nation);
   if (c.later) s.later.push({ month: s.month + c.later.in, fx: c.later.fx, post });
   if (c.next) s.later.push({ month: s.month + c.next.in, fx: {}, post, event: c.next.id });
   if (c.act === 'fire') appoint(s, post, 0);
@@ -214,7 +214,7 @@ export function choose(prev, i) {
   if (c.act === 'spy' && s.plot) s.plot.known = true;
   if (c.act === 'defuse') s.plot = null;
   report(s, c.news);
-  chronicle(s, `${eventOf(prev).title.replace('{وزير}', prev.ministers[post]?.name ?? '').replace('{وزارة}', POSTS[post].name).replace('{جارة}', 'دولة مجاورة')}: ${c.label}`);
+  chronicle(s, `${eventOf(prev).title.replace('{وزير}', prev.ministers[post]?.name ?? '').replace('{وزارة}', POSTS[post].name).replace('{جارة}', nationOf(prev.event.nation)?.name ?? 'دولة مجاورة')}: ${c.label}`);
   s.event = null;
   if (c.act === 'confidence') confidenceVote(s);
   settlePromises(s);
@@ -703,6 +703,7 @@ function pickEvent(s) {
     s.later = s.later.filter(l => l !== due);
     if (due.event === 'confidence' && !s.plot) return pickEvent(s); // the plot ended before the vote
     if (due.event === 'ultimatum' && s.war) return pickEvent(s);
+    if (due.event === 'revolt' && (s.war || !s.nations[due.nation]?.tribute)) return pickEvent(s);
     s.event = { id: due.event, post: due.post, ...(due.nation ? { nation: due.nation } : {}) };
     s.seen[due.event] = s.month;
     return;

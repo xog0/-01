@@ -99,6 +99,6 @@ export function succeed(prev, id, score = 0) {
   return s;
 }
 
-export const validModes = s => Number.isFinite(s.since) && Array.isArray(s.dynasty) && s.dynasty.every(d => typeof d.leader === 'string' && [d.from, d.to, d.score].every(Number.isFinite))
+export const validModes = s => Object.values(s.nations).every(n => n.tribute === undefined || [0, 1, 2, 3].includes(n.tribute)) && Number.isFinite(s.since) && Array.isArray(s.dynasty) && s.dynasty.every(d => typeof d.leader === 'string' && [d.from, d.to, d.score].every(Number.isFinite))
   && (s.scenario === null || !!scenarioOf(s.scenario)) && (s.week === null || Number.isInteger(s.week)) && (s.script === null || (Array.isArray(s.script.events) && s.script.events.every(e => e === null || EVENTS.some(x => x.id === e)) && Object.values(s.script.crises).every(c => CRISES.some(x => x.id === c))))
   && (s.mode !== 'scenario' || !!s.scenario) && (s.shadow === null || (typeof s.shadow.name === 'string' && Object.hasOwn(LEVELS, s.shadow.level) && ['money', 'heat', 'credit', 'jail', 'jailed', 'acts'].every(k => Number.isFinite(s.shadow[k])) && Array.isArray(s.shadow.used) && Array.isArray(s.shadow.log)));

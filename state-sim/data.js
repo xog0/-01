@@ -385,6 +385,18 @@ export const EVENTS = [
       { label: 'دفع الإتاوة وكسب الوقت', act: 'tribute', fx: { military: -8, youth: -5, trust: -3 }, news: 'اتفاق مهين يؤجل الحرب' },
       { label: 'لن نركع: إعلان التعبئة', act: 'war', fx: { military: 6, youth: 3, trust: 3 }, news: 'التعبئة العامة تبدأ' },
       { label: 'وساطة دولية عاجلة', act: 'mediate', fx: { influence: -2 }, news: 'وسطاء يتنقلون بين العاصمتين' } ] },
+  { id: 'victory', cat: 'نصر', chained: true, title: '{جارة} ترفع الراية البيضاء',
+    text: 'وفدها يقف في قاعة القصر، والقلم على الطاولة. ما تكتبه الآن سيقرؤه أحفادهم وأحفادك.', w: () => 0,
+    choices: [
+      { label: 'فرض جزية شهرية', act: 'levy', fx: { military: 5, trust: 2, threat: 4 }, news: 'فرض الجزية على الدولة المهزومة' },
+      { label: 'تعويضات تُدفع مرة واحدة', act: 'indemnity', fx: { treasury: 160, workers: 3, retirees: 3 }, news: 'تعويضات حرب بقيمة 160 مليارًا' },
+      { label: 'صلح كريم بين جارين', act: 'pardon', fx: { trust: 6, youth: 5, military: -4, threat: -8 }, news: 'صلح يفاجئ العالم' } ] },
+  { id: 'revolt', cat: 'حرب', chained: true, title: '{جارة} تمزق اتفاق الجزية',
+    text: 'أحرقوا نسختهم في الساحة أمام الكاميرات. رسالتهم إليك من ثلاث كلمات: «لن ندفع بعد اليوم.»', w: () => 0,
+    choices: [
+      { label: 'الحرب من جديد', act: 'crush', fx: { military: 4, youth: -4, trust: -1 }, news: 'عودة الجيش إلى الجبهة لإخماد التمرد' },
+      { label: 'تخفيف الجزية إلى الحد الأدنى', act: 'ease', fx: { influence: -1, military: -2 }, news: 'تخفيف الجزية بعد التمرد' },
+      { label: 'إسقاط الجزية نهائيًا', act: 'free', fx: { trust: 3, military: -5, youth: 2 }, news: 'نهاية عهد الجزية' } ] },
   { id: 'confidence', cat: 'برلمان', chained: true, title: 'البرلمان يصوّت غدًا على حجب الثقة عنك',
     text: '{وزير} يقود التحرك من داخل حكومتك، ويقول إن الأصوات جاهزة.', w: () => 0,
     choices: [

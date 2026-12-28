@@ -2,6 +2,7 @@
 import { GROUPS, BLOCS, CONCERNS, TECHS } from './data.js';
 import { LEVELS } from './trials.js';
 import * as G from './engine.js';
+import { nationOf } from './world.js';
 import { cannotAnswer, answerCrisis } from './drama.js';
 import { clamp, copy, need, rnd, applyFx, report, goodness, reign } from './core.js';
 
@@ -93,7 +94,7 @@ export const monthsLeft = s => CAMPAIGN - reign(s);
 function govern(s) {
   if (s.event) {
     const e = G.eventOf(s), worth = e.choices.map((c, i) => [i, Object.entries(c.fx).reduce((a, [k, d]) => a + (k.startsWith('loyal') || k === 'influence' ? 0 : k === 'treasury' ? d * 0.4 : goodness(k, d)), 0)]).sort((a, b) => b[1] - a[1]), r = rnd(s), [i, quality] = worth[r < 0.4 ? 0 : r < 0.75 ? 1 : 2];
-    const title = e.title.replace('{وزير}', s.ministers[s.event.post]?.name ?? '').replace(/\{[^}]+\}/g, 'إحدى الوزارات');
+    const title = e.title.replace('{وزير}', s.ministers[s.event.post]?.name ?? '').replace('{جارة}', nationOf(s.event.nation)?.name ?? 'دولة مجاورة').replace(/\{[^}]+\}/g, 'إحدى الوزارات');
     s = G.choose(s, i); if (s.over) return s;
     s.shadow.decision = { title, label: e.choices[i].label, quality };
   } else s.shadow.decision = null;

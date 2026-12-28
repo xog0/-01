@@ -39,11 +39,12 @@ export const CRISES = [
     answers: [{ label: 'رواتب استثنائية للكفاءات', cost: 50, cut: 28, fx: { workers: -2 } }, { label: 'إصلاحات وحريات أوسع', cost: 5, influence: 1, cut: 21, fx: { youth: 2, 'bloc:guard': -4 } }, { label: 'قيود على السفر والتحويل', cost: 0, cut: 17, fx: { youth: -6, business: -5, trust: -4 } }] },
 ];
 
+// `wealth` scales the tribute a defeated country can pay.
 export const NATIONS = [
-  { id: 'alder', name: 'مملكة ألدر', ruler: 'الملك أوسفالد', relation: 52, power: 46, color: '#8a5a2b', note: 'جارة غنية تحترم القوة والعقود' },
-  { id: 'castor', name: 'جمهورية كاستور', ruler: 'الجنرال راموس', relation: 34, power: 58, color: '#8f2436', note: 'يحكمها جنرال يطمع في حدودك الشرقية' },
-  { id: 'valmar', name: 'جمهورية فالمار', ruler: 'الرئيسة إيلينا', relation: 60, power: 38, color: '#1f8a8a', note: 'بلد تجارة وجامعات' },
-  { id: 'silva', name: 'اتحاد نهر سيلفا', ruler: 'المستشار بروك', relation: 45, power: 50, color: '#4a63b8', note: 'يتقاسم معك النهر، ويغلق السد حين يغضب' },
+  { id: 'alder', name: 'مملكة ألدر', ruler: 'الملك أوسفالد', relation: 52, power: 46, wealth: 1.45, color: '#8a5a2b', note: 'جارة غنية تحترم القوة والعقود' },
+  { id: 'castor', name: 'جمهورية كاستور', ruler: 'الجنرال راموس', relation: 34, power: 58, wealth: 0.9, color: '#8f2436', note: 'يحكمها جنرال يطمع في حدودك الشرقية' },
+  { id: 'valmar', name: 'جمهورية فالمار', ruler: 'الرئيسة إيلينا', relation: 60, power: 38, wealth: 1.2, color: '#1f8a8a', note: 'بلد تجارة وجامعات' },
+  { id: 'silva', name: 'اتحاد نهر سيلفا', ruler: 'المستشار بروك', relation: 45, power: 50, wealth: 1, color: '#4a63b8', note: 'يتقاسم معك النهر، ويغلق السد حين يغضب' },
 ];
 
 // War plans: how they multiply progress, how risky they are, and what a month costs.
@@ -96,6 +97,7 @@ export const BADGES = [
   { id: 'saver', name: 'خزنة الأجيال', note: '1000 مليار في الصندوق السيادي', when: s => s.revenue.fund.balance >= 1000 },
   { id: 'peace', name: 'صانع السلام', note: 'تحالف مع دولتين', when: s => Object.values(s.nations).filter(n => n.ally).length >= 2 },
   { id: 'victor', name: 'قائد منتصر', note: 'اربح حربًا', when: s => s.wars.won >= 1 },
+  { id: 'overlord', name: 'سيد المنطقة', note: 'دولتان تدفعان لك الجزية', when: s => Object.values(s.nations).filter(n => n.tribute > 0).length >= 2 },
   { id: 'medic', name: 'رجل المهمات الصعبة', note: 'احتوِ 3 أزمات كبرى', when: s => s.crises.won >= 3 },
   { id: 'beloved', name: 'محبوب الناس', note: 'تأييد 75% أو أكثر', when: (s, f) => f.approval >= 75 },
   { id: 'clean', name: 'أيدٍ نظيفة', note: 'الفساد تحت 15', when: s => s.metrics.corruption < 15 },
