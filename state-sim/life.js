@@ -106,6 +106,7 @@ export function care(prev, id) {
 // ---------- Every month ----------
 
 export function stepLife(s) {
+  if (s.shadow) return;
   const v = s.life, press = pressure(s);
   v.steps = STEPS; v.spent = [];
   const load = 26 + press * 8 + (s.crisis ? 12 : 0) + (s.war ? 15 : 0) + (approvalOf(s) < 45 ? 9 : 0) + (v.alone ? 8 : 0) - (v.spouse > 70 ? 6 : 0);

@@ -1,6 +1,6 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, EVENTS, CITIZENS, approvalOf } from './data.js';
-import { chronicle, pressure, RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
+import { reign, chronicle, pressure, RICH_LIMIT, debtLimit, clamp, copy, sum, rnd, between, need, playable, shiftBloc, applyFx, report, anyBloc, makePerson, ORDER_KEYS, goodness, boundFx, priceOf } from './core.js';
 import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask, assign, cannotAssign, personOf, fieldOf } from './staff.js';
 import { freshWorld, worldFlows, worldMod, stepWorld, validWorld, answerUltimatum } from './world.js';
 import { freshDrama, setGoals, stepDrama, validDrama, voteFor } from './drama.js';
@@ -8,11 +8,12 @@ import { LEVELS } from './trials.js';
 import { freshLife, stepLife, validLife, chooseSecret } from './life.js';
 import { freshForum, validForum } from './forum.js';
 import { stepPaper, validPapers } from './paper.js';
+import { scenarioOf, reached, starsFor, challenge, CHALLENGE_MONTHS, validModes } from './modes.js';
 import { freshReports, stepReports, validReports, modernize, writeRequested, MINISTER_FIELDS } from './reports.js';
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
 
-export const VERSION = 14;
+export const VERSION = 15;
 /** The treasury of a new rule, in billions; `purse: 'own'` keeps the country's own, harder start. */
 export const OPENING = 1000;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
@@ -30,7 +31,7 @@ const freshPolitics = () => ({
 });
 const freshTalk = () => ({ chats: {}, decrees: [], demands: [], ordered: {}, heard: {}, serial: 0 });
 
-export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, gov = 'republic', resource = 'farming', color = '#0f766e', purse = 'grant', level = 'normal', look = 'man', secret = null, seed = 1 } = {}) {
+export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, gov = 'republic', resource = 'farming', color = '#0f766e', purse = 'grant', level = 'normal', look = 'man', secret = null, script = null, seed = 1 } = {}) {
   const p = PRESETS.find(x => x.id === preset);
   const start = { treasury: 50, debt: 20, ...p?.start };
   const base = BASE;
@@ -48,7 +49,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
     ministers: {}, pool: Object.fromEntries(POST_IDS.map(k => [k, []])), feud: null,
-    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS[level]?.press), life: freshLife(look === 'woman' ? 'woman' : 'man'), chronicle: [], ...freshForum(), papers: [], techs: [], research: null, points: 0, progress: {}, lab: freshLab(), market: 0,
+    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS[level]?.press), life: freshLife(look === 'woman' ? 'woman' : 'man'), chronicle: [], ...freshForum(), papers: [], ...freshModes(), script, techs: [], research: null, points: 0, progress: {}, lab: freshLab(), market: 0,
     event: null, seen: {}, later: [], news: [], mail: [], history: [], prev: null,
     lowMonths: 0, spoke: false, over: null,
   };
@@ -61,6 +62,28 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
   s.event = { id: 'budgetwar', post: 'education' };
   s.seen.budgetwar = 0;
   return secret ? chooseSecret(s, secret) : s;
+}
+
+const freshModes = () => ({ since: 0, dynasty: [], scenario: null, script: null, week: null, shadow: null });
+
+/** Starts a ready scenario: a prepared country, one goal and a deadline. */
+export function newScenario(id, { seed = 1, leader, look, level = 'normal' } = {}) {
+  const x = scenarioOf(id);
+  need(x, 'سيناريو غير معروف');
+  const s = newGame({ mode: 'scenario', preset: x.preset, purse: 'own', level, look, seed });
+  s.scenario = id; s.event = null;
+  if (leader?.trim()) s.country.leader = leader.trim().slice(0, 30);
+  x.setup(s);
+  s.news = [{ month: 0, text: x.name }];
+  return s;
+}
+
+/** The challenge of a week: the same country and the same events for every player. */
+export function newWeekly(week, { leader, look } = {}) {
+  const s = newGame({ mode: 'weekly', look, ...challenge(week) });
+  s.week = week; s.event = null;
+  if (leader?.trim()) s.country.leader = leader.trim().slice(0, 30);
+  return s;
 }
 
 export const approval = approvalOf;
@@ -468,7 +491,7 @@ function stepMetrics(s) {
 }
 
 /** People get used to what they have: the bar rises month by month. */
-export const expectations = s => Math.min(16, s.month * 0.13 * LEVELS[s.level].press);
+export const expectations = s => Math.min(16, reign(s) * 0.13 * LEVELS[s.level].press);
 
 /** Long-run satisfaction flattens above 62, and sooner feels like enough at easier levels. */
 const content = (s, v) => (v <= 62 ? v : 62 + (v - 62) * (0.5 / Math.sqrt(LEVELS[s.level].press)));
@@ -684,6 +707,7 @@ function pickEvent(s) {
     s.seen[due.event] = s.month;
     return;
   }
+  if (s.script) { const id = s.script.events[s.month]; if (id) { s.event = { id, post: POST_IDS[(s.month * 7) % POST_IDS.length] }; s.seen[id] = s.month; } return; }
   if (rnd(s) > 0.78) return;
   const bag = EVENTS.filter(e => s.seen[e.id] === undefined || s.month - s.seen[e.id] >= REPEAT_GAP).map(e => [e, e.w(s)]).filter(x => x[1] > 0);
   let r = rnd(s) * sum(bag.map(x => x[1]));
@@ -707,13 +731,20 @@ function checkEnd(s) {
   if (s.debt > debtLimit(s)) return end('bankrupt');
   if (s.lowMonths >= 3) return end('revolution');
   const risk = coupRisk(s);
-  if (s.month > 5 && risk > 55 && rnd(s) < (risk - 50) / 150) return end('coup');
+  if (reign(s) > 5 && risk > 55 && rnd(s) < (risk - 50) / 150) return end('coup');
   if (s.metrics.threat > 72 && s.metrics.army < 25 && rnd(s) < 0.25) return end('invaded');
   if (s.mode === 'vision') {
     if (visionMet(s)) return end('vision', true);
-    if (s.month >= VISION_MONTHS) return end('timeout');
+    if (reign(s) >= VISION_MONTHS) return end('timeout');
   }
-  if (s.mode === 'election' && s.month % TERM === 0) {
+  if (s.mode === 'weekly' && s.month >= CHALLENGE_MONTHS) return end('weekly', true);
+  if (s.mode === 'scenario') {
+    const x = scenarioOf(s.scenario), f = { net: forecast(s).net, backing: backing(s).total }, late = s.month >= x.months;
+    if (x.fail?.(s)) return end('missed');
+    if ((!x.atEnd || late) && reached(s, f)) { s.stars = starsFor(s, f); return end('mission', true); }
+    if (late) return end('missed');
+  }
+  if (s.mode === 'election' && reign(s) % TERM === 0) {
     const vote = clamp(voteFor(s) + between(s, -2, 2));
     s.lastVote = Math.round(vote * 10) / 10;
     if (vote < 50) return end('lost');
@@ -747,7 +778,7 @@ export function nextMonth(prev) {
   stepStories(s); stepMail(s); stepReports(s, reportFacts(s));
   s.history = [...s.history, snapshot(s)].slice(-120);
   checkEnd(s);
-  if (!s.over) { pickEvent(s); stepPaper(s); }
+  if (!s.over) { pickEvent(s); if (!s.shadow) stepPaper(s); }
   return s;
 }
 
@@ -758,9 +789,9 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + (fates(s).good - fates(s).bad) * 0.35 + (LEVELS[s.level].press - 1) * 12 + s.badges.length * 0.7 + s.wars.won * 3 + (s.crises.won - s.crises.lost) * 1.5));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition, version 12 reports that could not be edited, version 13 no private life: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool, version 9 eight citizens and no research chief, version 10 no reports, version 11 no neighbours, crises or opposition, version 12 reports that could not be edited, version 13 no private life, version 14 no scenarios or successors: add what is missing, keep everything else. */
 function upgrade(old) {
-  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS.hard.press), life: freshLife(), chronicle: [], ...freshForum(), papers: [], level: 'hard', progress: {}, lab: freshLab(), ...copy(old), v: VERSION };
+  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...freshReports(), ...freshWorld(LEVELS.hard.press), life: freshLife(), chronicle: [], ...freshForum(), papers: [], ...freshModes(), level: 'hard', progress: {}, lab: freshLab(), ...copy(old), v: VERSION };
   if (!s.rival) { Object.assign(s, freshDrama(s)); s.crises.last = s.month; }
   if (old.v < 9 && s.research) { s.progress[s.research] = s.points; s.points = 0; } // points used to be one shared pool
   for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
@@ -811,7 +842,7 @@ export function isValidSave(s) {
       && Object.values(s.chats).every(t => t.every(m => typeof m.text === 'string' && Number.isFinite(m.month) && (m.notes ?? []).every(n => typeof n === 'string')))
       && s.decrees.every(d => d.post in POSTS && typeof d.title === 'string' && Number.isFinite(d.month) && Number.isFinite(d.cost) && Object.entries(d.fx).every(([k, v]) => ORDER_KEYS.includes(k) && Number.isFinite(v)))
       && s.demands.every(d => d.post in POSTS && d.group in GROUPS && groupOf(d.who) && typeof d.title === 'string' && Number.isFinite(d.due))
-      && validInvest(s) && validRevenue(s) && validStaff(s) && validReports(s) && Object.hasOwn(LEVELS, s.level) && validWorld(s) && validDrama(s) && Array.isArray(s.chronicle) && validLife(s) && validForum(s) && validPapers(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
+      && validInvest(s) && validRevenue(s) && validStaff(s) && validReports(s) && Object.hasOwn(LEVELS, s.level) && validWorld(s) && validDrama(s) && Array.isArray(s.chronicle) && validLife(s) && validForum(s) && validPapers(s) && validModes(s) && !!s.ordered && !!s.heard && Number.isFinite(s.serial)
       && [s.news, s.mail, s.history, s.later].every(Array.isArray)
       && s.later.every(l => Number.isFinite(l.month) && (l.event === undefined || EVENTS.some(e => e.id === l.event))) && s.mail.every(x => CITIZENS.some(c => c.id === x.who));
   } catch { return false; }

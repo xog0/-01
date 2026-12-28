@@ -83,7 +83,10 @@ export const DEBT_LIMIT = 200, RICH_LIMIT = 1000;
 export const debtLimit = s => (s.country.resource === 'oil' || TECHS.some(t => t.credit && s.techs.includes(t.id)) ? RICH_LIMIT : DEBT_LIMIT);
 
 /** How hard the world pushes: the chosen level, growing slowly over a long rule. */
-export const pressure = s => LEVELS[s.level].press * (1 + Math.min(0.5, s.month / 120));
+export const pressure = s => LEVELS[s.level].press * (1 + Math.min(0.5, reign(s) / 120));
+
+/** Months the present ruler has been in the chair. */
+export const reign = s => s.month - (s.since ?? 0);
 
 /** Remembers a decision or turning point for the closing story. */
 export function chronicle(s, text, kind = 'choice') { s.chronicle = [...s.chronicle, { month: s.month, text, kind }].slice(-90); }

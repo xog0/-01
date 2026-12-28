@@ -56,6 +56,7 @@ function stepCrisis(s) {
     if (s.crisis.severity >= 100) endCrisis(s, false);
     return;
   }
+  if (s.script) { const id = s.script.crises[s.month]; if (id) { s.crisis = newCrisis(id, s.month); report(s, `أزمة كبرى: ${crisisOf(id).name}`); } return; }
   if (s.month < 5 || s.month - s.crises.last < 5 || rnd(s) > 0.085 * press) return;
   const bag = CRISES.map(c => [c, c.w(s)]); let r = rnd(s) * bag.reduce((a, x) => a + x[1], 0);
   const c = bag.find(x => (r -= x[1]) < 0)?.[0] ?? CRISES[0];
@@ -102,6 +103,7 @@ export function faceRival(prev, kind) {
 }
 
 function stepRival(s) {
+  if (s.shadow) return; // the player is the opposition
   const v = s.rival, press = pressure(s), { name } = rivalOf(s);
   if (v.away && s.month >= v.away) { v.away = 0; v.support = clamp(v.support + 24, 3, 90); applyFx(s, { youth: -3 }); report(s, `خروج ${name} من السجن وسط حشود كبيرة`); }
   if (v.away) { v.support = clamp(v.support + 0.6, 3, 90); return; }
