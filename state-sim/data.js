@@ -408,7 +408,7 @@ export function approvalOf(s) {
 // `choices` ask the player for a reply; no reply within REPLY_MONTHS takes `silent`. `end` is good | mixed | bad.
 // `first` opens the story; `resume` is where saves from before the stories pick it up.
 export const CITIZENS = [
-  { id: 'salma', name: 'سلمى', role: 'طالبة هندسة، 21 سنة', group: 'youth', first: 'lab', resume: 'offer',
+  { id: 'salma', name: 'سلمى', f: true, role: 'طالبة هندسة، 21 سنة', group: 'youth', first: 'lab', resume: 'offer',
     says: ['زملائي يتحدثون عن الهجرة كل يوم، وأنا بدأت أسمع.', 'نتدبر أمرنا، لكننا ننتظر شيئًا أفضل.', 'لأول مرة أشعر أن لتخصصي مستقبلًا هنا.'],
     story: {
       lab: { after: 2, text: 'نحن 300 طالب، وفي مختبرنا جهاز واحد معطل. كتبت للوزارة مرتين، فقلت أكتب لك مباشرة. هل يصلك هذا أصلًا؟', silent: 'paper', choices: [
@@ -452,7 +452,7 @@ export const CITIZENS = [
       quiet: { after: 3, text: 'تراجعت عن الترشح. احتفظت بوظيفتي، وصرت أتناول غدائي وحدي.', end: 'mixed' },
       fired: { after: 1, text: 'فصلوني بعد 19 سنة. أبيع الخضار الآن أمام بوابة المصنع نفسه.', end: 'bad', fx: { workers: -2 } } } },
 
-  { id: 'noura', name: 'نورة', role: 'صاحبة متجر أثاث', group: 'business', first: 'licence', resume: 'market',
+  { id: 'noura', name: 'نورة', f: true, role: 'صاحبة متجر أثاث', group: 'business', first: 'licence', resume: 'market',
     says: ['بين المصاريف وقلة الزبائن لم يبق ربح.', 'السوق هادئ. أحسب كل خطوة مرتين.', 'الطلبات أكثر من طاقتنا، وهذه مشكلة أحبها!'],
     story: {
       licence: { after: 5, if: s => s.metrics.corruption <= 30, yes: 'quick', no: 'bribe' },
@@ -491,7 +491,7 @@ export const CITIZENS = [
       teacher: { after: 3, text: 'في فصلي 22 طالبًا، أصغرهم في الأربعين. أمس كتبت أم محمد اسمها لأول مرة، وبكينا جميعًا.', end: 'good', fx: { education: 1, retirees: 2 } },
       fade: { gone: true, after: 3, text: 'هذه الرسالة من ابنته: والدي مرض ولم يعد يتكلم كثيرًا. يسأل أحيانًا إن كان الجرس قد رن.', end: 'bad', fx: { retirees: -2 } } } },
 
-  { id: 'maha', name: 'د. مها', role: 'طبيبة طوارئ', group: 'workers', feel: s => s.metrics.health + 6, first: 'shift', resume: 'shift',
+  { id: 'maha', name: 'د. مها', f: true, role: 'طبيبة طوارئ', group: 'workers', feel: s => s.metrics.health + 6, first: 'shift', resume: 'shift',
     says: ['نعالج المرضى في الممرات منذ أسبوع.', 'ليلة عادية: 80 حالة وثلاثة أسرّة.', 'لأول مرة منذ سنوات تناولت غدائي جالسة.'],
     story: {
       shift: { after: 3, text: 'هذه ليلتي الثالثة بلا نوم. المدير طلب مني أن أكتب في التقرير أن النقص «تحت السيطرة». ليس كذلك.', silent: 'signed', choices: [
@@ -529,7 +529,7 @@ export const CITIZENS = [
       silentman: { after: 2, text: 'نُقلت إلى مستودع في الجنوب. عمل هادئ. أحيانًا يكون الهدوء عقوبة.', end: 'mixed' },
       joined: { text: 'لم أعد أكتب إليك لأطلب شيئًا. فقط اعلم أن الضباط يتحدثون، وأنني توقفت عن الاعتراض.', end: 'bad', fx: { military: -5, 'loyal:security': -5 } } } },
 
-  { id: 'joud', name: 'جود', role: 'صحفية تحقيقات', group: 'youth', feel: s => s.metrics.trust + 6, first: 'files', resume: 'files',
+  { id: 'joud', name: 'جود', f: true, role: 'صحفية تحقيقات', group: 'youth', feel: s => s.metrics.trust + 6, first: 'files', resume: 'files',
     says: ['حُذف مقالي الثالث هذا الشهر.', 'أكتب نصف ما أعرفه، وهذا أفضل من السابق.', 'نشرت التحقيق كاملًا ولم يتصل بي أحد. تقدم!'],
     story: {
       files: { after: 5, text: 'أحقق في صفقة أدوية فاسدة. الوزارة ترفض إعطائي الملفات. لا أطلب معروفًا، بل حقًا.', silent: 'blocked', choices: [
@@ -566,6 +566,201 @@ export const CITIZENS = [
         { label: 'القضاء مستقل', fx: { trust: 1 }, to: 'lost' } ] },
       shop: { after: 4, text: 'فتحت ورشتي! وظّفت اثنين من شباب الحي. نعم، سألتهم عن الورقة، ثم مزقتها.', end: 'good', fx: { youth: 3, security: 2 } },
       lost: { gone: true, after: 2, text: 'هذه الرسالة من أمه: حكموا على بلال بسبع سنوات. كان يحتفظ برسالته الأولى إليك.', end: 'bad', fx: { youth: -3 } } } },
+
+  // Shorter stories: one letter, and a fate that depends on the reply.
+  { id: 'huda', name: 'هدى', f: true, role: 'ممرضة في قرية جبلية', group: 'workers', feel: s => s.metrics.health + 6, first: 'ask', resume: 'ask',
+    says: ['أقرب طبيب على بعد أربع ساعات.', 'نعالج ما نستطيع، وندعو لما لا نستطيع.', 'وصلتنا أدوية كافية لأول مرة هذا الشتاء.'],
+    story: {
+      ask: { after: 2, text: 'الثلج قطع الطريق، وعندي امرأة في شهرها التاسع. سيارة الإسعاف لا تصعد الجبل. هل من طريقة؟', silent: 'lost', choices: [
+        { label: 'مروحية عسكرية الليلة', fx: { treasury: -2, military: 1 }, to: 'girl' },
+        { label: 'مركز ولادة دائم في القرية', fx: { treasury: -5, health: 3 }, to: 'center' } ] },
+      girl: { after: 1, text: 'ولدت الطفلة في الجو! الطيار بكى أكثر من الأم.', end: 'good', fx: { health: 1, trust: 1 } },
+      center: { after: 4, text: 'وُلد في مركزنا 14 طفلًا هذا الموسم. صرنا نُدعى قرية الأطفال.', end: 'good', fx: { health: 2, workers: 1 } },
+      lost: { after: 1, text: 'وصلنا متأخرين. الأم بخير، والمهد فارغ.', end: 'bad', fx: { health: -1, workers: -1 } } } },
+  { id: 'yousef', name: 'يوسف', f: false, role: 'سائق سيارة أجرة', group: 'workers', first: 'ask', resume: 'ask',
+    says: ['البنزين أكل نصف يومي.', 'الزبائن يتكلمون في السياسة، وأنا أهز رأسي.', 'الشوارع أحسن والرزق ماشي.'],
+    story: {
+      ask: { after: 4, text: 'تطبيقات التوصيل أخذت زبائننا. نحن 3000 سائق وعائلاتنا. لا نطلب منعها، نطلب فرصة عادلة.', silent: 'sell', choices: [
+        { label: 'تطبيق وطني لسائقي الأجرة', fx: { treasury: -3, workers: 2 }, to: 'app' },
+        { label: 'رسوم على التطبيقات الأجنبية', fx: { business: -2, workers: 2 }, to: 'fee' },
+        { label: 'السوق حر', fx: { business: 1 }, to: 'sell' } ] },
+      app: { after: 3, text: 'صار عندي 40 زبونًا في اليوم، وابنتي هي من علّمتني التطبيق.', end: 'good', fx: { workers: 2 } },
+      fee: { after: 3, if: s => s.groups.business >= 50, yes: 'ok', no: 'sell' },
+      ok: { after: 0, text: 'تحسن الحال قليلًا. نتقاسم الشارع، والشارع يكفي الجميع.', end: 'mixed' },
+      sell: { after: 2, text: 'بعت السيارة. كانت سيارة أبي قبلي.', end: 'bad', fx: { workers: -1 } } } },
+  { id: 'layan', name: 'ليان', f: true, role: 'طالبة ثانوية تحب الرياضيات', group: 'youth', feel: s => s.metrics.education + 6, first: 'ask', resume: 'ask',
+    says: ['معلمة الرياضيات غادرت ولم يأت بديل.', 'أدرس وحدي من الإنترنت حين يعمل.', 'حللت مسألة لم يحلها المعلم!'],
+    story: {
+      ask: { after: 3, text: 'تأهلت للأولمبياد الدولي للرياضيات. أبي يقول إن السفر ليس للبنات، والمدرسة تقول لا ميزانية.', silent: 'stay', choices: [
+        { label: 'سفر رسمي مع والدها على نفقة الدولة', fx: { treasury: -1, youth: 1 }, to: 'medal' },
+        { label: 'سأتصل بوالدك بنفسي', fx: { influence: -1 }, to: 'talk' } ] },
+      medal: { after: 4, text: 'ميدالية ذهبية! وأبي هو من رفع العلم في القاعة.', end: 'good', fx: { education: 2, youth: 1 } },
+      talk: { after: 4, text: 'وافق أبي بعد مكالمتك. عدت بالفضية، ومعي حقيبة كتب.', end: 'good', fx: { education: 1, youth: 1 } },
+      stay: { after: 2, text: 'سافر الفريق من دوني. ما زلت أحل المسائل، لكن ليلًا وبالسر.', end: 'bad', fx: { youth: -1 } } } },
+  { id: 'nasser', name: 'ناصر', f: false, role: 'صياد سمك', group: 'workers', first: 'ask', resume: 'ask',
+    says: ['البحر صار فارغًا كجيبي.', 'يوم سمك ويوم صبر.', 'عدت اليوم وشباكي ثقيلة.'],
+    story: {
+      ask: { after: 6, text: 'سفن كبيرة تجرف البحر ليلًا أمام شاطئنا. عددنا مئة قارب صغير، ولا أحد يسمعنا.', silent: 'empty', choices: [
+        { label: 'دوريات بحرية تمنع الجرف', fx: { treasury: -3, security: 1, business: -1 }, to: 'sea' },
+        { label: 'تعويض الصيادين', fx: { treasury: -2, workers: 1 }, to: 'paid' },
+        { label: 'السفن مرخصة', fx: { business: 1 }, to: 'empty' } ] },
+      sea: { after: 5, text: 'عاد السمك! ابني الذي كره البحر طلب مني أن أعلمه الصيد.', end: 'good', fx: { workers: 2 } },
+      paid: { after: 4, text: 'التعويض أعاننا على الشتاء. لكن البحر ما زال صامتًا.', end: 'mixed' },
+      empty: { after: 3, text: 'رفعت القارب على الرمل. الأطفال يلعبون فيه الآن.', end: 'bad', fx: { workers: -1 } } } },
+  { id: 'amal', name: 'أمل', f: true, role: 'أرملة تخيط الملابس في بيتها', group: 'workers', first: 'ask', resume: 'ask',
+    says: ['ماكينة الخياطة رهنتها أمس.', 'أخيط حتى الفجر، والحمد لله.', 'عندي طلبات لشهرين قادمين.'],
+    story: {
+      ask: { after: 5, text: 'أخيط لثلاث محلات تدفع لي ثمن الخبز فقط. لو كان عندي خمس ماكينات لشغّلت جاراتي الأرامل معي.', silent: 'tired', choices: [
+        { label: 'قرض بلا فوائد للنساء المعيلات', fx: { treasury: -3, workers: 2 }, to: 'shop' },
+        { label: 'شراء الزي المدرسي منها', fx: { treasury: -1, education: 1 }, to: 'uniform' } ] },
+      shop: { after: 5, text: 'صرنا 22 امرأة. سمّينا المشغل «أمل»، وأنا أحمرّ كلما قرأت اللافتة.', end: 'good', fx: { workers: 2, unemployment: -0.3 } },
+      uniform: { after: 4, text: 'رأيت أطفالًا يمشون إلى المدرسة بثياب خطتها بيدي. وقفت أعدّهم.', end: 'good', fx: { workers: 1 } },
+      tired: { after: 4, text: 'ضعف بصري، وتوقفت عن الخياطة. ابني الأكبر ترك المدرسة ليعمل.', end: 'bad', fx: { workers: -1, education: -1 } } } },
+  { id: 'tariq', name: 'طارق', f: false, role: 'مبرمج يبحث عن عمل', group: 'youth', first: 'ask', resume: 'ask',
+    says: ['المقابلة رقم 31، والجواب نفسه.', 'أعمل بالقطعة لشركات لا أعرف وجوه أصحابها.', 'ثلاثة عروض في أسبوع واحد!'],
+    story: {
+      ask: { after: 7, text: 'بنيت برنامجًا يكشف أعطال الكهرباء قبل وقوعها. شركة أجنبية تريد شراءه غدًا. هل يهمكم الأمر؟', silent: 'sold', choices: [
+        { label: 'نشتريه للشبكة الوطنية', fx: { treasury: -4, services: 3 }, to: 'national' },
+        { label: 'نموّل شركتك الناشئة', fx: { treasury: -3, youth: 2 }, to: 'startup' },
+        { label: 'بعه، وبالتوفيق', fx: {}, to: 'sold' } ] },
+      national: { after: 4, text: 'منع البرنامج 200 انقطاع هذا الشهر. أمي تقول للجيران: الكهرباء من عند ابني.', end: 'good', fx: { services: 1, youth: 1 } },
+      startup: { after: 5, if: s => s.metrics.economy >= 50, yes: 'grow', no: 'sold' },
+      grow: { after: 0, text: 'صرنا 18 مهندسًا، ومعدل أعمارنا 24 سنة.', end: 'good', fx: { economy: 1, youth: 1 } },
+      sold: { after: 3, text: 'بعته. رأيته أمس في الأخبار باسم آخر، ونحن نشتريه منهم الآن.', end: 'bad', fx: { youth: -1 } } } },
+  { id: 'hamad', name: 'الجد حمد', f: false, role: 'مزارع نخيل، 78 سنة', group: 'retirees', first: 'ask', resume: 'ask',
+    says: ['البئر جفت قبل النخل.', 'النخل يصبر، وأنا أتعلم منه.', 'تمرنا هذا العام كالعسل.'],
+    story: {
+      ask: { after: 8, text: 'زرع جدي هذا النخل قبل مئة سنة. طريقكم السريع الجديد يمر فوقه تمامًا. لا أعرف كيف أقول وداعًا لشجرة.', silent: 'cut', choices: [
+        { label: 'تحويل مسار الطريق', fx: { treasury: -4, retirees: 2 }, to: 'saved' },
+        { label: 'نقل النخيل إلى حديقة وطنية', fx: { treasury: -2 }, to: 'moved' },
+        { label: 'تعويض مالي', fx: { treasury: -1, business: 1 }, to: 'cut' } ] },
+      saved: { after: 4, text: 'الطريق ينحني الآن حول مزرعتي. السائقون يتوقفون، وأعطيهم تمرًا.', end: 'good', fx: { retirees: 2, trust: 1 } },
+      moved: { after: 4, text: 'نقلوا 60 نخلة، وعاشت 41. أزورها كل جمعة وأعرفها واحدة واحدة.', end: 'mixed', fx: { retirees: 1 } },
+      cut: { after: 3, text: 'احتفظت بنواة واحدة في جيبي. لا أرض عندي أزرعها فيها.', end: 'bad', fx: { retirees: -2 } } } },
+  { id: 'reem', name: 'ريم', f: true, role: 'لاعبة كرة قدم', group: 'youth', first: 'ask', resume: 'ask',
+    says: ['نتدرب في موقف سيارات بعد العاشرة ليلًا.', 'عندنا مدربة وكرتان ونصف.', 'امتلأت المدرجات أمس بالعائلات!'],
+    story: {
+      ask: { after: 9, text: 'فريقنا فاز بكل مبارياته، ولا يُسمح لنا بملعب. نتدرب في موقف سيارات. هل نحن أقل من الشباب؟', silent: 'quit', choices: [
+        { label: 'ملعب وبطولة وطنية للسيدات', fx: { treasury: -3, youth: 3 }, to: 'cup' },
+        { label: 'ساعات مخصصة في الملاعب الحكومية', fx: { youth: 1 }, to: 'hours' },
+        { label: 'الوقت غير مناسب', fx: { retirees: 1, youth: -2 }, to: 'quit' } ] },
+      cup: { after: 5, text: 'سجلت هدف الفوز أمام 20 ألف متفرج. جدتي كانت بينهم وتصرخ أكثر من الجميع.', end: 'good', fx: { youth: 2 } },
+      hours: { after: 3, text: 'نتدرب من السادسة إلى الثامنة صباحًا. العشب حقيقي، وهذا يكفي للبداية.', end: 'mixed', fx: { youth: 1 } },
+      quit: { after: 2, text: 'انفرط الفريق. علّقت الحذاء خلف الباب.', end: 'bad', fx: { youth: -1 } } } },
+  { id: 'marwan', name: 'مروان', f: false, role: 'صاحب مخبز', group: 'business', first: 'ask', resume: 'ask',
+    says: ['الطحين غلا والزبون لا يرحم.', 'الفرن شغال، والحمد لله.', 'أفتح الفرن الثاني الشهر القادم.'],
+    story: {
+      ask: { after: 10, text: 'أعطي الخبز البائت للمحتاجين كل ليلة منذ عشر سنوات. البلدية غرمتني أمس بحجة «توزيع غذاء بلا رخصة».', silent: 'stop', choices: [
+        { label: 'إلغاء الغرامة وتكريمه', fx: { trust: 1, workers: 1 }, to: 'honor' },
+        { label: 'برنامج وطني لحفظ الطعام الفائض', fx: { treasury: -2, workers: 2, retirees: 1 }, to: 'program' },
+        { label: 'القانون هو القانون', fx: { trust: -1 }, to: 'stop' } ] },
+      honor: { after: 3, text: 'علّقت الشهادة فوق الفرن. صار الناس يشترون رغيفًا ويتركون آخر لمن يحتاج.', end: 'good', fx: { workers: 1, business: 1 } },
+      program: { after: 4, text: 'انضم 300 مخبز ومطعم. لا ينام أحد في حينا جائعًا.', end: 'good', fx: { workers: 2, trust: 1 } },
+      stop: { after: 2, text: 'أرمي الخبز كل ليلة الآن. يقف الأطفال بعيدًا وينظرون.', end: 'bad', fx: { workers: -2 } } } },
+  { id: 'dalia', name: 'داليا', f: true, role: 'محامية تدافع عن الفقراء', group: 'youth', feel: s => 95 - s.metrics.corruption * 1.2, first: 'ask', resume: 'ask',
+    says: ['القاضي نفسه نصحني بالتنازل.', 'كسبت قضية وخسرت ثلاثًا.', 'المحكمة أنصفت عاملًا ضد أكبر شركة!'],
+    story: {
+      ask: { after: 11, text: 'موكلي سُجن مكان ابن رجل نافذ. عندي الدليل، وجاءني تهديد مع باقة ورد. أكمل القضية أم لا؟', silent: 'gone', choices: [
+        { label: 'أكملي، وعلى بابك حراسة', fx: { influence: -1, corruption: -2, trust: 1 }, to: 'won' },
+        { label: 'أعطيني الدليل وسأتصرف بهدوء', fx: { corruption: 1 }, to: 'quietly' },
+        { label: 'انسحبي حفاظًا على سلامتك', fx: { trust: -2 }, to: 'gone' } ] },
+      won: { after: 4, text: 'خرج موكلي، ودخل الآخر. وصلتني باقة ورد جديدة، من أمه هذه المرة.', end: 'good', fx: { trust: 2, corruption: -1 } },
+      quietly: { after: 3, text: 'أُفرج عنه «لأسباب صحية». لم يعتذر أحد، ولم يُحاسب أحد.', end: 'mixed' },
+      gone: { after: 3, text: 'أغلقت المكتب. أدرّس القانون الآن، ولا أنظر في عيون الطلاب حين أصل إلى باب العدالة.', end: 'bad', fx: { trust: -2, youth: -1 } } } },
+  { id: 'sultan', name: 'سلطان', f: false, role: 'مطور عقاري كبير', group: 'business', first: 'ask', resume: 'ask',
+    says: ['الضرائب تطرد رأس المال.', 'أنتظر وضوح الرؤية قبل أن أستثمر.', 'وقّعت ثلاثة مشاريع هذا الشهر.'],
+    story: {
+      ask: { after: 12, text: 'سأبني أعلى برج في المنطقة وأوظف 2000 شخص. أحتاج فقط أن يُخلى الحي الشعبي المجاور. لنكن عمليين.', silent: 'left', choices: [
+        { label: 'ابن البرج، ولكل عائلة شقة فيه', fx: { business: 1, workers: 2 }, to: 'shared' },
+        { label: 'موافق على الإخلاء', fx: { treasury: 8, business: 3, workers: -4, corruption: 1 }, to: 'tower' },
+        { label: 'لا إخلاء', fx: { workers: 2, business: -2 }, to: 'left' } ] },
+      shared: { after: 4, if: s => s.groups.business >= 48, yes: 'home', no: 'left' },
+      home: { after: 0, text: 'اعترضت على فكرتك، ثم صارت أفضل دعاية لي: برج يسكنه من بنوه.', end: 'good', fx: { business: 2, workers: 1, unemployment: -0.5 } },
+      tower: { after: 5, text: 'البرج جاهز ونصفه فارغ. أهل الحي القديم يخيمون أمام بابه، والصحافة تحبهم.', end: 'bad', fx: { trust: -3, workers: -1 } },
+      left: { after: 2, text: 'بنيت البرج في بلد آخر. لا ضغينة، هذه تجارة.', end: 'mixed', fx: { business: -1 } } } },
+  { id: 'khadija', name: 'الجدة خديجة', f: true, role: 'راوية حكايات شعبية', group: 'retirees', first: 'ask', resume: 'ask',
+    says: ['لا أحد يجلس ليسمع، كلهم في هواتفهم.', 'أحكي للقطط أحيانًا، وهي تنصت جيدًا.', 'عشرون طفلًا حول كرسيي أمس!'],
+    story: {
+      ask: { after: 13, text: 'أحفظ 200 حكاية لم تُكتب قط. بدأت أنسى أسماء أحفادي، فأسرعوا قبل أن أنسى الحكايات.', silent: 'silent', choices: [
+        { label: 'فريق يسجل حكاياتها للأرشيف الوطني', fx: { treasury: -1, retirees: 2 }, to: 'book' },
+        { label: 'برنامج أسبوعي على التلفاز', fx: { trust: 2, retirees: 1 }, to: 'show' } ] },
+      book: { after: 4, text: 'صدر الكتاب. قرأه لي حفيدي، فضحكت من حكاية كأني أسمعها لأول مرة.', end: 'good', fx: { education: 1, retirees: 2 } },
+      show: { after: 4, text: 'يناديني الناس في السوق: يا جدة. صار عندي مليون حفيد.', end: 'good', fx: { trust: 1, retirees: 1 } },
+      silent: { gone: true, after: 4, text: 'هذه الرسالة من حفيدها: رحلت جدتي أمس. حاولنا أن نتذكر حكاية السندباد الأعرج، فلم نعرف نهايتها.', end: 'bad', fx: { retirees: -2 } } } },
+  { id: 'ziad', name: 'زياد', f: false, role: 'رسام جدران', group: 'youth', first: 'ask', resume: 'ask',
+    says: ['غطوا جداريتي بطلاء رمادي.', 'أرسم ليلًا، فالضوء هادئ.', 'طلبت مني البلدية جدارًا كاملًا!'],
+    story: {
+      ask: { after: 14, text: 'رسمت وجهك على جدار المحطة، نائمًا فوق أكياس مال. الشرطة تبحث عني. أردت أن تسمعها مني أولًا.', silent: 'jail', choices: [
+        { label: 'أبقوا الرسم، ولن يُعتقل', fx: { trust: 4, youth: 3, influence: -1 }, to: 'free' },
+        { label: 'امسحوه بهدوء', fx: { youth: -1 }, to: 'paint' },
+        { label: 'ليأخذ القانون مجراه', fx: { youth: -4, trust: -3 }, to: 'jail' } ] },
+      free: { after: 2, text: 'وقفتَ أمام رسمي والتقطتَ صورة معه، فصار أشهر جدار في البلد. أضفت فيه بابًا مفتوحًا.', end: 'good', fx: { trust: 2, youth: 1 } },
+      paint: { after: 3, text: 'مسحوه في الفجر. رسمت مكانه مربعًا رماديًا كبيرًا، ووقّعت عليه.', end: 'mixed' },
+      jail: { after: 2, text: 'أرسم على جدار الزنزانة بملعقة. أضافوا شهرين بسبب ذلك.', end: 'bad', fx: { youth: -2, trust: -1 } } } },
+  { id: 'waleed', name: 'العريف وليد', f: false, role: 'جندي فقد ساقه في الخدمة', group: 'military', first: 'ask', resume: 'ask',
+    says: ['المستشفى العسكري يطلب ختمًا رابعًا.', 'أتدرب على المشي. أربعون خطوة اليوم.', 'صعدت الدرج وحدي.'],
+    story: {
+      ask: { after: 7, text: 'فقدت ساقي في الدورية. أعطوني وسامًا وكرسيًا مكسور العجلة. الوسام لا يصعد الدرج يا سيدي.', silent: 'bitter', choices: [
+        { label: 'أطراف صناعية حديثة لكل المصابين', fx: { treasury: -4, military: 4, health: 1 }, to: 'walks' },
+        { label: 'وظيفة مكتبية وراتب كامل', fx: { treasury: -1, military: 2 }, to: 'desk' } ] },
+      walks: { after: 4, text: 'ركضت اليوم! سقطت مرتين وضحكت مرتين. وأدرّب الآن 12 مصابًا غيري.', end: 'good', fx: { military: 2 } },
+      desk: { after: 3, text: 'أختم أوراق غيري من المصابين. لا أترك ورقة تنتظر يومًا واحدًا.', end: 'mixed', fx: { military: 1 } },
+      bitter: { after: 2, text: 'بعت الوسام واشتريت به كرسيًا. البائع لم يفاوض، بل خفض رأسه.', end: 'bad', fx: { military: -3 } } } },
+  { id: 'hessa', name: 'حصة', f: true, role: 'مديرة مدرسة حكومية', group: 'workers', feel: s => s.metrics.education + 6, first: 'ask', resume: 'ask',
+    says: ['60 طالبة في الفصل، ومروحة واحدة.', 'نرقع الميزانية كما نرقع الستائر.', 'لم تغب طالبة واحدة هذا الأسبوع.'],
+    story: {
+      ask: { after: 15, text: 'ثلاثون طالبة سيتركن المدرسة هذا العام للزواج أو العمل. أعرف أسماءهن كلهن. ساعدني على إبقائهن.', silent: 'empty', choices: [
+        { label: 'منحة شهرية لكل عائلة تُبقي ابنتها', fx: { treasury: -4, education: 3 }, to: 'stay' },
+        { label: 'رفع سن الزواج إلى 18', fx: { influence: -1, youth: 2, retirees: -1 }, to: 'law' } ] },
+      stay: { after: 5, text: 'بقيت 28 من 30. إحداهن كتبت على السبورة: سأصير مديرة مثلك.', end: 'good', fx: { education: 2, youth: 1 } },
+      law: { after: 4, if: s => s.metrics.education >= 46, yes: 'half', no: 'empty' },
+      half: { after: 0, text: 'بقيت 19. أمر على بيوت الباقيات كل أسبوع، وأترك لهن كتبًا.', end: 'mixed', fx: { education: 1 } },
+      empty: { after: 3, text: 'ثلاثون مقعدًا فارغًا. لم أنقلها، لعل واحدة تعود.', end: 'bad', fx: { education: -2 } } } },
+  { id: 'ibrahim', name: 'إبراهيم', f: false, role: 'مهندس في محطة الكهرباء', group: 'workers', feel: s => s.metrics.services + 6, first: 'ask', resume: 'ask',
+    says: ['نربط المحطة بالدعاء والأسلاك.', 'حمل زائد اليوم، ومرّت بسلام.', 'صفر أعطال هذا الشهر!'],
+    story: {
+      ask: { after: 16, text: 'المحول الرئيسي سينفجر هذا الصيف. كتبت خمسة تقارير، والمدير يقول لا تكتب السادس. هذا هو السادس.', silent: 'blast', choices: [
+        { label: 'استبدال المحول فورًا', fx: { treasury: -6, services: 3 }, to: 'fixed' },
+        { label: 'لجنة تفحص المحطة', fx: { treasury: -1 }, to: 'study' } ] },
+      fixed: { after: 3, text: 'أطفأنا القديم اليوم. حين فتحناه وجدنا شقًا بطول ذراعي. ثلاثة أسابيع أخرى، وانتهى كل شيء.', end: 'good', fx: { services: 2, trust: 1 } },
+      study: { after: 2, if: s => s.metrics.services >= 47, yes: 'fixed', no: 'blast' },
+      blast: { after: 2, text: 'انفجر المحول في ليلة العيد. زميلي سامر في العناية المركزة. لا أريد أن أقول: قلت لكم.', end: 'bad', fx: { services: -4, workers: -1 } } } },
+  { id: 'nour', name: 'نور', f: true, role: 'لاجئة تتعلم لغة البلد', group: 'youth', first: 'ask', resume: 'ask',
+    says: ['سألوني في السوق متى سأعود.', 'أحلم بلغتين الآن.', 'نادتني المعلمة: يا بنتنا.'],
+    story: {
+      ask: { after: 17, text: 'كنت طالبة طب في بلدي قبل الحرب. هنا أنظف عيادة أسنان، وأقرأ كتبهم بعد الدوام. هل يمكن أن أكمل دراستي؟', silent: 'leave', choices: [
+        { label: 'الاعتراف بشهادات اللاجئين', fx: { health: 1, youth: 1, workers: -1 }, to: 'doctor' },
+        { label: 'منحة لها ولعشرة مثلها', fx: { treasury: -2, trust: 1 }, to: 'doctor' } ] },
+      doctor: { after: 5, text: 'أول مريض لي كان بائع السوق الذي سألني متى سأعود. قال: لا تذهبي.', end: 'good', fx: { health: 2, trust: 1 } },
+      leave: { after: 4, text: 'قبلتني جامعة في بلد ثالث. شكرًا على الخبز، ووداعًا.', end: 'bad', fx: { health: -1 } } } },
+  { id: 'faris', name: 'فارس', f: false, role: 'طيار يحلم بالفضاء', group: 'military', first: 'ask', resume: 'ask',
+    says: ['طائرتي أكبر مني سنًا.', 'أطير فوق الغيم، وأنظر أعلى.', 'رشحوني لتدريب رواد الفضاء!'],
+    story: {
+      ask: { after: 18, text: 'وكالة دولية تعرض مقعدًا واحدًا على محطة الفضاء. السعر كبير، والحلم أكبر. طفل واحد يرانا هناك يكفي.', silent: 'ground', choices: [
+        { label: 'ندفع ثمن المقعد', fx: { treasury: -9, youth: 3, military: 1 }, to: 'space' },
+        { label: 'ندرّبك أولًا وننتظر', fx: { treasury: -2 }, to: 'train' },
+        { label: 'الأرض أولى بالمال', fx: { workers: 1 }, to: 'ground' } ] },
+      space: { after: 5, text: 'أكتب من ارتفاع 400 كيلومتر. بلدنا يمر تحتي في دقيقتين، ولا حدود تظهر من هنا.', end: 'good', fx: { youth: 3, education: 2, trust: 1 } },
+      train: { after: 4, text: 'اجتزت كل الاختبارات. أنا الاحتياطي الأول، وأنام وحقيبتي جاهزة.', end: 'mixed', fx: { youth: 1 } },
+      ground: { after: 2, text: 'ذهب المقعد إلى بلد آخر. أشغّل المحاكي ليلًا وأهبط على القمر وحدي.', end: 'bad', fx: { youth: -1 } } } },
+  { id: 'samira', name: 'سميرة', f: true, role: 'عاملة نظافة في القصر', group: 'workers', first: 'ask', resume: 'ask',
+    says: ['أنظف مكاتب لا يراني فيها أحد.', 'وجدت تحت مكتب وزير لعبة طفل. ابتسمت.', 'قال لي الحارس صباح الخير باسمي.'],
+    story: {
+      ask: { after: 10, text: 'أنظف مكتبك كل ليلة منذ ست سنوات. راتبي لا يكفي أجرة الحافلة، والشركة المتعاقدة تأخذ نصفه. آسفة على الإزعاج.', silent: 'gone', choices: [
+        { label: 'توظيف مباشر لكل عمال النظافة', fx: { treasury: -3, workers: 4 }, to: 'staff' },
+        { label: 'زيادة راتبها وحدها', fx: {}, to: 'alone' } ] },
+      staff: { after: 3, text: 'عندي عقد باسمي، وإجازة! أول إجازة في حياتي، ولم أعرف ماذا أفعل بها.', end: 'good', fx: { workers: 2, corruption: -1 } },
+      alone: { after: 3, text: 'شكرًا. لم أخبر زميلاتي. صرت أبدّل ملابسي في غرفة أخرى.', end: 'mixed' },
+      gone: { after: 2, text: 'استبدلتني الشركة بمن تقبل أقل. تركت لك مفتاح المكتب تحت المزهرية.', end: 'bad', fx: { workers: -2 } } } },
+  { id: 'jaber', name: 'جابر', f: false, role: 'بحار متقاعد', group: 'retirees', first: 'ask', resume: 'ask',
+    says: ['المعاش يصل متأخرًا كسفننا القديمة.', 'أجلس على الرصيف وأعد السفن.', 'دعاني الميناء لأحكي للشباب عن البحر.'],
+    story: {
+      ask: { after: 20, text: 'غرقت سفينتنا قبل أربعين سنة ومعها 17 رجلًا. الدولة سجلتها «حادثًا بلا تفاصيل». أنا الناجي الوحيد، وأريد أسماءهم على حجر.', silent: 'alone', choices: [
+        { label: 'نصب تذكاري وفتح الملف', fx: { treasury: -1, trust: 2, retirees: 2 }, to: 'stone' },
+        { label: 'معاش أفضل للبحارة', fx: { treasury: -2, retirees: 2 }, to: 'money' } ] },
+      stone: { after: 4, text: 'قرأت الأسماء السبعة عشر بصوتي أمام البحر. جاء أبناؤهم، وصار لي 17 ابنًا.', end: 'good', fx: { trust: 1, retirees: 1 } },
+      money: { after: 3, text: 'شكرًا على المعاش. اشتريت دهانًا وكتبت الأسماء بنفسي على صخرة.', end: 'mixed', fx: { retirees: 1 } },
+      alone: { after: 3, text: 'أكرر الأسماء كل ليلة كي لا أنساها. البارحة نسيت اسمًا.', end: 'bad', fx: { retirees: -2 } } } },
 ];
 
 // Ready-made orders. `words` matches normalised text (see norm in talk.js) when Claude is not available.
@@ -743,6 +938,7 @@ export const OFFICES = [
   { id: 'spokes', name: 'الناطق الرسمي', domain: 'media', mods: { trust: 3 }, note: 'يشرح قراراتك للناس' },
   { id: 'youthchief', name: 'رئيس هيئة الشباب', domain: 'people', mods: { youth: 3 }, note: 'رياضة وفرص وبرامج' },
   { id: 'scientist', name: 'كبير العلماء', domain: 'education', mods: { education: 2.5 }, note: 'يقود الجامعات والمختبرات' },
+  { id: 'research', name: 'مسؤول إنجاز البحوث', domain: 'education', mods: { education: 1 }, note: 'يسرّع العلماء ويدير البحوث نيابة عنك' },
   { id: 'surgeon', name: 'المدير العام للصحة', domain: 'health', mods: { health: 3 }, note: 'جاهزية المستشفيات' },
 ];
 

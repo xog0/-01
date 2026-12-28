@@ -162,7 +162,7 @@ test('a version 4 save keeps its stories', () => {
   const old = JSON.parse(readFileSync(new URL('./save-v4.json', import.meta.url)));
   const s = G.loadSave(old);
   assert.ok(s);
-  assert.deepEqual(s.lives, old.lives);
+  for (const id of Object.keys(old.lives)) assert.deepEqual(s.lives[id], old.lives[id]);
   assert.equal(G.debtLimit(s), 1000);
   assert.equal(G.loadSave({ ...s, chats: { economy: [{ text: 5 }] } }), null);
   assert.equal(G.loadSave({ ...s, decrees: [{ post: 'x' }] }), null);

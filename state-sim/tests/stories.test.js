@@ -17,8 +17,9 @@ function live(s, n, answer) {
   return s;
 }
 
-test('eight citizens; every chapter is reachable, has text and leads somewhere', () => {
-  assert.equal(CITIZENS.length, 8);
+test('28 citizens; every chapter is reachable, has text and leads somewhere', () => {
+  assert.equal(CITIZENS.length, 28);
+  assert.equal(new Set(CITIZENS.map(c => c.id)).size, 28);
   for (const c of CITIZENS) {
     const seen = new Set(), walk = (id, path) => {
       const n = c.story[id];

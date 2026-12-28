@@ -138,7 +138,7 @@ test('talks end with the offer: signing closes rival bids and their chats', () =
 test('a version 5 save is upgraded and keeps orders and demands', () => {
   const old = JSON.parse(readFileSync(new URL('./save-v5.json', import.meta.url))), s = G.loadSave(old);
   assert.ok(s);
-  assert.deepEqual([s.decrees, s.demands, s.lives], [old.decrees, old.demands, old.lives]);
+  assert.deepEqual([s.decrees, s.demands, s.lives.salma], [old.decrees, old.demands, old.lives.salma]);
   for (const bad of [{ works: [{ project: 'x' }] }, { bids: [{ company: 'x' }] }, { deals: [{ item: 'x' }] }]) assert.equal(G.loadSave({ ...s, invest: { ...s.invest, ...bad } }), null);
 });
 

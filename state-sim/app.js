@@ -25,6 +25,11 @@ const ENDINGS = {
 // [clothes, skin, look, hair colour]
 const FACES = {
   salma: ['#7b3f98', '#e0ac86', 'veil'], fahd: ['#d9d2c5', '#b67c57', 'short'], noura: ['#1f5b66', '#d29a73', 'veil'], saleh: ['#8a5a3c', '#c98f6b', 'short', '#fff'],
+  huda: ['#3f8f86', '#d9a27c', 'veil'], yousef: ['#a86a1f', '#a9714d', 'short', '#6b6258'], layan: ['#4a63b8', '#e6b894', 'long', '#2b211d'], nasser: ['#2f6f8f', '#8d5a3c', 'short'],
+  amal: ['#8a4a5e', '#c98f6b', 'veil'], tariq: ['#3c4048', '#d9a27c', 'curly', '#3a241a'], hamad: ['#e8e2d4', '#a9714d', 'short', '#f4f1ec'], reem: ['#c93a21', '#c98f6b', 'long', '#1d1613'],
+  marwan: ['#f0eadf', '#dcaa86', 'short', '#4a2a1c'], dalia: ['#23262e', '#e3b28d', 'long', '#6a3b1f'], sultan: ['#1c2c4a', '#d29a73', 'short'], khadija: ['#5c4a7d', '#c08560', 'veil'],
+  ziad: ['#d88a1d', '#b9805a', 'curly'], waleed: ['#5b6242', '#c98f6b', 'beret'], hessa: ['#7a2f56', '#dcaa86', 'veil'], ibrahim: ['#c2620c', '#b67c57', 'short', '#3a3a3a'],
+  nour: ['#6f9fc4', '#e6b894', 'veil'], faris: ['#3a4a6b', '#c08560', 'short'], samira: ['#5a7d5a', '#8d5a3c', 'veil'], jaber: ['#26476b', '#b67c57', 'short', '#fff'],
   maha: ['#2f7f8f', '#d9a27c', 'veil'], saif: ['#5b6242', '#b9805a', 'beret'], joud: ['#c93a21', '#e3b28d', 'long', '#4a2a1c'], bilal: ['#2d5f9a', '#8d5a3c', 'curly'],
 };
 
@@ -174,17 +179,20 @@ ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k =>
 <h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}
 <div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}${btn('agent', k, S.taskOf(s, k) ? 'في مهمة' : 'توكيل مهمة')}</div>
 <details><summary>استبدال الوزير</summary><div class="stackd" style="margin-top:10px">${s.pool[k].map((c, i) => `<div><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)} · ${blocTag(c.bloc)}</p>${action('appoint', 'تعيين', `${k}:${i}`)}</div>`).join('')}</div></details></section>`; })}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${f.lab ? line('تمويل البحوث', -f.lab) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
 
 const FATE = { good: ['نهاية سعيدة', 'up'], mixed: ['نهاية هادئة', 'soft'], bad: ['نهاية حزينة', 'down'] };
 const who = id => CITIZENS.find(c => c.id === id);
 
+/** Shows replies in an order that differs from letter to letter, so the first one is not always the kindest. */
+const mixed = (list, key) => { const n = [...key].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7); return list.map((x, i) => [x, i]).sort((a, b) => ((a[1] + n) % list.length) - ((b[1] + n) % list.length)); };
+
 /** A letter that needs a reply. */
 function letter(id) {
   const c = who(id), life = s.lives[id], left = G.REPLY_MONTHS - (s.month - life.asked);
-  return `<section class="file"><div class="row">${face(id)}<div><h2>${c.name}</h2><p>${c.role}</p></div></div><p class="says">${esc(life.log.at(-1).text)}</p>${c.story[life.node].choices.map((x, i) => {
+  return `<section class="file"><div class="row">${face(id)}<div><h2>${c.name}</h2><p>${c.role}</p></div></div><p class="says">${esc(life.log.at(-1).text)}</p>${mixed(c.story[life.node].choices, c.id + life.node).map(([x, i]) => {
     const why = G.cannotReply(s, id, i);
     return btn('reply', `${id}|${i}`, `<b>${x.label}</b><span class="fx">${why ? `<span>${why}</span>` : effects(x) || '<span>بلا تكلفة</span>'}</span>`, { cls: 'choice', off: !!why });
   }).join('')}<p>${left <= 1 ? 'آخر شهر للرد. الصمت جواب أيضًا.' : `تنتظر الرد ${left === 2 ? 'شهرين' : '3 أشهر'}.`}</p></section>`;
@@ -196,14 +204,18 @@ function lifeCard(c) {
   const f = FATE[life.end];
   return `<section class="card life"><div class="row">${face(c.id)}<div><h3>${c.name}</h3><p class="soft">${c.role}</p></div></div>
 <p>${life.asked !== null && !s.over ? 'رسالة مفتوحة تنتظر ردك في الأعلى.' : latest ? esc(latest.text) : 'لم تصلك رسالة بعد.'}</p><p class="soft">${latest ? date(latest.month) : ''}${f ? ` · <b class="${f[1]}">${f[0]}</b>` : ''}</p>
-${told.length > 1 || life.log.some(x => x.you) ? `<details><summary>القصة كاملة</summary><ol>${life.log.map(x => `<li class="${x.text ? '' : 'you'}">${x.text ? esc(x.text) : x.you ? `ردّك: ${esc(x.you)}` : 'لم ترد على الرسالة.'}<span class="soft">${date(x.month)}</span></li>`).join('')}</ol></details>` : ''}${s.over || G.cannotTalk(s, c.id) ? '' : `<div>${btn('contact', c.id, 'تحدث معه'.replace('معه', ['salma', 'noura', 'maha', 'joud'].includes(c.id) ? 'معها' : 'معه'))}</div>`}</section>`;
+${told.length > 1 || life.log.some(x => x.you) ? `<details><summary>القصة كاملة</summary><ol>${life.log.map(x => `<li class="${x.text ? '' : 'you'}">${x.text ? esc(x.text) : x.you ? `ردّك: ${esc(x.you)}` : 'لم ترد على الرسالة.'}<span class="soft">${date(x.month)}</span></li>`).join('')}</ol></details>` : ''}${s.over || G.cannotTalk(s, c.id) ? '' : `<div>${btn('contact', c.id, c.f ? 'تحدث معها' : 'تحدث معه')}</div>`}</section>`;
 }
-const lives = () => `<div class="lives">${CITIZENS.map(lifeCard).join('')}</div>`;
+/** People who have written come first, the latest at the top; the rest wait in a closed list. */
+function lives() {
+  const last = c => s.lives[c.id].log.at(-1)?.month ?? -1, met = CITIZENS.filter(c => last(c) >= 0).sort((a, b) => last(b) - last(a)), rest = CITIZENS.filter(c => last(c) < 0);
+  return `${met.length ? `<div class="lives">${met.map(lifeCard).join('')}</div>` : ''}${rest.length ? `<details ${met.length ? '' : 'open'}><summary>لم يكتبوا لك بعد (${rest.length})</summary><div class="lives" style="margin-top:12px">${rest.map(lifeCard).join('')}</div></details>` : ''}`;
+}
 
 function people() {
   const open = G.waiting(s);
   return `${open.length ? `<section class="stackd"><h2>رسائل تنتظر ردك</h2><div class="letters">${open.map(letter).join('')}</div></section>` : ''}
-<section class="stackd"><h2>حياتهم في عهدك</h2><p class="soft">ثمانية مواطنين تتغير حياتهم بسياساتك وبردودك عليهم.</p>${lives()}</section>
+<section class="stackd"><h2>حياتهم في عهدك</h2><p class="soft">${CITIZENS.length} مواطنًا تتغير حياتهم بسياساتك وبردودك عليهم. نهايات سعيدة: ${G.fates(s).good}، وحزينة: ${G.fates(s).bad}.</p>${lives()}</section>
 <section class="card"><h2>رضا الفئات</h2><div class="groups">${each(GROUPS, (k, g) => `<div>${bar(g.name, s.groups[k], { prev: s.prev?.groups[k] })}<p class="soft">يريدون: ${g.wants}</p></div>`)}</div><div>${action('speech', 'خطاب إلى الشعب')}</div></section>`;
 }
 
@@ -371,7 +383,7 @@ function army() {
 const gauge = (name, v, note = '') => `<div class="bar" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><span>${name}</span><b>${num(v, v > 0 && v < 100 ? 1 : 0, '%')}</b><i style="--w:${v.toFixed(1)}%"></i>${note ? `<span class="soft">${note}</span>` : ''}</div>`;
 
 function currentResearch() {
-  const t = TECHS.find(x => x.id === s.research), rate = G.researchRate(s);
+  const t = TECHS.find(x => x.id === s.research), rate = G.researchPace(s);
   if (!t) return `<section class="file calm"><h2>لا بحث جارٍ الآن</h2><p>اختر بحثًا من القائمة. سرعة علمائك ${num(rate, 1)} نقطة في الشهر.</p></section>`;
   const v = G.progressOf(s, t.id);
   return `<section class="file"><span class="tag">${t.branch}</span><div class="row sp"><h2>${t.name}</h2><b class="huge">${num(v, 1, '%')}</b></div>
@@ -379,10 +391,21 @@ function currentResearch() {
 <p>${num(s.progress[t.id] ?? 0, 1)} من ${t.cost} نقطة · +${num((rate / t.cost) * 100, 1, '%')} كل شهر · المتبقي ${I.span(G.researchEta(s))}</p><div class="row fund">${action('fund', `تمويل إضافي: +${num(Math.min(100 - v, 1000 / t.cost), 0, '%')}`)}</div></section>`;
 }
 
+/** The research chief: who it is, and how they run the lab. */
+function chief() {
+  const p = G.chiefOf(s), next = G.nextTech(s);
+  if (!p) return `<section class="card"><h2>مسؤول إنجاز البحوث</h2><p>عيّن مسؤولًا يسرّع العلماء حتى 75%، ويختار البحث التالي تلقائيًا، ويصرف التمويل كل شهر.</p><div>${btn('chief', '', S.cannotSearch(s, 'research') ?? 'عرض المرشحين', { cls: 'go', off: !!S.cannotSearch(s, 'research') })}</div></section>`;
+  const { auto, focus, fund } = s.lab, seg = (v, n, on) => btn('lab', v, n, { cls: 'seg', attr: `aria-pressed="${on}"` });
+  return `<section class="card"><div class="row sp"><div><h2>${esc(p.name)}</h2><p class="soft">مسؤول إنجاز البحوث · يزيد السرعة ${num(p.skill / 1.3, 0, '%')} · الولاء ${num(p.loyal)}</p></div><div class="row">${btn('contact', `staff:${p.id}`, 'مراسلة')}${btn('dismissstaff', p.id, 'إعفاء')}</div></div>
+<div class="two"><div class="stackd"><h3>اختيار البحث التالي</h3><div class="row">${seg('auto|1', 'تلقائي', auto)}${seg('auto|0', 'أختار بنفسي', !auto)}</div><label>المجال المفضل<select id="focus"><option value="all">كل المجالات، الأسرع أولًا</option>${[...new Set(TECHS.map(t => t.branch))].map(b => `<option ${focus === b ? 'selected' : ''}>${b}</option>`).join('')}</select></label>${next && auto && !s.research ? `<p class="soft">الشهر القادم: ${next.name}</p>` : ''}</div>
+<div class="stackd"><h3>التمويل الشهري</h3><div class="row">${[0, 1, 2, 3].map(n => seg(`fund|${n}`, n ? `${n * 8} مليار` : 'بلا تمويل', fund === n)).join('')}</div><p class="soft">كل 8 مليارات تضيف 10 نقاط. يتوقف الصرف إن لم تكفِ الخزينة.</p></div></div></section>`;
+}
+
 function researchPage() {
   const branches = [...new Set(TECHS.map(t => t.branch))];
   return `${currentResearch()}
-<section class="stackd">${gauge('تقدم البحوث كلها', G.overallProgress(s), `اكتمل ${s.techs.length} من ${TECHS.length} بحثًا`)}<p class="soft">السرعة ${num(G.researchRate(s), 1)} نقطة شهريًا، وترتفع بميزانية وزارة التعليم وكفاءة وزيرها ومستوى التعليم. الانتقال إلى بحث آخر يحفظ ما أُنجز.</p></section>
+${chief()}
+<section class="stackd">${gauge('تقدم البحوث كلها', G.overallProgress(s), `اكتمل ${s.techs.length} من ${TECHS.length} بحثًا`)}<p class="soft">السرعة ${num(G.researchPace(s), 1)} نقطة شهريًا مع التمويل، وترتفع بميزانية وزارة التعليم وكفاءة وزيرها ومستوى التعليم. الانتقال إلى بحث آخر يحفظ ما أُنجز.</p></section>
 <div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${branches.map(b => `<section class="card"><h2>${b}</h2>${gauge('تقدم المجال', G.overallProgress(s, b))}${TECHS.filter(t => t.branch === b).map(t => {
     const done = s.techs.includes(t.id), on = s.research === t.id, locked = t.needs && !s.techs.includes(t.needs), v = G.progressOf(s, t.id);
     return `<div class="stackd"><div class="row sp"><div><h3>${t.name}</h3><p class="soft">${t.note} · ${t.cost} نقطة${done || locked ? '' : ` · ${I.span(G.researchEta(s, t.id))}`}</p></div>${done ? '<b class="up">مكتمل 100%</b>' : btn('research', t.id, on ? 'قيد البحث' : locked ? 'يحتاج البحث السابق' : v ? 'متابعة البحث' : 'بدء البحث', { off: on || locked })}</div>${!done && (on || v) ? gauge(on ? 'التقدم' : 'متوقف عند', v) : ''}</div>`;
@@ -453,6 +476,8 @@ const go = {
   agent: v => { agent = v; const from = tab; tab = 'staff'; if (from !== 'staff') return 'agent'; },
   search: v => { s = S.search(s, v); return 'top'; },
   invent: () => { s = S.search(s, { title: draft.post, domain: draft.domain }); draft.post = ''; return 'top'; },
+  chief: () => { s = S.search(s, 'research'); tab = 'staff'; return 'top'; },
+  lab: v => { const [k, x] = v.split('|'); s = G.setLab(s, k === 'auto' ? { auto: x === '1' } : { fund: +x }); },
   endsearch: () => { s = S.endSearch(s); },
   hire: v => { s = S.hire(s, +v); agent = `staff:${s.staff.at(-1).id}`; toast(s.news[0].text); },
   dismissstaff: v => { s = S.dismissStaff(s, v); toast(s.news[0].text); },
@@ -511,6 +536,7 @@ app.addEventListener('click', e => {
   if (r === 'agent') app.querySelector('.seg[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
   if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
+app.addEventListener('change', e => { if (e.target.id === 'focus') { s = G.setLab(s, { focus: e.target.value }); render(); save(); } });
 app.addEventListener('keydown', e => {
   if (e.target.id === 'box' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(contact, e.target.value); }
 });
