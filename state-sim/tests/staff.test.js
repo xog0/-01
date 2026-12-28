@@ -76,8 +76,8 @@ test('skill and the right field raise the odds', () => {
 });
 
 test('good officials succeed far more often than weak ones', () => {
-  const wins = skill => { let n = 0; for (let seed = 1; seed <= 60; seed++) { const s = hired('envoy', { seed }), who = `staff:${s.staff[0].id}`; n += until(S.assign(sure(s, who, skill), who, 'peace')).results[0].grade === 'win'; } return n; };
-  assert.ok(wins(95) > wins(10) + 15);
+  const wins = skill => { let n = 0; for (let seed = 1; seed <= 150; seed++) { const s = hired('envoy', { seed }), who = `staff:${s.staff[0].id}`; n += until(S.assign(sure(s, who, skill), who, 'peace')).results[0].grade === 'win'; } return n; };
+  assert.ok(wins(95) > wins(10) + 37);
 });
 
 test('special missions do what they promise', () => {

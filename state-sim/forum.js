@@ -34,6 +34,14 @@ export const TOPICS = [
     { label: 'صندوق لمشاريع الشباب', post: 'economy', fx: { youth: 7, unemployment: -1.5, economy: 1 }, yes: ['economy', 'education'], no: [] },
     { label: 'مجلس شباب يشارك في القرار', post: 'education', fx: { youth: 6, trust: 4, 'bloc:guard': -4 }, yes: ['education', 'media'], no: ['security'] },
     { label: 'خدمة وطنية تعلمهم الانضباط', post: 'security', fx: { army: 5, youth: -5, retirees: 4 }, yes: ['security'], no: ['education', 'media'] } ] },
+  { id: 'smoke', title: 'مصنع ضخم على ضفة النهر، نبنيه أم لا؟', sides: { industry: 1, economy: 1, planning: 1, labour: 1, finance: 0.8, environment: -1, health: -1, agriculture: -1, tourism: -1, culture: -0.6 }, options: [
+    { label: 'بناء المصنع كما هو', post: 'industry', fx: { economy: 5, unemployment: -2, health: -5, retirees: -3 }, yes: ['industry', 'labour'], no: ['environment', 'health', 'agriculture'] },
+    { label: 'مصنع أصغر بمرشحات حديثة', post: 'industry', fx: { economy: 3, unemployment: -1, health: -1 }, yes: ['planning'], no: ['finance'] },
+    { label: 'محمية طبيعية وفنادق بدل المصنع', post: 'tourism', fx: { health: 3, youth: 3, business: -3, trust: 2 }, yes: ['environment', 'tourism', 'culture'], no: ['industry'] } ] },
+  { id: 'water', title: 'الجفاف يقترب، من يشرب أولًا؟', sides: { agriculture: 1, social: 1, awqaf: 1, health: 1, industry: -1, tourism: -1, energy: -1, economy: -0.8, housing: 0.3 }, options: [
+    { label: 'الماء للبيوت والمزارع أولًا', post: 'agriculture', fx: { workers: 5, health: 3, business: -5, economy: -2 }, yes: ['agriculture', 'social', 'awqaf'], no: ['industry', 'tourism'] },
+    { label: 'محطات تحلية عاجلة', post: 'energy', fx: { services: 6, health: 2 }, yes: ['energy', 'health'], no: ['finance'] },
+    { label: 'رفع سعر الماء على الجميع', post: 'finance', fx: { services: 3, workers: -5, retirees: -5, corruption: -1 }, yes: ['finance', 'economy'], no: ['social', 'awqaf'] } ] },
 ];
 
 const FOR = ['هذا هو الوقت المناسب، والتأخير سيكلفنا أكثر.', 'أدعم الفكرة، ووزارتي جاهزة منذ الغد.', 'الناس ينتظرون خطوة كهذه، ولن ينسوا من خطاها.', 'لو ترددنا اليوم فسنُجبر عليها غدًا بشروط أسوأ.', 'أوقّع عليها الآن، وعلى مسؤوليتي.', 'سمعت الاعتراضات. لا أرى فيها إلا الخوف.'];
@@ -68,7 +76,7 @@ export function offlineDebate(s, topic) {
   const six = [...new Set([...keen.filter(p => lean(p) > 0).slice(0, 3), ...keen.filter(p => lean(p) <= 0).slice(0, 3), ...keen])].slice(0, 6);
   const lines = POST_IDS.filter(p => six.includes(p)).map((p, i) => {
     const v = lean(p), stance = v > 0.25 ? 'for' : v < -0.25 ? 'against' : 'mixed';
-    const own = { economy: `الخزينة فيها ${Math.round(s.treasury)} مليار.`, security: `التهديد على الحدود ${Math.round(s.metrics.threat)}.`, education: `التعليم عند ${Math.round(s.metrics.education)}.`, health: `الصحة عند ${Math.round(s.metrics.health)}.`, justice: `الفساد عند ${Math.round(s.metrics.corruption)}.`, media: `ثقة الناس ${Math.round(s.metrics.trust)}.`, finance: `الدين ${Math.round(s.debt)} مليار.`, interior: `الأمن في المدن ${Math.round(s.metrics.security)}.`, foreign: 'السفراء ينتظرون موقفنا.', social: `رضا المتقاعدين ${Math.round(s.groups.retirees)}.`, housing: `الخدمات عند ${Math.round(s.metrics.services)}.`, state: 'والقصر سيُسأل عن النتيجة.' }[p];
+    const own = { economy: `الخزينة فيها ${Math.round(s.treasury)} مليار.`, security: `التهديد على الحدود ${Math.round(s.metrics.threat)}.`, education: `التعليم عند ${Math.round(s.metrics.education)}.`, health: `الصحة عند ${Math.round(s.metrics.health)}.`, justice: `الفساد عند ${Math.round(s.metrics.corruption)}.`, media: `ثقة الناس ${Math.round(s.metrics.trust)}.`, finance: `الدين ${Math.round(s.debt)} مليار.`, interior: `الأمن في المدن ${Math.round(s.metrics.security)}.`, foreign: 'السفراء ينتظرون موقفنا.', social: `رضا المتقاعدين ${Math.round(s.groups.retirees)}.`, housing: `الخدمات عند ${Math.round(s.metrics.services)}.`, state: 'والقصر سيُسأل عن النتيجة.' }[p] ?? `هذا رأي وزارة ${POSTS[p].name}.`;
     return { post: p, stance, say: `${stance === 'for' ? FOR[(i + s.month) % 6] : stance === 'against' ? AGAINST[(i + s.month) % 6] : 'أرى وجاهة في الرأيين، وأترك القرار لك.'} ${own}` };
   });
   return readDebate({ lines, options: t.options });

@@ -23,7 +23,7 @@ export const SCENARIOS = [
     goal: 'كسب 50% من الأصوات يوم الاقتراع', target: 50, up: true, now: s => voteFor(s), setup: s => { s.rival.support = 58; Object.assign(s.groups, { youth: 38, workers: 40, business: 44, retirees: 45 }); s.treasury = 150; } },
   { id: 'dry', name: 'آخر برميل', text: 'المهندس قالها بهدوء: «سيدي، البئر جافة.» كل موازنة كتبتها هذه الدولة منذ أربعين سنة كانت كذبة جميلة.', months: 30, preset: 'riwa', hard: 'متوسط',
     goal: 'صافي دخل 15 مليارًا في الشهر', target: 15, up: true, now: (s, f) => f.net, setup: s => { s.treasury = 130; s.debt = 40; s.metrics.economy = 44; } },
-  { id: 'wolves', name: 'أصغر من جلس على الكرسي', text: 'ستة وزراء، وكل واحد منهم يعتقد أن الكرسي يناسبه أكثر. وأحدهم بدأ يعد الأصوات.', months: 18, preset: 'sadar', hard: 'صعب', atEnd: true,
+  { id: 'wolves', name: 'أصغر من جلس على الكرسي', text: 'حكومة كاملة، وكل واحد فيها يعتقد أن الكرسي يناسبه أكثر. وأحدهم بدأ يعد الأصوات.', months: 18, preset: 'sadar', hard: 'صعب', atEnd: true,
     goal: 'البقاء، ومعك 60 مقعدًا في البرلمان', target: 60, up: true, now: (s, f) => f.backing, setup: s => { for (const m of Object.values(s.ministers)) Object.assign(m, { loyal: 36, ambition: 82 }); s.plot = { leader: 'security', progress: 25, known: false, called: false }; s.influence = 3; Object.assign(s.blocs, { reform: 40, guard: 38, market: 40 }); s.treasury = 180; } },
 ];
 export const scenarioOf = id => SCENARIOS.find(x => x.id === id) ?? null;

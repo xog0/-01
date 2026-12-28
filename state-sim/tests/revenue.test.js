@@ -49,7 +49,7 @@ test('a national company earns by policy, grows, and can be sold once', () => {
 test('the sovereign fund grows, covers a deficit before debt, and cannot be overdrawn', () => {
   const s = R.deposit(game(), 100);
   assert.equal(s.treasury, 100); assert.equal(s.revenue.fund.balance, 100);
-  assert.ok(run(s, 24).revenue.fund.balance > 105);
+  assert.ok(run({ ...s, treasury: 500 }, 24).revenue.fund.balance > 105);
   assert.throws(() => R.withdraw(s, 150)); assert.throws(() => R.deposit(s, 150)); assert.throws(() => R.deposit(s, -5));
   const poor = month({ ...s, treasury: -40 });
   assert.ok(poor.revenue.fund.balance < 100 && poor.debt <= s.debt && poor.treasury >= 0);

@@ -20,7 +20,7 @@ export const freshForge = () => ({ level: 0, queue: [], stock: fill(0), gen: fil
 const f = s => s.forge;
 
 /** Billions' worth of weapons the factories finish in a month. */
-export const capacity = s => (12 + f(s).level * 11) * (0.7 + s.ministers.security.skill / 230);
+export const capacity = s => (12 + f(s).level * 11) * (0.7 + s.ministers.security.skill / 230) * (0.88 + s.ministers.industry.skill / 500);
 export const strength = s => sum(IDS.map(k => f(s).stock[k] * TYPES[k].might * GEN[f(s).gen[k]]));
 /** What the armoury adds to the army's long-run level; each extra unit adds less. */
 export const armyBonus = s => MAX_BONUS * (1 - Math.exp(-strength(s) / 45));

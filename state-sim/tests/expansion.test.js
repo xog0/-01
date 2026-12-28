@@ -8,21 +8,22 @@ const game = (o = {}) => G.newGame({ mode: 'open', seed: 7, ...o });
 const calm = s => ({ ...s, event: null });
 const run = (s, n, plan = x => x) => { for (let i = 0; i < n && !s.over; i++) { if (s.event) s = G.choose(s, 0); if (!s.over) s = G.nextMonth(plan(s)); } return s; };
 
-test('twelve ministries, each with a named minister and two distinct candidates', () => {
+test('twenty-four ministries, each with a named minister and two distinct candidates', () => {
   for (let seed = 1; seed < 40; seed++) {
     const s = run(game({ seed }), 20);
-    assert.equal(Object.keys(s.ministers).length, 12);
+    assert.equal(Object.keys(s.ministers).length, 24);
     const names = [...Object.values(s.ministers), ...Object.values(s.pool).flat()].map(m => m.name);
     assert.ok(names.every(Boolean));
-    assert.equal(new Set(names).size, 36);
+    assert.equal(new Set(names).size, 72);
   }
 });
 
 test('health, justice and media budgets move their own metric', () => {
-  const at = (post, b) => run(G.setBudget(game(), post, b), 18).metrics;
-  assert.ok(at('health', 9).health > at('health', 1).health + 10);
-  assert.ok(at('justice', 9).corruption < at('justice', 1).corruption - 4);
-  assert.ok(at('media', 9).trust > at('media', 1).trust + 8);
+  // Averaged over several games: one unlucky event must not decide it.
+  const at = (post, b, k) => { let sum = 0; for (let seed = 1; seed <= 8; seed++) sum += run(G.setBudget(game({ seed }), post, b), 18).metrics[k]; return sum / 8; };
+  assert.ok(at('health', 9, 'health') > at('health', 1, 'health') + 10);
+  assert.ok(at('justice', 9, 'corruption') < at('justice', 1, 'corruption') - 4);
+  assert.ok(at('media', 9, 'trust') > at('media', 1, 'trust') + 8);
 });
 
 test('a speech works better when the media is trusted', () => {

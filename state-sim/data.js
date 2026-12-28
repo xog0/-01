@@ -1,19 +1,35 @@
 // Game content. Text is Arabic; numbers are the balance. No logic beyond event weights.
 
 // `cost` is billions per budget level each month.
+// How the ministries are grouped on screen.
+export const SECTORS = { state: 'السيادية', money: 'المال والإنتاج', care: 'الخدمات', people: 'المجتمع' };
+
+// `line` ministries run a service. Only the other twelve take part in plots, alliances, feuds and the blocs' bargaining.
 export const POSTS = {
-  economy: { name: 'الاقتصاد والتجارة', short: 'الاقتصاد', field: 'economy', cost: 0.65, does: 'ترفع النمو والوظائف وجودة الخدمات' },
-  finance: { name: 'المالية', short: 'المالية', field: 'economy', cost: 0.25, does: 'تحصّل الضرائب كاملة، وتخفض فوائد الدين والتضخم' },
-  security: { name: 'الدفاع', short: 'الدفاع', field: 'security', cost: 0.65, does: 'تقوي الجيش وترضي العسكريين وتسرّع مصانع السلاح' },
-  interior: { name: 'الداخلية', short: 'الداخلية', field: 'security', cost: 0.3, does: 'تحفظ الأمن في المدن وتلاحق الجواسيس' },
-  foreign: { name: 'الخارجية', short: 'الخارجية', field: 'diplomacy', cost: 0.15, does: 'تحسّن العلاقات مع الجيران شهرًا بعد شهر' },
-  social: { name: 'الشؤون الاجتماعية', short: 'الاجتماعية', field: 'people', cost: 0.25, does: 'ترضي المتقاعدين والعمال وتخفف البطالة' },
-  housing: { name: 'الإسكان والبنية التحتية', short: 'الإسكان', field: 'people', cost: 0.25, does: 'تحسّن الطرق والكهرباء والسكن، وترضي الشباب' },
-  education: { name: 'التعليم والأبحاث', short: 'التعليم', field: 'education', cost: 0.8, does: 'ترفع التعليم ببطء وتولّد نقاط الأبحاث' },
-  health: { name: 'الصحة', short: 'الصحة', field: 'health', cost: 0.5, does: 'ترفع الصحة وترضي المتقاعدين والعمال' },
-  justice: { name: 'العدل', short: 'العدل', field: 'justice', cost: 0.3, does: 'تخفض الفساد وتحمي نزاهة المحاكم' },
-  media: { name: 'الإعلام', short: 'الإعلام', field: 'media', cost: 0.2, does: 'تبني ثقة الناس، فتصبح خطاباتك أقوى والشائعات أقل' },
-  state: { name: 'الدولة لشؤون الرئاسة', short: 'الرئاسة', field: 'politics', cost: 0.1, does: 'وزير دولة ينسق بين الوزراء، فيحفظ ولاءهم ويوسع نفوذك' },
+  economy: { name: 'الاقتصاد والتجارة', short: 'الاقتصاد', sector: 'money', field: 'economy', cost: 0.65, does: 'ترفع النمو والوظائف وجودة الخدمات' },
+  finance: { name: 'المالية', short: 'المالية', sector: 'state', field: 'economy', cost: 0.25, does: 'تحصّل الضرائب كاملة، وتخفض فوائد الدين والتضخم' },
+  security: { name: 'الدفاع', short: 'الدفاع', sector: 'state', field: 'security', cost: 0.65, does: 'تقوي الجيش وترضي العسكريين وتسرّع مصانع السلاح' },
+  interior: { name: 'الداخلية', short: 'الداخلية', sector: 'state', field: 'security', cost: 0.3, does: 'تحفظ الأمن في المدن وتلاحق الجواسيس' },
+  foreign: { name: 'الخارجية', short: 'الخارجية', sector: 'state', field: 'diplomacy', cost: 0.15, does: 'تحسّن العلاقات مع الجيران شهرًا بعد شهر' },
+  social: { name: 'الشؤون الاجتماعية', short: 'الاجتماعية', sector: 'people', field: 'people', cost: 0.25, does: 'ترضي المتقاعدين والعمال وتخفف البطالة' },
+  housing: { name: 'الإسكان والبنية التحتية', short: 'الإسكان', sector: 'care', field: 'people', cost: 0.25, does: 'تحسّن الطرق والكهرباء والسكن، وترضي الشباب' },
+  education: { name: 'التعليم والأبحاث', short: 'التعليم', sector: 'care', field: 'education', cost: 0.8, does: 'ترفع التعليم ببطء وتولّد نقاط الأبحاث' },
+  health: { name: 'الصحة', short: 'الصحة', sector: 'care', field: 'health', cost: 0.5, does: 'ترفع الصحة وترضي المتقاعدين والعمال' },
+  justice: { name: 'العدل', short: 'العدل', sector: 'state', field: 'justice', cost: 0.3, does: 'تخفض الفساد وتحمي نزاهة المحاكم' },
+  media: { name: 'الإعلام', short: 'الإعلام', sector: 'people', field: 'media', cost: 0.2, does: 'تبني ثقة الناس، فتصبح خطاباتك أقوى والشائعات أقل' },
+  state: { name: 'الدولة لشؤون الرئاسة', short: 'الرئاسة', sector: 'state', field: 'politics', cost: 0.1, does: 'وزير دولة ينسق بين الوزراء، فيحفظ ولاءهم ويوسع نفوذك' },
+  energy: { name: 'الطاقة', short: 'الطاقة', sector: 'money', field: 'economy', cost: 0.1, line: true, does: 'تزيد دخل النفط والغاز والموارد، وتقلل انقطاع الكهرباء' },
+  industry: { name: 'الصناعة والتعدين', short: 'الصناعة', sector: 'money', field: 'economy', cost: 0.1, line: true, does: 'ترفع النمو والوظائف، وتسرّع مصانع السلاح' },
+  agriculture: { name: 'الزراعة والمياه', short: 'الزراعة', sector: 'money', field: 'people', cost: 0.1, line: true, does: 'تخفض أسعار الغذاء، وتصدّر الفائض' },
+  tourism: { name: 'السياحة', short: 'السياحة', sector: 'money', field: 'economy', cost: 0.08, line: true, does: 'تجلب دخلًا شهريًا وتحسّن صورة البلاد عند الجيران' },
+  planning: { name: 'التخطيط والاستثمار', short: 'التخطيط', sector: 'money', field: 'economy', cost: 0.08, line: true, does: 'تخفض كلفة تشغيل الوزارات كلها وتقلل الهدر' },
+  transport: { name: 'النقل', short: 'النقل', sector: 'care', field: 'people', cost: 0.1, line: true, does: 'تحسّن المواصلات والموانئ وحركة التجارة' },
+  telecom: { name: 'الاتصالات والتقنية', short: 'الاتصالات', sector: 'care', field: 'education', cost: 0.08, line: true, does: 'تجلب دخل الرخص، وتسرّع الأبحاث، وترضي الشباب' },
+  environment: { name: 'البيئة', short: 'البيئة', sector: 'care', field: 'health', cost: 0.07, line: true, does: 'هواء وماء أنظف، فصحة أفضل' },
+  labour: { name: 'العمل والتنمية البشرية', short: 'العمل', sector: 'people', field: 'people', cost: 0.08, line: true, does: 'تخفض البطالة وتحمي حقوق العمال' },
+  culture: { name: 'الثقافة والتراث', short: 'الثقافة', sector: 'people', field: 'media', cost: 0.06, line: true, does: 'تبني ثقة الناس وفخرهم ببلدهم' },
+  sports: { name: 'الشباب والرياضة', short: 'الرياضة', sector: 'people', field: 'people', cost: 0.07, line: true, does: 'ترضي الشباب وتبعدهم عن الشارع' },
+  awqaf: { name: 'الأوقاف والشؤون الدينية', short: 'الأوقاف', sector: 'people', field: 'people', cost: 0.06, line: true, does: 'تجمع الناس على التكافل، وترضي كبار السن' },
 };
 
 export const METRICS = {
@@ -134,7 +150,12 @@ export const NAMES = ['سامي الدرعي', 'هالة منصور', 'فيصل 
   'نزار البغدادي', 'أروى الحسني', 'جمال زكي', 'وفاء المصري', 'فارس الغانم', 'دانة السويدي',
   'أيمن الصباغ', 'رشا العبيدي', 'ثامر السبيعي', 'لينا قباني', 'مؤيد الراشد', 'هدى الشمري', 'باسل عيتاني', 'إيمان الكعبي', 'نواف المالكي', 'سلوى بركات',
   'معاذ الخالدي', 'روان شاهين', 'حازم الأسعد', 'فاطمة المهيري', 'رائد القاسمي', 'سناء حمدان', 'يزيد الدخيل', 'عائشة بنونة', 'لؤي مراد', 'نجلاء الرميثي',
-  'تميم الأحمد', 'كوثر العمري', 'صفوان ديب', 'بدور المري', 'أكرم الزين', 'هيفاء الجهني', 'منذر الشريف', 'زينب الموسوي'];
+  'تميم الأحمد', 'كوثر العمري', 'صفوان ديب', 'بدور المري', 'أكرم الزين', 'هيفاء الجهني', 'منذر الشريف', 'زينب الموسوي',
+  'خليل الأتاسي', 'ميادة فرج', 'شاكر الدليمي', 'نهى البكري', 'عدنان الصفدي', 'رولا حنا', 'سيف الكندي', 'أسماء الورفلي', 'مروان جابر', 'هناء الزعبي',
+  'ضياء الربيعي', 'بشرى المنصوري', 'قيس العلواني', 'ريما الأطرش', 'حمزة بوزيد', 'سحر الطرابلسي', 'أيوب الحمادي', 'نورا الفاسي', 'طلال البريكي', 'إسراء الحياري',
+  'نديم سركيس', 'خلود المهدي', 'مصعب الجنابي', 'لبنى عواد', 'غيث الرواشدة', 'فدوى الإدريسي', 'صهيب النعيمي', 'ناهد سليم', 'جابر القرني', 'رحاب الشيخ',
+  'وائل حجازي', 'منال الرشيدي', 'أسعد طنوس', 'حصة البوعينين', 'ثائر الجبوري', 'مي الصايغ', 'يونس العلمي', 'عهود الحارثي', 'كمال بلحاج', 'لجين الزدجالي',
+  'مهند الرفاعي', 'سميرة الهاجري', 'رائف نجم', 'شذى العامري', 'إلياس خوري', 'جمانة الريس', 'عوض السناني', 'نسرين الأحمدي', 'تيسير القواسمي', 'بلقيس الشامي'];
 
 // fx keys: a metric, a group, treasury | debt | influence, bloc:<bloc>, or loyal:<post> (@ = minister in the event).
 // `next` queues a follow-up event. `later` applies after `in` months. `act`: 'fire' replaces the event's minister, 'tame' cools their ambition,
@@ -836,7 +857,7 @@ export const ORDERS = {
     { id: 'licenses', title: 'رخصة تجارية في ثلاثة أيام', words: 'رخص|رخصه|تجار|شركات|مستثمر', fx: { business: 6, economy: 2 } },
     { id: 'subsidy', title: 'دعم السلع الأساسية', words: 'دعم|سعر|اسعار|غلاء|خبز|تضخم', fx: { inflation: -2, workers: 4, retirees: 3 } },
     { id: 'jobs', title: 'برنامج توظيف عاجل', words: 'توظيف|وظيف|وظائف|بطاله|عاطل|شغل', fx: { unemployment: -2, youth: 4, workers: 2 } },
-    { id: 'pump', title: 'زيادة إنتاج النفط', oil: true, words: 'نفط|بترول|انتاج|غاز', fx: { 'bloc:reform': -6, trust: -5, services: -4, threat: 5 }, cost: -10 } ],
+    { id: 'local', title: 'تفضيل المنتج المحلي في المشتريات', words: 'محلي|منتج|وطني|مشتريات', fx: { business: 3, workers: 3, economy: 1 } } ],
   security: [
     { id: 'camps', title: 'تحديث الثكنات والمعسكرات', words: 'ثكن|معسكر|قواعد', fx: { military: 7 } },
     { id: 'reserve', title: 'استدعاء الاحتياط للتدريب', words: 'احتياط|تدريب|مناور', fx: { army: 6, youth: -2 } },
@@ -862,6 +883,67 @@ export const ORDERS = {
     { id: 'free', title: 'رفع الرقابة عن الصحف', words: 'رقابه|حريه|صحف|صحاف|حجب', fx: { trust: 6, youth: 3, 'bloc:guard': -4 } },
     { id: 'show', title: 'برنامج أسبوعي مع المواطنين', words: 'برنامج|تلفاز|مواطن|بث', fx: { trust: 3, workers: 2, retirees: 2 } },
     { id: 'praise', title: 'حملة تلمع صورة الحكومة', words: 'حمله|دعايه|صوره|تلميع|انجاز', fx: { workers: 4, retirees: 4, trust: -4, 'bloc:reform': -3 } } ],
+  energy: [
+    { id: 'pump', title: 'زيادة إنتاج النفط', oil: true, words: 'نفط|بترول|انتاج|غاز', fx: { 'bloc:reform': -6, trust: -5, services: -4, threat: 5 }, cost: -10 },
+    { id: 'plants', title: 'محطات كهرباء جديدة', words: 'محطه|محطات|كهرباء|انقطاع|طاقه', fx: { services: 6, economy: 1 } },
+    { id: 'panels', title: 'ألواح شمسية للبيوت', words: 'شمس|الواح|متجدد', fx: { retirees: 3, health: 1, inflation: -1 } },
+    { id: 'saving', title: 'خطة لترشيد استهلاك الكهرباء', words: 'ترشيد|استهلاك|توفير', fx: { services: -3, business: -2 }, cost: -8 },
+    { id: 'fuel', title: 'تثبيت سعر الوقود', words: 'وقود|بنزين|سعر|اسعار', fx: { inflation: -2, workers: 4 } } ],
+  industry: [
+    { id: 'zones', title: 'مدينة صناعية جديدة', words: 'مدينه صناعيه|مصنع|مصانع|صناعيه', fx: { economy: 3, unemployment: -1.5 } },
+    { id: 'mines', title: 'فتح المناجم للتنقيب', words: 'منجم|مناجم|معادن|تنقيب|ذهب', fx: { economy: 2, health: -2, business: 4 } },
+    { id: 'made', title: 'دعم الصناعات الصغيرة', words: 'صغير|ورش|ورشه|حرفي', fx: { workers: 4, unemployment: -1 } },
+    { id: 'safety', title: 'تفتيش السلامة في المصانع كلها', words: 'سلامه|تفتيش|حوادث', fx: { workers: 4, health: 2, business: -2 } } ],
+  agriculture: [
+    { id: 'wells', title: 'حفر آبار للقرى العطشى', words: 'بئر|ابار|عطش|ماء|مياه', fx: { health: 2, services: 3, retirees: 2 } },
+    { id: 'seeds', title: 'بذور وأسمدة مدعومة للمزارعين', words: 'بذور|اسمده|سماد|مزارع', fx: { inflation: -1.5, workers: 3 } },
+    { id: 'store', title: 'مخزون قمح لسنة كاملة', words: 'قمح|مخزون|طحين|غذاء', fx: { inflation: -1.5, trust: 3 } },
+    { id: 'market', title: 'أسواق للمزارعين بلا وسطاء', words: 'سوق|اسواق|وسيط|وسطاء', fx: { inflation: -1, workers: 3, business: -2 } } ],
+  tourism: [
+    { id: 'visit', title: 'حملة سياحية عالمية', words: 'حمله|سياح|سائح|اعلان', fx: { economy: 2, business: 4 } },
+    { id: 'coast', title: 'تطوير الواجهة البحرية', words: 'بحر|شاطئ|واجهه|ساحل', fx: { services: 3, business: 3, youth: 2 } },
+    { id: 'guides', title: 'تدريب الشباب على الإرشاد السياحي', words: 'ارشاد|مرشد|تدريب', fx: { unemployment: -1, youth: 3 } },
+    { id: 'hotels', title: 'تسهيلات لبناء الفنادق', words: 'فندق|فنادق|تسهيل', fx: { business: 6, economy: 1 } } ],
+  planning: [
+    { id: 'fiveyear', title: 'خطة خمسية معلنة للناس', words: 'خطه|خمسيه|مستقبل', fx: { trust: 4, business: 3 } },
+    { id: 'data', title: 'إحصاء شامل للسكان والاحتياجات', words: 'احصاء|سكان|بيانات|تعداد', fx: { services: 3, corruption: -1 } },
+    { id: 'stalled', title: 'إحياء المشاريع المتعثرة', words: 'متعثر|مشروع|مشاريع|توقف', fx: { economy: 2, unemployment: -1, services: 2 } },
+    { id: 'investors', title: 'مؤتمر للمستثمرين الأجانب', words: 'مستثمر|استثمار|اجانب|مؤتمر', fx: { business: 6, economy: 2, 'bloc:guard': -2 } } ],
+  transport: [
+    { id: 'highway', title: 'طريق سريع بين المدن', words: 'طريق|طرق|سريع', fx: { services: 4, business: 3 } },
+    { id: 'tickets', title: 'نصف أجرة للطلاب والمتقاعدين', words: 'اجره|تذكره|تذاكر|طلاب', fx: { youth: 4, retirees: 4 } },
+    { id: 'ports', title: 'تسريع العمل في الموانئ', words: 'ميناء|موانئ|شحن|سفن|جمارك', fx: { business: 5, inflation: -1 } },
+    { id: 'safe', title: 'حملة ضد حوادث الطرق', words: 'حوادث|سرعه|مرور', fx: { health: 3, security: 2 } } ],
+  telecom: [
+    { id: 'fibre', title: 'إنترنت سريع لكل بيت', words: 'انترنت|الياف|شبكه|سريع', fx: { youth: 5, business: 2, education: 1 } },
+    { id: 'apps', title: 'خدمات الحكومة على الهاتف', words: 'تطبيق|هاتف|جوال|الكتروني|خدمات', fx: { services: 4, corruption: -2 } },
+    { id: 'cyber', title: 'حماية الأنظمة من الاختراق', words: 'اختراق|سيبراني|هكر|حمايه', fx: { security: 4, trust: 1 } },
+    { id: 'startups', title: 'حاضنة لشركات الشباب التقنية', words: 'حاضنه|ناشئه|تقنيه|برمج', fx: { youth: 4, unemployment: -1, economy: 1 } } ],
+  environment: [
+    { id: 'trees', title: 'زراعة مليون شجرة', words: 'شجر|اشجار|تشجير|زراعه', fx: { health: 3, youth: 3 } },
+    { id: 'smoke', title: 'غرامات على المصانع الملوثة', words: 'تلوث|ملوث|غرام|دخان', fx: { health: 5, business: -4 } },
+    { id: 'waste', title: 'محطات لتدوير النفايات', words: 'نفايات|قمامه|تدوير|زباله', fx: { services: 3, health: 2 } },
+    { id: 'reserve', title: 'محميات طبيعية جديدة', words: 'محميه|محميات|طبيع|حيوان', fx: { retirees: 2, trust: 2, health: 1 } } ],
+  labour: [
+    { id: 'wages', title: 'رفع الحد الأدنى للأجور', words: 'اجور|اجر|راتب|رواتب|حد ادنى', fx: { workers: 8, business: -4 } },
+    { id: 'training', title: 'تأهيل العاطلين لسوق العمل', words: 'تاهيل|عاطل|بطاله|تدريب', fx: { unemployment: -2, youth: 2 } },
+    { id: 'rights', title: 'محكمة سريعة لحقوق العمال', words: 'حقوق|محكمه|نزاع|فصل', fx: { workers: 5, trust: 2, business: -2 } },
+    { id: 'women', title: 'حضانات في أماكن العمل', words: 'حضان|امهات|نساء|مراه', fx: { workers: 3, unemployment: -1, trust: 1 } } ],
+  culture: [
+    { id: 'books', title: 'معرض كتاب في كل مدينة', words: 'كتاب|كتب|معرض|مكتبه', fx: { education: 2, youth: 3 } },
+    { id: 'heritage', title: 'ترميم المدن القديمة', words: 'ترميم|تراث|اثار|قديم', fx: { retirees: 4, trust: 2, business: 1 } },
+    { id: 'cinema', title: 'صندوق للسينما والمسرح', words: 'سينما|مسرح|فيلم|فن|فنان', fx: { youth: 5, trust: 2, 'bloc:guard': -2 } },
+    { id: 'day', title: 'احتفال وطني كبير', words: 'احتفال|عيد|وطني|مهرجان', fx: { trust: 3, retirees: 3, youth: 2 } } ],
+  sports: [
+    { id: 'clubs', title: 'أندية رياضية في الأحياء الفقيرة', words: 'نادي|انديه|احياء|رياضيه', fx: { youth: 6, security: 1 } },
+    { id: 'team', title: 'دعم المنتخب الوطني', words: 'منتخب|كره|فريق|بطوله', fx: { youth: 4, trust: 3 } },
+    { id: 'camps', title: 'مخيمات صيفية مجانية', words: 'مخيم|صيف|اجازه', fx: { youth: 4, workers: 2 } },
+    { id: 'girls', title: 'ملاعب وبرامج للفتيات', words: 'فتيات|بنات|نساء', fx: { youth: 5, health: 1, 'bloc:guard': -1 } } ],
+  awqaf: [
+    { id: 'zakat', title: 'صندوق التكافل للأسر الفقيرة', words: 'تكافل|زكاه|صدق|فقير|فقراء', fx: { workers: 4, retirees: 4 } },
+    { id: 'travel', title: 'تيسير رحلات الحج والزيارة', words: 'حج|عمره|زياره|رحلات', fx: { retirees: 7 } },
+    { id: 'peace', title: 'حوار ضد الكراهية والتطرف', words: 'تطرف|كراهيه|تسامح|حوار', fx: { security: 3, trust: 2 } },
+    { id: 'lands', title: 'استثمار أراضي الأوقاف للناس', words: 'اراضي|وقف|اوقاف|استثمار', fx: { services: 2, workers: 2, corruption: -1 } } ],
 };
 
 // What people complain about. `level` above 0 means it hurts; the worst one is voiced first.
@@ -878,6 +960,9 @@ export const CONCERNS = [
   { groups: ['military'], level: s => 56 - s.groups.military, say: 'رجالي يحتاجون عتادًا ورواتب في موعدها.', title: 'عتاد ورواتب للجنود', post: 'security', order: 'gear' },
   { groups: ['military'], level: s => s.metrics.threat - 38, say: 'الحدود طويلة، ونقاط الحراسة قليلة.', title: 'حصّنوا الحدود', post: 'security', order: 'border' },
   { groups: ['youth'], level: () => 4, say: 'الإيجار يأكل الراتب، ومن يتزوج اليوم يحتاج معجزة.', title: 'مساكن نقدر عليها', post: 'housing', order: 'homes' },
+  { groups: ['workers'], level: s => 50 - s.groups.workers, say: 'نعمل أكثر من عشر ساعات، والأجر كما كان قبل خمس سنين.', title: 'أجر عادل لساعات العمل', post: 'labour', order: 'wages' },
+  { groups: ['workers', 'youth'], level: s => 45 - s.metrics.services, say: 'ساعتان في الطريق كل صباح، والحافلة لا تأتي.', title: 'طرق ومواصلات تصل في موعدها', post: 'transport', order: 'highway' },
+  { groups: ['retirees', 'youth'], level: s => 46 - s.metrics.health, say: 'دخان المصنع يدخل من النافذة، والأطفال يسعلون طوال الليل.', title: 'هواء نظيف لأطفالنا', post: 'environment', order: 'smoke' },
 ];
 
 // ---------- Investment ----------

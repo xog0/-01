@@ -1,5 +1,5 @@
 import * as G from './engine.js';
-import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS, PROJECTS, FIELDS, MODELS, LEVIES, FIRMS, POLICIES, PLANS, OFFICES, MISSIONS, DOMAINS } from './data.js';
+import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, CITIZENS, PROJECTS, FIELDS, MODELS, LEVIES, FIRMS, POLICIES, PLANS, OFFICES, MISSIONS, DOMAINS, SECTORS } from './data.js';
 import { scene } from './scene.js';
 import * as T from './talk.js';
 import * as I from './invest.js';
@@ -50,7 +50,7 @@ const FACES = {
   maha: ['#2f7f8f', '#d9a27c', 'veil'], saif: ['#5b6242', '#b9805a', 'beret'], joud: ['#c93a21', '#e3b28d', 'long', '#4a2a1c'], bilal: ['#2d5f9a', '#8d5a3c', 'curly'],
 };
 
-const TOOLS = { health: ['campaign', 'حملة صحية'], justice: ['audit', 'حملة نزاهة'], media: ['press', 'مؤتمر صحفي'], finance: ['collect', 'تحصيل المتأخرات'], interior: ['sweep', 'حملة أمنية'], foreign: ['tour', 'جولة دبلوماسية'], social: ['aid', 'مساعدات عاجلة'], housing: ['fix', 'صيانة عاجلة'], state: ['align', 'جلسة تنسيق'], security: ['drill', 'مناورات'] };
+const TOOLS = { health: ['campaign', 'حملة صحية'], justice: ['audit', 'حملة نزاهة'], media: ['press', 'مؤتمر صحفي'], finance: ['collect', 'تحصيل المتأخرات'], interior: ['sweep', 'حملة أمنية'], foreign: ['tour', 'جولة دبلوماسية'], social: ['aid', 'مساعدات عاجلة'], housing: ['fix', 'صيانة عاجلة'], state: ['align', 'جلسة تنسيق'], security: ['drill', 'مناورات'], energy: ['grid', 'محطات احتياطية'], industry: ['lines', 'خط إنتاج إضافي'], agriculture: ['harvest', 'دعم الحصاد'], tourism: ['season', 'موسم سياحي'], planning: ['review', 'مراجعة المتعثر'], transport: ['roads', 'فتح الطرق'], telecom: ['wifi', 'إنترنت للمدارس'], environment: ['clean', 'حملة نظافة'], labour: ['fair', 'معرض توظيف'], culture: ['festival', 'مهرجان وطني'], sports: ['cup', 'بطولة وطنية'], awqaf: ['charity', 'يوم التكافل'] };
 
 const app = document.getElementById('app'), say = document.getElementById('say');
 let s = null, tab = 'office', sure = false, timer = 0;
@@ -61,7 +61,7 @@ let dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy'
 let board = { state: 'idle', link: null, rows: [], sent: '' }; // the shared weekly board
 let room = 'life', topic = '', words = '', reel = null, story = null, issueNo = 0; // the palace: open room, drafts, epilogue slide, narrated ending, paper shown
 let nuke = { make: 1, send: 1, at: '', sure: false }, spyAt = 'castor'; // the arsenal's counters and target, the country the agency works in
-let post = 'economy', front = 'army', gun = { type: 'armour', make: 1, use: 1 }; // open ministry, open part of the army tab, weapon chosen in the factory
+let sector = 'state', post = 'finance', front = 'army', gun = { type: 'armour', make: 1, use: 1 }; // open ministry, open part of the army tab, weapon chosen in the factory
 let menu = null; // the choice list that is open
 let agent = 'economy'; // who the next mission is for
 let claude = null, simple = false; // `simple`: ready-made answers, used where Claude cannot be asked
@@ -428,10 +428,12 @@ ${digest()}<section class="stackd"><h2>تأييد الشعب</h2>${history()}</s
 <section class="stackd"><h2>الأخبار</h2><ul>${s.news.slice(0, 6).map(n => `<li>${esc(n.text)}<span class="soft">${date(n.month)}</span></li>`).join('')}</ul></section></div></div>`;
 }
 
+const inSector = k => Object.keys(POSTS).filter(p => POSTS[p].sector === k);
+
 /** The open ministry: its minister, what can be asked of them, and who could replace them. */
 function ministerFile(honesty) {
   const k = post, p = POSTS[k], m = s.ministers[k];
-  return `<section class="card" id="minister"><h2>${p.name}</h2><p>${p.does}.</p><div class="row">${mini(lookOf(m.name))}<div><h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p></div></div>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}<p class="soft">الميزانية ${num(s.budget[k] * p.cost, 1)} مليار في الشهر.</p>
+  return `<section class="card" id="minister"><h2>${p.name}</h2><p>${p.does}.</p><p class="soft">${p.line ? 'وزارة خدمية: وزيرها لا يدخل في المؤامرات ولا في حسابات البرلمان.' : 'وزارة رئيسية: وزيرها قد يتآمر أو يتحالف ضدك إن ضعف ولاؤه.'}</p><div class="row">${mini(lookOf(m.name))}<div><h3>${esc(m.name)}</h3><p class="soft">${blocTag(m.bloc)} · ${trait(m)} · ${honesty(m)}</p></div></div>${bar('الكفاءة', m.skill)}${bar('الولاء', m.loyal)}<p class="soft">الميزانية ${num(s.budget[k] * p.cost, 1)} مليار في الشهر.</p>
 <div class="row">${action('reward', 'تكريم', k)}${action('investigate', 'تحقيق', k)}${TOOLS[k] ? action(...TOOLS[k]) : ''}${btn('contact', k, 'مراسلة')}${btn('agent', k, S.taskOf(s, k) ? 'في مهمة' : 'توكيل مهمة')}</div>
 <h3>مرشحون لمكانه</h3>${s.pool[k].map((c, i) => `<div class="stackd"><b>${esc(c.name)}</b><p class="soft">كفاءة ${c.skill} · ولاء ${c.loyal} · ${trait(c)} · ${blocTag(c.bloc)}</p><div>${action('appoint', 'تعيين', `${k}:${i}`)}</div></div>`).join('')}</section>`;
 }
@@ -443,9 +445,10 @@ function ministries() {
   const honesty = m => (m.known ? `النزاهة ${m.honest}` : 'النزاهة غير معروفة');
   return `${s.feud ? `<p class="card"><b class="down">خلاف سياسي:</b> ${esc(s.ministers[s.feud[0]].name)} و${esc(s.ministers[s.feud[1]].name)} يعطلان بعضهما، وعمل الوزارتين أضعف بالربع. <span class="row">${action('reconcile', 'مصالحة')}${s.feud.map(k => action('side', `الانحياز إلى ${esc(s.ministers[k].name)}`, k)).join('')}</span></p>` : ''}
 ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k => esc(s.ministers[k].name)).join(' و')} ولاؤهم منخفض، وهذا يرفع خطر الانقلاب.</p>` : ''}
-<div class="two cabinet"><section class="card"><h2>مجلس الوزراء</h2><p class="soft">اضغط اسم الوزارة لتفتح ملف وزيرها.</p>${each(POSTS, (k, p) => { const m = s.ministers[k]; return `<div class="seat">${btn('post', k, `${mini(lookOf(m.name))}<span><b>${p.name}</b><span class="soft">${esc(m.name)} · الولاء <span class="${m.loyal < 35 ? 'down' : ''}">${num(m.loyal)}</span>${s.plot?.known && s.plot.leader === k ? ' · <span class="down">يتآمر عليك</span>' : ''}</span></span>`, { attr: `aria-pressed="${post === k}"` })}${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>`; })}</section>
+<div class="two cabinet"><section class="card"><div class="row sp"><h2>مجلس الوزراء</h2><span class="soft">${Object.keys(POSTS).length} وزارة</span></div><div class="row">${each(SECTORS, (k, n) => { const low = inSector(k).filter(p => s.ministers[p].loyal < 35).length; return btn('sector', k, `${n}${low ? ` <span class="n" title="ولاء منخفض">${low}</span>` : ''}`, { cls: 'seg', attr: `aria-pressed="${sector === k}"` }); })}</div>
+<div class="row sp"><span class="soft">اضغط اسم الوزارة لتفتح ملف وزيرها.</span><div class="row">${btn('allbudget', -1, 'خفض ميزانيات القطاع', { off: inSector(sector).every(k => s.budget[k] <= 0), why: 'كلها عند الصفر' })}${btn('allbudget', 1, 'رفع ميزانيات القطاع', { off: inSector(sector).every(k => s.budget[k] >= 10), why: 'كلها عند الحد الأعلى' })}</div></div>${inSector(sector).map(k => { const p = POSTS[k]; const m = s.ministers[k]; return `<div class="seat">${btn('post', k, `${mini(lookOf(m.name))}<span><b>${p.name}</b><span class="soft">${esc(m.name)} · الولاء <span class="${m.loyal < 35 ? 'down' : ''}">${num(m.loyal)}</span>${s.plot?.known && s.plot.leader === k ? ' · <span class="down">يتآمر عليك</span>' : ''}</span></span>`, { attr: `aria-pressed="${post === k}"` })}${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>`; }).join('')}</section>
 ${ministerFile(honesty)}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${f.lab ? line('تمويل البحوث', -f.lab) : ''}${f.pacts ? line('الاتفاقات التجارية', f.pacts) : ''}${f.tribute ? line('الجزية من الدول المهزومة', f.tribute) : ''}${f.war ? line('كلفة الحرب', f.war) : ''}${f.arsenal ? line('صيانة الرؤوس النووية', -f.arsenal) : ''}${f.forge >= 0.05 ? line('صيانة السلاح', -f.forge) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${line('السياحة والاتصالات والزراعة', f.output)}${f.levies ? line('الرسوم والإيرادات', f.levies) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}${f.team ? line('رواتب المناصب', -f.team) : ''}${f.lab ? line('تمويل البحوث', -f.lab) : ''}${f.pacts ? line('الاتفاقات التجارية', f.pacts) : ''}${f.tribute ? line('الجزية من الدول المهزومة', f.tribute) : ''}${f.war ? line('كلفة الحرب', f.war) : ''}${f.arsenal ? line('صيانة الرؤوس النووية', -f.arsenal) : ''}${f.forge >= 0.05 ? line('صيانة السلاح', -f.forge) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
 
@@ -506,7 +509,7 @@ ${held ? `<p class="soft">${held}. ما زال بإمكانك السؤال وت�
 
 function talk() {
   const people = (title, ids) => `<h3>${title}</h3><div class="chips">${ids.map(id => btn('contact', id, `${esc(nameOf(id))}<span class="soft">${id in POSTS ? POSTS[id].short : id in GROUPS ? num(s.groups[id], 0, '%') : ''}</span>`, { attr: `aria-pressed="${id === contact}"` })).join('')}</div>`;
-  return `<div class="talk"><section class="stackd contacts">${people('الوزراء', Object.keys(POSTS))}${s.staff.length ? people('الفريق', s.staff.map(p => `staff:${p.id}`)) : ''}${people('المواطنون', CITIZENS.map(c => c.id))}${people('المجالس المفتوحة', Object.keys(GROUPS))}${s.invest.bids.length ? people('المفاوضون', s.invest.bids.map(b => `bid:${b.id}`)) : ''}</section><div class="col">${thread()}
+  return `<div class="talk"><section class="stackd contacts">${each(SECTORS, (k, n) => people(`وزراء القطاع: ${n}`, inSector(k)))}${s.staff.length ? people('الفريق', s.staff.map(p => `staff:${p.id}`)) : ''}${people('المواطنون', CITIZENS.map(c => c.id))}${people('المجالس المفتوحة', Object.keys(GROUPS))}${s.invest.bids.length ? people('المفاوضون', s.invest.bids.map(b => `bid:${b.id}`)) : ''}</section><div class="col">${thread()}
 <section class="card"><h2>مطالب الناس</h2>${s.demands.length ? `<ul>${s.demands.map(d => { const why = G.cannotOrder(s, d.post); return `<li><b>${esc(d.title)}</b><span class="soft">${esc(nameOf(d.who))} · الموعد ${date(d.due)}</span><span>${btn('demand', d.id, `إصدار أمر إلى وزارة ${POSTS[d.post].short}`, { off: !!why || !!waitingFor })}</span>${why ? `<span class="soft">${why}</span>` : ''}</li>`; }).join('')}</ul>` : '<p class="soft">لا مطالب مفتوحة. تحدث مع الناس لتسمع منهم.</p>'}</section>
 <section class="card"><h2>أوامر نافذة</h2><p class="soft">يستمر أثر الأمر سنة، ولكل وزارة أمران على الأكثر.</p>${s.decrees.length ? `<ul>${s.decrees.map(d => `<li><b>${esc(d.title)}</b><span class="soft">وزارة ${POSTS[d.post].short} · ${date(d.month)} · ${d.cost >= 0 ? 'التكلفة' : 'العائد'} ${num(Math.abs(d.cost))} مليار</span><span class="fx">${effects({ fx: d.fx })}</span><span>${btn('revoke', d.id, 'إلغاء الأمر')}</span></li>`).join('')}</ul>` : '<p class="soft">لم تصدر أوامر بعد.</p>'}</section></div></div>`;
 }
@@ -564,7 +567,7 @@ function missions() {
     return `<section class="card"><div><h3>${m.title}</h3><p class="soft">${DOMAINS[m.domain].name}${m.domain === field ? ' · من اختصاصه' : ''} · ${I.span(m.months)} · ${m.cost} مليار</p></div><p class="fx">${effects({ fx: m.fx })}${m.special ? `<span>${SPECIALS[m.special]}</span>` : ''}</p>${bar('فرصة النجاح', S.odds(s, agent, m.id) * 100)}<div>${btn('assign', m.id, why ?? 'توكيل', { off: !!why })}</div></section>`;
   };
   return `<section class="stackd"><h2>توكيل مهمة</h2><p class="soft">اختر من ينفذها، ثم المهمة. الوزير الذي يخرج في مهمة يقل عمل وزارته قليلًا حتى يعود.</p>
-<div class="row">${team.map(id => btn('agent', id, `${esc(nameOf(id))}<span class="soft"> · ${id in POSTS ? POSTS[id].short : esc(staffOf(id).title)}${S.taskOf(s, id) ? ' · في مهمة' : ''}</span>`, { cls: 'seg', attr: `aria-pressed="${id === agent}"` })).join('')}</div>
+<div class="own">${picker('agent', 'من ينفذها؟', agent, team.map(id => [id, esc(nameOf(id)), `${id in POSTS ? POSTS[id].short : esc(staffOf(id).title)}${S.taskOf(s, id) ? ' · في مهمة' : ''}`]))}</div>
 ${busy ? `<p class="card">${esc(nameOf(agent))} في مهمة الآن: ${esc(busy.title)}.</p>` : `<div>${btn('contact', agent, 'مهمة بكلماتك: اكتبها في رسالة')}</div><div class="laws">${list.slice(0, 6).map(card).join('')}</div><details><summary>كل المهام الأخرى (${list.length - 6})</summary><div class="laws" style="margin-top:12px">${list.slice(6).map(card).join('')}</div></details>`}</section>`;
 }
 const SPECIALS = { hunt: 'يكشف المؤامرات أو نزاهة الوزراء', debts: 'يشطب جزءًا من الدين', funds: 'يجلب أموالًا للخزينة', recover: 'يعيد أموالًا للخزينة', rush: 'يقرّب افتتاح المشاريع', reconcile: 'ينهي خلاف الوزراء' };
@@ -849,12 +852,13 @@ function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : local
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
-function reset() { nuke = { make: 1, send: 1, at: '', sure: false }; spyAt = 'castor'; post = 'economy'; front = 'army'; gun = { type: 'armour', make: 1, use: 1 }; tab = 'office'; contact = 'economy'; agent = 'economy'; room = 'life'; topic = ''; words = ''; reel = null; story = null; issueNo = 0; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+function reset() { nuke = { make: 1, send: 1, at: '', sure: false }; spyAt = 'castor'; sector = 'state'; post = 'finance'; front = 'army'; gun = { type: 'armour', make: 1, use: 1 }; tab = 'office'; contact = 'economy'; agent = 'economy'; room = 'life'; topic = ''; words = ''; reel = null; story = null; issueNo = 0; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
 
 // What each choice list changes.
 const PICKED = {
   docauthor: v => { dossier.author = v; },
   docdo: v => { const [kind, x] = v.split(':'); s = P.revise(s, dossier.id, { do: { [kind]: x }, by: 'you' }); toast('تغيرت التوصية'); },
+  agent: v => { agent = v; },
   focus: v => { s = G.setLab(s, { focus: v }); },
   domain: v => { draft.domain = v; },
 };
@@ -876,6 +880,8 @@ const go = {
   truce: () => { s = W.truce(s); toast(s.news[0].text); },
   count: v => { const [k, d] = v.split('|'), [box, key, most] = COUNTS[k], max = Math.max(1, most()), o = box(); o[key] = d === 'max' ? max : Math.min(max, Math.max(1, o[key] + +d)); nuke.sure = false; },
   post: v => { post = v; return 'post'; },
+  sector: v => { sector = v; post = inSector(v)[0]; },
+  allbudget: v => { for (const k of inSector(sector)) s = G.setBudget(s, k, Math.min(10, Math.max(0, s.budget[k] + +v))); toast(`ميزانيات القطاع: ${SECTORS[sector]}`); },
   front: v => { front = v; },
   gun: v => { gun = { type: v, make: 1, use: 1 }; return 'gun'; },
   forge: () => { const { type, make } = gun; s = K.make(s, type, make); gun.make = 1; toast(`${K.TYPES[type].name}: ${make} على خط الإنتاج`); },
@@ -1018,7 +1024,7 @@ app.addEventListener('click', e => {
   if (r === 'top') app.querySelector('nav')?.scrollIntoView({ block: 'start' });
   if (r === 'post' && innerWidth < 861) document.getElementById('minister')?.scrollIntoView({ block: 'start' });
   if (r === 'gun' && innerWidth < 861) document.getElementById('gun')?.scrollIntoView({ block: 'start' });
-  if (r === 'agent') app.querySelector('.seg[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
+  if (r === 'agent') app.querySelector('[data-f=menu-agent]')?.scrollIntoView({ block: 'center' });
   if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
 app.addEventListener('keydown', e => {
