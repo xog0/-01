@@ -1,8 +1,8 @@
 // Simulation engine: pure functions over a JSON-serialisable state. No DOM, no Date, no Math.random.
 import { POSTS, METRICS, GROUPS, GOVS, RESOURCES, PRESETS, VISIONS, MODES, TECHS, BLOCS, LAWS, NAMES, EVENTS, CITIZENS, approvalOf } from './data.js';
 
-export const VERSION = 3;
-export const TERM = 24, VISION_MONTHS = 60, DEBT_LIMIT = 200, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6;
+export const VERSION = 4;
+export const TERM = 24, VISION_MONTHS = 60, DEBT_LIMIT = 200, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
 const POST_IDS = Object.keys(POSTS), BLOC_IDS = Object.keys(BLOCS);
 const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
 const copy = s => structuredClone(s);
@@ -63,6 +63,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
   };
   for (const k of POST_IDS) s.ministers[k] = makeMinister(s, true);
   for (const k of POST_IDS) while (s.pool[k].length < 2) s.pool[k].push(makeMinister(s));
+  s.lives = Object.fromEntries(CITIZENS.map(c => [c.id, lifeStart(c, c.first, 0)]));
   s.history.push(snapshot(s));
   s.news.push({ month: 0, text: `${s.country.leader}: بدء عهد جديد في ${s.country.name}` });
   s.event = { id: 'budgetwar', post: 'education' };
@@ -403,16 +404,77 @@ function stepResearch(s) {
   report(s, `إنجاز وطني: ${t.name}`);
 }
 
-function stepMail(s) {
-  const post = (c, text, story) => { s.mail = [{ month: s.month, who: c.id, text, story }, ...s.mail].slice(0, 24); };
-  let told = false;
-  for (const c of CITIZENS) {
-    const b = c.beats.find(x => x.at === s.month);
-    if (b) { post(c, b.test(s) ? b.yes : b.no, true); told = true; }
+const storyOf = id => CITIZENS.find(c => c.id === id).story;
+const lifeStart = (c, node, month) => ({ node, due: month + (c.story[node].after ?? 0), asked: null, end: null, log: [] });
+
+/** Citizens whose letter is open and needs a reply. */
+export const waiting = s => CITIZENS.map(c => c.id).filter(id => s.lives[id].asked !== null);
+
+/** How many finished stories ended well or badly. */
+export function fates(s) {
+  const ends = Object.values(s.lives).map(l => l.end);
+  return { good: ends.filter(e => e === 'good').length, bad: ends.filter(e => e === 'bad').length };
+}
+
+function goTo(s, id, node) {
+  const life = s.lives[id];
+  life.node = node; life.asked = null;
+  life.due = s.month + (storyOf(id)[node].after ?? 0);
+}
+
+/** Opens the chapter that is due; branches and immediate chapters resolve in the same month. */
+function openChapter(s, id) {
+  const life = s.lives[id];
+  while (!life.end && life.asked === null && life.due <= s.month) {
+    const n = storyOf(id)[life.node];
+    if (n.if) { goTo(s, id, n.if(s) ? n.yes : n.no); continue; }
+    life.log.push({ month: s.month, text: n.text });
+    if (n.fx) applyFx(s, n.fx);
+    if (n.end) life.end = n.end;
+    else if (n.choices) life.asked = s.month;
+    else goTo(s, id, n.to);
   }
-  if (told || s.month % 2) return;
-  const c = CITIZENS[(s.month / 2) % CITIZENS.length], g = s.groups[c.group];
-  post(c, c.says[g < 42 ? 0 : g < 60 ? 1 : 2], false);
+}
+
+function stepStories(s) {
+  for (const { id } of CITIZENS) {
+    const life = s.lives[id];
+    if (life.asked !== null && s.month - life.asked >= REPLY_MONTHS) {
+      life.log.push({ month: s.month, silent: true });
+      goTo(s, id, storyOf(id)[life.node].silent);
+    }
+    openChapter(s, id);
+  }
+}
+
+export function cannotReply(s, id, i) {
+  if (s.over) return 'انتهت اللعبة';
+  if (!s.lives[id] || s.lives[id].asked === null) return 'لا رسالة تنتظر الرد';
+  const c = storyOf(id)[s.lives[id].node].choices[i];
+  if (!c) return 'رد غير صالح';
+  if (-(c.fx.influence ?? 0) > s.influence) return `يحتاج ${-c.fx.influence} نفوذ`;
+  if (-(c.fx.treasury ?? 0) > s.treasury) return `يحتاج ${-c.fx.treasury} مليار`;
+  return null;
+}
+
+export function reply(prev, id, i) {
+  const why = cannotReply(prev, id, i);
+  need(!why, why);
+  const s = copy(prev), c = storyOf(id)[s.lives[id].node].choices[i];
+  applyFx(s, c.fx);
+  if (c.act === 'warn' && s.plot) s.plot.known = true;
+  s.lives[id].log.push({ month: s.month, you: c.label });
+  goTo(s, id, c.to);
+  return s;
+}
+
+/** Everyday mail from people whose story is still open and who are not waiting for an answer. */
+function stepMail(s) {
+  if (s.month % 2) return;
+  const open = CITIZENS.filter(c => !s.lives[c.id].end && s.lives[c.id].asked === null);
+  if (!open.length) return;
+  const c = open[(s.month / 2) % open.length], g = c.feel ? c.feel(s) : s.groups[c.group];
+  s.mail = [{ month: s.month, who: c.id, text: c.says[g < 45 ? 0 : g < 62 ? 1 : 2] }, ...s.mail].slice(0, 24);
 }
 
 function pickEvent(s) {
@@ -480,7 +542,7 @@ export function nextMonth(prev) {
   if (s.treasury < 0) { s.debt += -s.treasury * 1.05; s.treasury = 0; report(s, 'الخزينة فارغة: الدولة تقترض لتغطية العجز'); }
   s.debt = Math.max(0, s.debt);
   s.influence = clamp(s.influence + 0.4 + approval(s) / 80 + (GOVS[s.country.gov].influence ?? 0), 0, 10);
-  stepMail(s);
+  stepStories(s); stepMail(s);
   s.history = [...s.history, snapshot(s)].slice(-120);
   checkEnd(s);
   if (!s.over) pickEvent(s);
@@ -491,10 +553,10 @@ export function nextMonth(prev) {
 export function score(s) {
   const m = s.metrics;
   return Math.round(clamp(approval(s) * 0.35 + (m.economy + m.education + m.services + m.security + m.health) / 5 * 0.45
-    + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + s.techs.length - s.debt * 0.06));
+    + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + s.techs.length - s.debt * 0.06 + fates(s).good - fates(s).bad));
 }
 
-/** Version 1 had three ministries and version 2 had no parliament: add what is missing, keep everything else. */
+/** Version 1 had three ministries version 2 had no parliament, version 3 no branching stories: add what is missing, keep everything else. */
 function upgrade(old) {
   const s = { ...freshPolitics(), ...copy(old), v: VERSION };
   for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
@@ -506,14 +568,16 @@ function upgrade(old) {
     while (s.pool[k].length < 2) s.pool[k].push(makeMinister(s));
   }
   if (old.v === 1) report(s, 'ثلاث وزارات جديدة تنضم إلى الحكومة: الصحة والعدل والإعلام');
-  report(s, 'البرلمان يفتتح دورته الأولى بثلاث كتل');
+  if (old.v < 3) report(s, 'البرلمان يفتتح دورته الأولى بثلاث كتل');
+  // Citizens the player already knows resume; the others introduce themselves.
+  s.lives = Object.fromEntries(CITIZENS.map(c => [c.id, lifeStart(c, s.month > 6 ? c.resume : c.first, s.month)]));
   return s;
 }
 
 /** Turns stored data into a playable state, or null when it cannot be trusted. */
 export function loadSave(raw) {
   try {
-    const s = raw?.v === 1 || raw?.v === 2 ? upgrade(raw) : raw;
+    const s = raw?.v >= 1 && raw.v < VERSION ? upgrade(raw) : raw;
     return isValidSave(s) ? s : null;
   } catch { return null; }
 }
@@ -533,6 +597,7 @@ export function isValidSave(s) {
       && nums(s.blocs, BLOC_IDS) && nums(s.seats, BLOC_IDS) && Number.isFinite(s.lawAt) && s.laws.every(id => LAWS.some(l => l.id === id))
       && s.promises.every(p => p.bloc in BLOCS && Number.isFinite(p.due) && (p.kind === 'post' ? p.what in POSTS : LAWS.some(l => l.id === p.what)))
       && (s.plot === null || (s.plot.leader in POSTS && Number.isFinite(s.plot.progress)))
+      && CITIZENS.every(c => { const l = s.lives[c.id]; return l.node in c.story && Number.isFinite(l.due) && Array.isArray(l.log) && (l.asked === null || !!c.story[l.node].choices); })
       && [s.news, s.mail, s.history, s.later].every(Array.isArray)
       && s.later.every(l => Number.isFinite(l.month) && (l.event === undefined || EVENTS.some(e => e.id === l.event))) && s.mail.every(x => CITIZENS.some(c => c.id === x.who));
   } catch { return false; }

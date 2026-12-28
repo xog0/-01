@@ -18,7 +18,11 @@ const ENDINGS = {
   elected: ['ولاية ثانية وانتصار كامل', 'فزت بثقة الناس مرتين. دخلت كتب التاريخ.'],
   retired: ['تقاعد مشرف', 'غادرت القصر باختيارك، وبقي ما بنيته.'],
 };
-const FACES = { salma: ['#7b3f98', '#e0ac86', 1], fahd: ['#d9d2c5', '#b67c57', 0], noura: ['#1f5b66', '#d29a73', 1], saleh: ['#8a5a3c', '#c98f6b', 0] };
+// [clothes, skin, look, hair colour]
+const FACES = {
+  salma: ['#7b3f98', '#e0ac86', 'veil'], fahd: ['#d9d2c5', '#b67c57', 'short'], noura: ['#1f5b66', '#d29a73', 'veil'], saleh: ['#8a5a3c', '#c98f6b', 'short', '#fff'],
+  maha: ['#2f7f8f', '#d9a27c', 'veil'], saif: ['#5b6242', '#b9805a', 'beret'], joud: ['#c93a21', '#e3b28d', 'long', '#4a2a1c'], bilal: ['#2d5f9a', '#8d5a3c', 'curly'],
+};
 
 const TOOLS = { health: ['campaign', 'حملة صحية'], justice: ['audit', 'حملة نزاهة'], media: ['press', 'مؤتمر صحفي'] };
 
@@ -64,8 +68,22 @@ const effects = c => each(c.fx, (k, d) => {
 }) + (c.later || c.next ? '<span>وأثر يظهر لاحقًا</span>' : '');
 
 function face(id) {
-  const [cloth, skin, veil] = FACES[id];
-  return `<svg class="face" viewBox="0 0 58 58" aria-hidden="true"><path d="M7 58q2-19 22-19t22 19z" fill="${cloth}"/>${veil ? `<path d="M13 46V25a16 17 0 0 1 32 0v21z" fill="${cloth}"/>` : ''}<ellipse cx="29" cy="27" rx="10.5" ry="13" fill="${skin}"/>${veil ? '' : `<path d="M17 25q0-15 12-15t12 15q-5-7-12-7t-12 7z" fill="${id === 'saleh' ? '#fff' : '#2b211d'}"/>`}${id === 'fahd' ? '<path d="M19 30q10 6 20 0-1 12-10 12t-10-12z" fill="#2b211d"/>' : ''}${id === 'saleh' ? '<path d="M19 31q10 5 20 0-1 14-10 14t-10-14z" fill="#f4f1ec"/>' : ''}<g fill="#2b211d"><circle cx="25" cy="26" r="1.5"/><circle cx="33" cy="26" r="1.5"/></g></svg>`;
+  const [cloth, skin, look, hair = '#2b211d'] = FACES[id];
+  const back = { veil: `<path d="M13 46V25a16 17 0 0 1 32 0v21z" fill="${cloth}"/>`, long: `<path d="M15 44V24a14 15 0 0 1 28 0v20z" fill="${hair}"/>` }[look] ?? '';
+  const front = {
+    short: `<path d="M17 25q0-15 12-15t12 15q-5-7-12-7t-12 7z" fill="${hair}"/>`,
+    long: `<path d="M18 25q1-13 11-13t11 13q-9-1-14-7-2 5-8 7z" fill="${hair}"/>`,
+    curly: `<g fill="${hair}"><circle cx="20" cy="18" r="6"/><circle cx="27" cy="13" r="6"/><circle cx="35" cy="14" r="6"/><circle cx="39" cy="20" r="5"/></g>`,
+    beret: '<path d="M15 21q2-12 16-11t13 10q-8-3-14-2t-15 3z" fill="#7a2230"/>',
+  }[look] ?? '';
+  const extra = {
+    fahd: '<path d="M19 30q10 6 20 0-1 12-10 12t-10-12z" fill="#2b211d"/>',
+    saleh: '<path d="M19 31q10 5 20 0-1 14-10 14t-10-14z" fill="#f4f1ec"/>',
+    saif: '<path d="M24 33q5-3 10 0" stroke="#2b211d" stroke-width="2.5" fill="none"/><path d="M12 47h8M38 47h8" stroke="#e7c65a" stroke-width="3"/>',
+    maha: '<path d="M7 58q2-19 15-18l7 18zM51 58q-2-19-15-18l-7 18z" fill="#fff"/>',
+    joud: '<g fill="none" stroke="#2b211d" stroke-width="1.5"><circle cx="25" cy="26" r="4"/><circle cx="33" cy="26" r="4"/></g>',
+  }[id] ?? '';
+  return `<svg class="face" viewBox="0 0 58 58" aria-hidden="true">${back}<path d="M7 58q2-19 22-19t22 19z" fill="${cloth}"/><ellipse cx="29" cy="27" rx="10.5" ry="13" fill="${skin}"/>${front}${extra}<g fill="#2b211d"><circle cx="25" cy="26" r="1.5"/><circle cx="33" cy="26" r="1.5"/></g></svg>`;
 }
 
 function history() {
@@ -89,7 +107,9 @@ function notices() {
   const out = [];
   if (s.plot?.known) out.push(`مؤامرة مكشوفة يقودها ${esc(s.ministers[s.plot.leader].name)}: جمع الأصوات بلغ ${num(s.plot.progress, 0, '%')}`);
   for (const p of s.promises) if (p.due - s.month <= 2) out.push(`وعدك ينتهي ${p.due - s.month <= 1 ? 'هذا الشهر' : 'بعد شهرين'}: ${promiseText(p)}`);
-  return out.length ? `<section class="card">${out.map(t => `<p><b class="down">انتبه:</b> ${t}</p>`).join('')}<div>${btn('tab', 'politics', 'فتح ملف البرلمان')}</div></section>` : '';
+  const mail = G.waiting(s).map(id => who(id).name);
+  if (!out.length && !mail.length) return '';
+  return `<section class="card">${out.map(t => `<p><b class="down">انتبه:</b> ${t}</p>`).join('')}${mail.length ? `<p><b>بريدك:</b> رسائل تنتظر ردك من ${mail.join('، ')}</p>` : ''}<div class="row">${out.length ? btn('tab', 'politics', 'فتح ملف البرلمان') : ''}${mail.length ? btn('tab', 'people', 'قراءة الرسائل') : ''}</div></section>`;
 }
 
 /** Half-circle chamber: one dot per seat, filled when the seat backs the president. */
@@ -149,8 +169,34 @@ ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k =>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>${bar(`الدين من حد الإفلاس (${G.DEBT_LIMIT} مليار)، %`, s.debt / 2, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${action('borrow', 'اقتراض 10')}${action('repay', 'سداد')}</div></section></div>`;
 }
 
-const people = () => `<div class="two"><section class="stackd"><h2>رسائل المواطنين</h2><p class="soft">أربعة مواطنين تتأثر حياتهم بقراراتك.</p><ul>${s.mail.length ? s.mail.map(x => { const c = CITIZENS.find(c => c.id === x.who); return `<li class="msg ${x.story ? 'story' : ''}">${face(c.id)}<div><b>${c.name}</b> <span class="soft">${c.role} · ${date(x.month)}</span><blockquote>${esc(x.text)}</blockquote></div></li>`; }).join('') : CITIZENS.map(c => `<li class="msg">${face(c.id)}<div><b>${c.name}</b><p class="soft">${c.role}. لم تصلك رسالة بعد.</p></div></li>`).join('')}</ul></section>
-<section class="card"><h2>رضا الفئات</h2>${each(GROUPS, (k, g) => `<div>${bar(g.name, s.groups[k], { prev: s.prev?.groups[k] })}<p class="soft">يريدون: ${g.wants}</p></div>`)}${action('speech', 'خطاب إلى الشعب')}</section></div>`;
+const FATE = { good: ['نهاية سعيدة', 'up'], mixed: ['نهاية هادئة', 'soft'], bad: ['نهاية حزينة', 'down'] };
+const who = id => CITIZENS.find(c => c.id === id);
+
+/** A letter that needs a reply. */
+function letter(id) {
+  const c = who(id), life = s.lives[id], left = G.REPLY_MONTHS - (s.month - life.asked);
+  return `<section class="file"><div class="row">${face(id)}<div><h2>${c.name}</h2><p>${c.role}</p></div></div><p class="says">${esc(life.log.at(-1).text)}</p>${c.story[life.node].choices.map((x, i) => {
+    const why = G.cannotReply(s, id, i);
+    return btn('reply', `${id}|${i}`, `<b>${x.label}</b><span class="fx">${why ? `<span>${why}</span>` : effects(x) || '<span>بلا تكلفة</span>'}</span>`, { cls: 'choice', off: !!why });
+  }).join('')}<p>${left <= 1 ? 'آخر شهر للرد. الصمت جواب أيضًا.' : `تنتظر الرد ${left === 2 ? 'شهرين' : '3 أشهر'}.`}</p></section>`;
+}
+
+function lifeCard(c) {
+  const life = s.lives[c.id], mail = s.mail.find(m => m.who === c.id), told = life.log.filter(x => x.text);
+  const last = told.at(-1), latest = mail && !life.end && (!last || mail.month > last.month) ? mail : last;
+  const f = FATE[life.end];
+  return `<section class="card life"><div class="row">${face(c.id)}<div><h3>${c.name}</h3><p class="soft">${c.role}</p></div></div>
+<p>${life.asked !== null && !s.over ? 'رسالة مفتوحة تنتظر ردك في الأعلى.' : latest ? esc(latest.text) : 'لم تصلك رسالة بعد.'}</p><p class="soft">${latest ? date(latest.month) : ''}${f ? ` · <b class="${f[1]}">${f[0]}</b>` : ''}</p>
+${told.length > 1 || life.log.some(x => x.you) ? `<details><summary>القصة كاملة</summary><ol>${life.log.map(x => `<li class="${x.text ? '' : 'you'}">${x.text ? esc(x.text) : x.you ? `ردّك: ${esc(x.you)}` : 'لم ترد على الرسالة.'}<span class="soft">${date(x.month)}</span></li>`).join('')}</ol></details>` : ''}</section>`;
+}
+const lives = () => `<div class="lives">${CITIZENS.map(lifeCard).join('')}</div>`;
+
+function people() {
+  const open = G.waiting(s);
+  return `${open.length ? `<section class="stackd"><h2>رسائل تنتظر ردك</h2><div class="letters">${open.map(letter).join('')}</div></section>` : ''}
+<section class="stackd"><h2>حياتهم في عهدك</h2><p class="soft">ثمانية مواطنين تتغير حياتهم بسياساتك وبردودك عليهم.</p>${lives()}</section>
+<section class="card"><h2>رضا الفئات</h2><div class="groups">${each(GROUPS, (k, g) => `<div>${bar(g.name, s.groups[k], { prev: s.prev?.groups[k] })}<p class="soft">يريدون: ${g.wants}</p></div>`)}</div><div>${action('speech', 'خطاب إلى الشعب')}</div></section>`;
+}
 
 function army() {
   const r = G.coupRisk(s), d = s.ministers.security;
@@ -171,7 +217,7 @@ function researchPage() {
 function ending() {
   const [t, text] = ENDINGS[s.over.type];
   return `<section class="file"><span class="tag">${s.over.win ? 'انتصار' : 'نهاية الحكم'}</span><h2>${t}</h2><p>${text}</p><p>حكمت ${esc(s.country.name)} مدة ${s.month} شهرًا. تقييم إرثك ${G.score(s)} من 100${s.lastVote ? `، وآخر نتيجة انتخابات ${s.lastVote}%` : ''}.</p><div class="row">${btn('fresh', '', 'بدء عهد جديد', { cls: 'go' })}</div></section>
-<div class="two"><section class="stackd"><h2>تأييد الشعب خلال حكمك</h2>${history()}</section><section class="stackd"><h2>ماذا بقي بعدك</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], d))}</section></div>`;
+<div class="two"><section class="stackd"><h2>تأييد الشعب خلال حكمك</h2>${history()}</section><section class="stackd"><h2>ماذا بقي بعدك</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], d))}</section></div><section class="stackd"><h2>من عاشوا في عهدك</h2>${lives()}</section>`;
 }
 
 const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, color: s.country.color, techs: s.techs });
@@ -181,7 +227,7 @@ function gameView() {
   const kpi = (n, v, warn) => `<div class="${warn ? 'warn' : ''}"><b>${v}</b><span>${n}</span></div>`;
   return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذا الحكم' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
 <div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > 130)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
-${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
+${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, k === 'people' && G.waiting(s).length ? `${n} <span class="badge">${G.waiting(s).length}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
 <div class="wrap page">${s.over ? ending() : { office, ministries, politics, people, army, research: researchPage }[tab]()}</div>
 ${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
@@ -218,6 +264,7 @@ const go = {
   restart: () => { if (!sure) { sure = true; return 'keep'; } s = null; scrollTo(0, 0); },
   fresh: () => { s = null; scrollTo(0, 0); },
   choose: v => { s = G.choose(s, +v); if (s.over) return 'file'; toast('نُفّذ قرارك'); },
+  reply: v => { const [id, i] = v.split('|'); s = G.reply(s, id, +i); toast(`وصل ردك إلى ${who(id).name}`); },
   budget: v => { const [k, n] = v.split('|'); s = G.setBudget(s, k, +n); },
   tax: v => { s = G.setTax(s, +v.split('|')[1]); },
   research: v => { s = G.research(s, v); },
