@@ -35,8 +35,9 @@ test('at least 24 technologies, valid prerequisites, and funding speeds research
   const s = game();
   assert.ok(G.cannot(s, 'fund'));
   const r = G.research(s, 'grid');
-  assert.ok(G.act(r, 'fund').points > r.points);
-  assert.ok(G.cannot(G.act(G.act(G.act(r, 'fund'), 'fund'), 'fund'), 'fund'));
+  const f = G.research({ ...s, techs: ['grid', 'solar', 'hydrogen'] }, 'nuclear');
+  assert.ok(G.progressOf(G.act(r, 'fund'), 'grid') > 0);
+  assert.ok(G.cannot(G.act(G.act(G.act(f, 'fund'), 'fund'), 'fund'), 'fund'));
 });
 
 test('an order takes effect at once, stays in force, and can be revoked', () => {

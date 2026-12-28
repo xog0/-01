@@ -158,6 +158,7 @@ function office() {
 <div class="row">${action('speech', 'خطاب إلى الشعب')}${s.feud ? action('reconcile', 'مصالحة الوزيرين المتخاصمين') : ''}${s.mode === 'open' ? action('retire', 'التقاعد وتقييم الإرث') : ''}</div>
 <section class="stackd"><h2>تأييد الشعب</h2>${history()}</section></div>
 <div class="col"><section class="stackd"><h2>حال الدولة</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], { ...d, prev: s.prev?.metrics[k] }))}</section>
+<section class="stackd"><h2>البحوث</h2>${s.research ? gauge(TECHS.find(t => t.id === s.research).name, G.progressOf(s, s.research), `المتبقي ${I.span(G.researchEta(s))}`) : '<p class="soft">لا بحث جارٍ الآن.</p>'}<div>${btn('tab', 'research', 'فتح الأبحاث')}</div></section>
 <section class="stackd"><h2>الأخبار</h2><ul>${s.news.slice(0, 6).map(n => `<li>${esc(n.text)}<span class="soft">${date(n.month)}</span></li>`).join('')}</ul></section></div></div>`;
 }
 
@@ -366,11 +367,25 @@ function army() {
 <div class="three"><section class="card"><h3>مناورات عسكرية</h3><p class="soft">تقوي الجيش وتردع الجيران.</p>${action('drill', 'تنفيذ')}</section><section class="card"><h3>زيادة الرواتب</h3><p class="soft">ترفع معنويات العسكريين سريعًا.</p>${action('raise', 'صرف')}</section><section class="card"><h3>تغيير القيادات</h3><p class="soft">يرفع ولاء وزير الدفاع ويضايق الضباط.</p>${action('shuffle', 'توقيع')}</section></div>`;
 }
 
+/** A progress bar with its real percentage. */
+const gauge = (name, v, note = '') => `<div class="bar" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><span>${name}</span><b>${num(v, v > 0 && v < 100 ? 1 : 0, '%')}</b><i style="--w:${v.toFixed(1)}%"></i>${note ? `<span class="soft">${note}</span>` : ''}</div>`;
+
+function currentResearch() {
+  const t = TECHS.find(x => x.id === s.research), rate = G.researchRate(s);
+  if (!t) return `<section class="file calm"><h2>لا بحث جارٍ الآن</h2><p>اختر بحثًا من القائمة. سرعة علمائك ${num(rate, 1)} نقطة في الشهر.</p></section>`;
+  const v = G.progressOf(s, t.id);
+  return `<section class="file"><span class="tag">${t.branch}</span><div class="row sp"><h2>${t.name}</h2><b class="huge">${num(v, 1, '%')}</b></div>
+<div class="meter" role="progressbar" aria-label="تقدم ${t.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><i style="width:${v.toFixed(1)}%"></i></div>
+<p>${num(s.progress[t.id] ?? 0, 1)} من ${t.cost} نقطة · +${num((rate / t.cost) * 100, 1, '%')} كل شهر · المتبقي ${I.span(G.researchEta(s))}</p><div class="row fund">${action('fund', `تمويل إضافي: +${num(Math.min(100 - v, 1000 / t.cost), 0, '%')}`)}</div></section>`;
+}
+
 function researchPage() {
   const branches = [...new Set(TECHS.map(t => t.branch))];
-  return `<p class="soft">النقاط تأتي من وزارة التعليم: ميزانية أكبر ومستوى تعليم أعلى يعنيان بحثًا أسرع. رصيدك ${num(s.points)} نقطة، واكتمل ${s.techs.length} من ${TECHS.length} بحثًا.</p><div>${action('fund', 'تمويل إضافي: 10 نقاط')}</div><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${branches.map(b => `<section class="card"><h2>${b}</h2>${TECHS.filter(t => t.branch === b).map(t => {
-    const done = s.techs.includes(t.id), on = s.research === t.id, locked = t.needs && !s.techs.includes(t.needs);
-    return `<div class="stackd"><div class="row sp"><div><h3>${t.name}</h3><p class="soft">${t.note} · ${t.cost} نقطة</p></div>${done ? '<b class="up">مكتمل</b>' : btn('research', t.id, on ? 'قيد البحث' : locked ? 'يحتاج البحث السابق' : 'بدء البحث', { off: on || locked })}</div>${on ? bar('التقدم', Math.min(100, (s.points / t.cost) * 100)) : ''}</div>`;
+  return `${currentResearch()}
+<section class="stackd">${gauge('تقدم البحوث كلها', G.overallProgress(s), `اكتمل ${s.techs.length} من ${TECHS.length} بحثًا`)}<p class="soft">السرعة ${num(G.researchRate(s), 1)} نقطة شهريًا، وترتفع بميزانية وزارة التعليم وكفاءة وزيرها ومستوى التعليم. الانتقال إلى بحث آخر يحفظ ما أُنجز.</p></section>
+<div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${branches.map(b => `<section class="card"><h2>${b}</h2>${gauge('تقدم المجال', G.overallProgress(s, b))}${TECHS.filter(t => t.branch === b).map(t => {
+    const done = s.techs.includes(t.id), on = s.research === t.id, locked = t.needs && !s.techs.includes(t.needs), v = G.progressOf(s, t.id);
+    return `<div class="stackd"><div class="row sp"><div><h3>${t.name}</h3><p class="soft">${t.note} · ${t.cost} نقطة${done || locked ? '' : ` · ${I.span(G.researchEta(s, t.id))}`}</p></div>${done ? '<b class="up">مكتمل 100%</b>' : btn('research', t.id, on ? 'قيد البحث' : locked ? 'يحتاج البحث السابق' : v ? 'متابعة البحث' : 'بدء البحث', { off: on || locked })}</div>${!done && (on || v) ? gauge(on ? 'التقدم' : 'متوقف عند', v) : ''}</div>`;
   }).join('')}</section>`).join('')}</div>`;
 }
 

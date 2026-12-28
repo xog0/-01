@@ -5,7 +5,7 @@ import { freshStaff, staffMod, salaries, stepStaff, validStaff, taskOf, dropTask
 import { freshInvest, flows, investMod, stepInvest, validInvest, delayWork } from './invest.js';
 import { freshRevenue, revenues, revenueMod, stepRevenue, validRevenue } from './revenue.js';
 
-export const VERSION = 8;
+export const VERSION = 9;
 /** The treasury of a new rule, in billions; `purse: 'own'` keeps the country's own, harder start. */
 export const OPENING = 1000;
 export const TERM = 24, VISION_MONTHS = 60, REPEAT_GAP = 13, LAW_GAP = 2, PROMISE_MONTHS = 6, REPLY_MONTHS = 3;
@@ -38,7 +38,7 @@ export function newGame({ mode = 'open', vision = 'jobs', preset, name, leader, 
     metrics: Object.fromEntries(Object.keys(METRICS).map(k => [k, start[k] ?? base[k]])),
     groups: { youth: 52, workers: 52, business: 52, retirees: 52, military: 55 },
     ministers: {}, pool: Object.fromEntries(POST_IDS.map(k => [k, []])), feud: null,
-    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), techs: [], research: null, points: 0, market: 0,
+    ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), techs: [], research: null, points: 0, progress: {}, market: 0,
     event: null, seen: {}, later: [], news: [], mail: [], history: [], prev: null,
     lowMonths: 0, spoke: false, over: null,
   };
@@ -185,7 +185,11 @@ export function research(prev, id) {
   playable(prev);
   const t = TECHS.find(x => x.id === id);
   need(t && !prev.techs.includes(id) && (!t.needs || prev.techs.includes(t.needs)), 'هذا البحث غير متاح');
-  const s = copy(prev); s.research = id; return s;
+  const s = copy(prev);
+  s.research = id;
+  const left = s.points; s.points = 0;
+  if (left) advance(s, left);
+  return s;
 }
 
 /** Loan sizes on offer, in billions; no size means the smallest. */
@@ -256,7 +260,7 @@ export const ACTIONS = {
   repay: { no: (s, a) => (!loan(a) && 'مبلغ غير متاح') || (s.treasury < loan(a) && `يحتاج ${loan(a)} مليار`) || (s.debt < loan(a) && 'الدين أقل من ذلك'),
     run: (s, a) => { s.treasury -= loan(a); s.debt -= loan(a); } },
   fund: { treasury: 8, no: s => (!s.research && 'ابدأ بحثًا أولًا') || ((s.funded ?? 0) >= 3 && 'اكتمل تمويل هذا الشهر'),
-    run: s => { s.points += 10; s.funded = (s.funded ?? 0) + 1; } },
+    run: s => { advance(s, 10); s.funded = (s.funded ?? 0) + 1; } },
   retire: { no: s => s.mode !== 'open' && 'متاح في الحكم المفتوح فقط', run: s => { s.over = { type: 'retired', win: true }; } },
 };
 
@@ -452,14 +456,34 @@ function stepPlot(s) {
   }
 }
 
-function stepResearch(s) {
-  if (!s.research) return;
-  s.points += 0.8 + power(s, 'education') * s.metrics.education / 70;
-  const t = TECHS.find(x => x.id === s.research);
-  if (s.points < t.cost) return;
-  s.points -= t.cost; s.techs.push(t.id); s.research = null;
+/** Adds points to the current research; what is left over after finishing starts the next one. */
+function advance(s, points) {
+  const t = TECHS.find(x => x.id === s.research), now = (s.progress[t.id] ?? 0) + points;
+  if (now < t.cost) { s.progress[t.id] = now; return; }
+  delete s.progress[t.id];
+  s.points = now - t.cost; s.techs.push(t.id); s.research = null;
   report(s, `إنجاز وطني: ${t.name}`);
 }
+
+/** Research points earned each month. */
+export const researchRate = s => 0.8 + power(s, 'education') * s.metrics.education / 70;
+
+/** Real progress of one technology, from 0 to 100. */
+export const progressOf = (s, id) => (s.techs.includes(id) ? 100 : Math.min(100, ((s.progress[id] ?? 0) / TECHS.find(t => t.id === id).cost) * 100));
+
+/** Months until a technology is finished at today's speed. */
+export function researchEta(s, id = s.research) {
+  const t = TECHS.find(x => x.id === id);
+  return Math.max(1, Math.ceil((t.cost - (s.progress[id] ?? 0)) / researchRate(s)));
+}
+
+/** Progress of a branch, or of all research, weighted by cost. */
+export function overallProgress(s, branch) {
+  const list = TECHS.filter(t => !branch || t.branch === branch);
+  return sum(list.map(t => (t.cost * progressOf(s, t.id)) / 100)) / sum(list.map(t => t.cost)) * 100;
+}
+
+function stepResearch(s) { if (s.research) advance(s, researchRate(s)); }
 
 const storyOf = id => CITIZENS.find(c => c.id === id).story;
 const lifeStart = (c, node, month) => ({ node, due: month + (c.story[node].after ?? 0), asked: null, end: null, log: [] });
@@ -614,9 +638,10 @@ export function score(s) {
     + (100 - m.corruption) * 0.1 + Math.min(10, s.month / 6) + Math.min(10, s.techs.length) - (s.debt / debtLimit(s)) * 12 + fates(s).good - fates(s).bad));
 }
 
-/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions: add what is missing, keep everything else. */
+/** Version 1 had three ministries, version 2 had no parliament, version 3 no branching stories, version 4 no orders or conversations, version 5 no investments, version 6 no direct revenue, version 7 no officials or missions, version 8 one shared research pool: add what is missing, keep everything else. */
 function upgrade(old) {
-  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), ...copy(old), v: VERSION };
+  const s = { ...freshPolitics(), ...freshTalk(), invest: freshInvest(), revenue: freshRevenue(), ...freshStaff(), progress: {}, ...copy(old), v: VERSION };
+  if (old.v < 9 && s.research) { s.progress[s.research] = s.points; s.points = 0; } // points used to be one shared pool
   for (const m of [...Object.values(s.ministers), ...Object.values(s.pool).flat()]) m.bloc ??= anyBloc(s);
   s.metrics = { ...BASE, ...s.metrics };
   for (const k of POST_IDS) {
@@ -626,8 +651,10 @@ function upgrade(old) {
     while (s.pool[k].length < 2) s.pool[k].push(makePerson(s));
   }
   if (old.v === 1) report(s, 'ثلاث وزارات جديدة تنضم إلى الحكومة: الصحة والعدل والإعلام');
-  s.treasury += OPENING; // every rule now opens with this grant, including one already under way
-  report(s, `رصد افتتاحي: ${OPENING} مليار للخزينة`);
+  if (old.v < 8) { // every rule now opens with this grant, including one already under way
+    s.treasury += OPENING;
+    report(s, `رصد افتتاحي: ${OPENING} مليار للخزينة`);
+  }
   if (old.v < 3) report(s, 'البرلمان يفتتح دورته الأولى بثلاث كتل');
   // Citizens the player already knows resume; the others introduce themselves.
   s.lives ??= Object.fromEntries(CITIZENS.map(c => [c.id, lifeStart(c, s.month > 6 ? c.resume : c.first, s.month)]));
@@ -652,7 +679,7 @@ export function isValidSave(s) {
       && s.mode in MODES && s.vision in VISIONS && s.country.gov in GOVS && s.country.resource in RESOURCES
       && typeof s.country.name === 'string' && typeof s.country.leader === 'string' && /^#[0-9a-f]{6}$/i.test(s.country.color)
       && (s.event === null || (!!eventOf(s) && s.event.post in POSTS))
-      && (s.research === null || TECHS.some(t => t.id === s.research)) && s.techs.every(id => TECHS.some(t => t.id === id))
+      && (s.research === null || TECHS.some(t => t.id === s.research)) && Object.entries(s.progress).every(([id, n]) => TECHS.some(t => t.id === id) && Number.isFinite(n)) && s.techs.every(id => TECHS.some(t => t.id === id))
       && (s.feud === null || s.feud.every(k => k in POSTS))
       && nums(s.blocs, BLOC_IDS) && nums(s.seats, BLOC_IDS) && Number.isFinite(s.lawAt) && s.laws.every(id => LAWS.some(l => l.id === id))
       && s.promises.every(p => p.bloc in BLOCS && Number.isFinite(p.due) && (p.kind === 'post' ? p.what in POSTS : LAWS.some(l => l.id === p.what)))
