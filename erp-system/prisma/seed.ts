@@ -6,6 +6,7 @@ import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 import { PERMISSIONS, ROLES, type RoleName } from "../src/lib/auth/permissions";
+import { createPurchaseOrder, receivePurchaseOrder } from "../src/lib/purchases/posting";
 import { postSalesInvoice } from "../src/lib/sales/posting";
 
 const url = process.env.DATABASE_URL;
@@ -174,6 +175,50 @@ async function seedSales() {
   console.log(`Sales: ${DEMO_CUSTOMERS.length} customers, ${samples.length} sample invoices`);
 }
 
+const DEMO_SUPPLIERS: [string, string | null, string | null][] = [
+  ["شركة التقنية الحديثة للتوزيع", "+966 11 555 1000", "sales@moderntech.example"],
+  ["مؤسسة الشبكات المتقدمة", "+966 12 444 2000", null],
+  ["مستلزمات المكاتب المتحدة", "+966 13 333 3000", "orders@united-office.example"],
+];
+
+/** Demo suppliers and, only on an empty database, one received and one open order. */
+async function seedPurchases() {
+  for (const [name, phone, email] of DEMO_SUPPLIERS) {
+    const exists = await db.supplier.findFirst({ where: { name }, select: { id: true } });
+    if (!exists) await db.supplier.create({ data: { name, phone, email } });
+  }
+
+  if ((await db.purchaseOrder.count()) > 0) {
+    console.log(`Purchases: ${DEMO_SUPPLIERS.length} suppliers, orders already exist`);
+    return;
+  }
+
+  const keeper = await db.user.findUnique({ where: { email: "storekeeper@erp.local" }, select: { id: true } });
+  const admin = await db.user.findFirst({ where: { role: { name: "admin" } }, select: { id: true } });
+  const supplier = (name: string) => db.supplier.findFirstOrThrow({ where: { name }, select: { id: true } });
+  const product = (sku: string) => db.product.findUniqueOrThrow({ where: { sku }, select: { id: true } });
+
+  // Received: restocks the out-of-stock ink and the low network cable.
+  const received = await createPurchaseOrder(db, {
+    supplierId: (await supplier("مستلزمات المكاتب المتحدة")).id,
+    items: [{ productId: (await product("PRN-002")).id, qty: 30, unitCost: "92.00" }],
+    userId: admin?.id,
+  });
+  await receivePurchaseOrder(db, { id: received.id, updateCost: true, userId: keeper?.id });
+
+  // Open: waiting to be received (try it from the UI).
+  await createPurchaseOrder(db, {
+    supplierId: (await supplier("شركة التقنية الحديثة للتوزيع")).id,
+    items: [
+      { productId: (await product("LAP-002")).id, qty: 10, unitCost: "2450.00" },
+      { productId: (await product("ACC-002")).id, qty: 40, unitCost: "52.50" },
+    ],
+    note: "طلب شهري",
+    userId: admin?.id,
+  });
+  console.log(`Purchases: ${DEMO_SUPPLIERS.length} suppliers, 1 received + 1 open order`);
+}
+
 async function main() {
   await syncRolesAndPermissions();
 
@@ -191,6 +236,7 @@ async function main() {
 
   await seedInventory();
   await seedSales();
+  await seedPurchases();
 }
 
 main()

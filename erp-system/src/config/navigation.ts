@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Package,
+  Factory,
   ShoppingCart,
   Truck,
   UserRound,
@@ -25,7 +26,8 @@ export const navItems: NavItem[] = [
   { title: "المخزون", href: "/inventory", icon: Package, permission: "inventory.read", phase: 3, enabled: true },
   { title: "المبيعات", href: "/sales", icon: ShoppingCart, permission: "sales.read", phase: 4, enabled: true },
   { title: "العملاء", href: "/customers", icon: UserRound, permission: "customers.read", phase: 4, enabled: true },
-  { title: "المشتريات", href: "/purchases", icon: Truck, permission: "purchases.read", phase: 5, enabled: false },
+  { title: "المشتريات", href: "/purchases", icon: Truck, permission: "purchases.read", phase: 5, enabled: true },
+  { title: "الموردون", href: "/suppliers", icon: Factory, permission: "suppliers.read", phase: 5, enabled: true },
   { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: false },
   { title: "المستخدمون", href: "/users", icon: Users, permission: "users.read", phase: 2, enabled: true },
 ];

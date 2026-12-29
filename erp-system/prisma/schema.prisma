@@ -13,17 +13,19 @@ datasource db {
 }
 
 model User {
-  id             String          @id @default(cuid())
-  name           String
-  email          String          @unique
-  passwordHash   String          @map("password_hash")
-  isActive       Boolean         @default(true) @map("is_active")
-  createdAt      DateTime        @default(now()) @map("created_at")
+  id                     String          @id @default(cuid())
+  name                   String
+  email                  String          @unique
+  passwordHash           String          @map("password_hash")
+  isActive               Boolean         @default(true) @map("is_active")
+  createdAt              DateTime        @default(now()) @map("created_at")
   /// A user without a role has no permissions at all.
-  roleId         Int?            @map("role_id")
-  role           Role?           @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  stockMovements StockMovement[]
-  salesInvoices  SalesInvoice[]
+  roleId                 Int?            @map("role_id")
+  role                   Role?           @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  stockMovements         StockMovement[]
+  salesInvoices          SalesInvoice[]
+  purchaseOrdersCreated  PurchaseOrder[] @relation("PurchaseOrderCreatedBy")
+  purchaseOrdersReceived PurchaseOrder[] @relation("PurchaseOrderReceivedBy")
 
   @@index([roleId])
   @@map("users")
@@ -67,20 +69,21 @@ model Category {
 }
 
 model Product {
-  id           Int             @id @default(autoincrement())
-  sku          String          @unique
-  name         String
-  categoryId   Int             @map("category_id")
-  category     Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  costPrice    Decimal         @map("cost_price")
-  sellPrice    Decimal         @map("sell_price")
+  id            Int             @id @default(autoincrement())
+  sku           String          @unique
+  name          String
+  categoryId    Int             @map("category_id")
+  category      Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  costPrice     Decimal         @map("cost_price")
+  sellPrice     Decimal         @map("sell_price")
   /// Current quantity on hand. Changed only together with a StockMovement.
-  stock        Int             @default(0)
-  reorderLevel Int             @default(0) @map("reorder_level")
-  isActive     Boolean         @default(true) @map("is_active")
-  createdAt    DateTime        @default(now()) @map("created_at")
-  movements    StockMovement[]
-  salesItems   SalesItem[]
+  stock         Int             @default(0)
+  reorderLevel  Int             @default(0) @map("reorder_level")
+  isActive      Boolean         @default(true) @map("is_active")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  movements     StockMovement[]
+  salesItems    SalesItem[]
+  purchaseItems PurchaseItem[]
 
   @@index([categoryId])
   @@map("products")
@@ -165,4 +168,60 @@ model SalesItem {
   @@index([invoiceId])
   @@index([productId])
   @@map("sales_items")
+}
+
+model Supplier {
+  id        Int             @id @default(autoincrement())
+  name      String
+  phone     String?
+  email     String?
+  /// Amount owed to the supplier. Not changed by orders yet (payments come later).
+  balance   Decimal         @default(0)
+  createdAt DateTime        @default(now()) @map("created_at")
+  orders    PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+enum PurchaseOrderStatus {
+  OPEN /// ordered, stock not changed yet
+  RECEIVED /// goods received, stock increased
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id           Int                 @id @default(autoincrement())
+  /// Human-readable number, e.g. PO-000001 (derived from id).
+  number       String              @unique
+  supplierId   Int                 @map("supplier_id")
+  supplier     Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  userId       String?             @map("user_id")
+  user         User?               @relation("PurchaseOrderCreatedBy", fields: [userId], references: [id], onDelete: SetNull)
+  date         DateTime            @default(now())
+  status       PurchaseOrderStatus @default(OPEN)
+  total        Decimal
+  note         String?
+  receivedAt   DateTime?           @map("received_at")
+  receivedById String?             @map("received_by_id")
+  receivedBy   User?               @relation("PurchaseOrderReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  items        PurchaseItem[]
+
+  @@index([supplierId])
+  @@index([status])
+  @@map("purchase_orders")
+}
+
+model PurchaseItem {
+  id        Int           @id @default(autoincrement())
+  poId      Int           @map("po_id")
+  order     PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  productId Int           @map("product_id")
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  qty       Int
+  unitCost  Decimal       @map("unit_cost")
+  lineTotal Decimal       @map("line_total")
+
+  @@index([poId])
+  @@index([productId])
+  @@map("purchase_items")
 }

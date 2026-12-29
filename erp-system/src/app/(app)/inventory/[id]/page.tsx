@@ -30,7 +30,13 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
 
   const low = product.isActive && isLowStock(product.stock, product.reorderLevel);
   const showCost = can(user, "inventory.update") || can(user, "reports.read");
-  const canSeeSales = can(user, "sales.read");
+  // Movements created by a document link back to it, if the user may see it.
+  const refLink = (refType: string | null, refId: number | null) => {
+    if (!refId) return null;
+    if (refType === "sales_invoice" && can(user, "sales.read")) return `/sales/${refId}`;
+    if (refType === "purchase_order" && can(user, "purchases.read")) return `/purchases/${refId}`;
+    return null;
+  };
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -117,8 +123,8 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
                       </td>
                       <td className="py-2">{formatQty(m.balanceAfter)}</td>
                       <td className="py-2">
-                        {m.refType === "sales_invoice" && m.refId && canSeeSales ? (
-                          <Link href={`/sales/${m.refId}`} className="underline-offset-2 hover:underline">
+                        {refLink(m.refType, m.refId) ? (
+                          <Link href={refLink(m.refType, m.refId)!} className="underline-offset-2 hover:underline">
                             {m.note}
                           </Link>
                         ) : (

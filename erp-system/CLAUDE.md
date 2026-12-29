@@ -65,3 +65,14 @@
 - رقم الفاتورة `INV-000001` مشتق من الـ id (مفيش تكرار حتى مع حفظ متزامن).
 - اختبار تكامل حقيقي على قاعدة SQLite مؤقتة مبنية من الـ migrations: `src/lib/sales/posting.test.ts` — استخدم نفس النمط لأي منطق transaction جديد.
 - `Customer.balance` موجود بس **مش بيتغيّر** مع الفواتير لحد ما نقرر نظام المدفوعات.
+
+## ملاحظات تقنية (Phase 5 — Purchases)
+- منطق المشتريات في `src/lib/purchases/posting.ts` (بدون `server-only`، بياخد `db`):
+  - `createPurchaseOrder` → حالة `OPEN`، **المخزون مايتغيّرش**.
+  - `receivePurchaseOrder` → transaction: تحويل الحالة لـ `RECEIVED` بشرط إنها لسه `OPEN` (يمنع الاستلام مرتين) → زيادة المخزون → حركة `IN` بـ `refType: "purchase_order"` → (اختياري) `costPrice = unitCost`.
+  - `cancelPurchaseOrder` → `OPEN` بس.
+- تكلفة الوحدة في أمر الشراء **بيكتبها المستخدم** (عكس البيع)، ومتعبّية مسبقاً بتكلفة الصنف الحالية.
+- الصنف مايتكررش في نفس الأمر (`findDuplicateProduct`).
+- اختبارات التكامل بتستخدم `createTestDb()` من `src/lib/testing/test-db.ts`.
+- بعد action بيخفي الفورم بتاعه (زي الاستلام)، اعمل `redirect` بـ `?done=...` واعرض رسالة في الصفحة (مع `Object.hasOwn` للتحقق).
+- `Supplier.balance` موجود بس مش بيتغيّر لحد ما نقرر نظام المدفوعات.

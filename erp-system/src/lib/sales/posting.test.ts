@@ -4,30 +4,15 @@
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 
-import Database from "better-sqlite3";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-
-import { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import { createTestDb } from "@/lib/testing/test-db";
 import { postSalesInvoice, SalesError } from "./posting";
 
-const dir = mkdtempSync(path.join(tmpdir(), "erp-sales-test-"));
-const file = path.join(dir, "test.db");
-let db: PrismaClient;
+const { db, cleanup } = createTestDb();
 let ids: { customer: number; pen: number; laptop: number; old: number };
 
 before(async () => {
-  const migrations = path.join(process.cwd(), "prisma", "migrations");
-  const sqlite = new Database(file);
-  for (const name of readdirSync(migrations).filter((n) => /^\d/.test(n)).sort()) {
-    sqlite.exec(readFileSync(path.join(migrations, name, "migration.sql"), "utf8"));
-  }
-  sqlite.close();
-
-  db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${file}` }) });
   const category = await db.category.create({ data: { name: "عام" } });
   const product = (sku: string, price: string, stock: number, isActive = true) =>
     db.product.create({
@@ -49,10 +34,7 @@ before(async () => {
   };
 });
 
-after(async () => {
-  await db.$disconnect();
-  rmSync(dir, { recursive: true, force: true });
-});
+after(cleanup);
 
 const stockOf = async (id: number) => (await db.product.findUniqueOrThrow({ where: { id } })).stock;
 const counts = async () => ({ invoices: await db.salesInvoice.count(), movements: await db.stockMovement.count() });
