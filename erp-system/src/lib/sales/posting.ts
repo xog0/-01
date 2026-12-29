@@ -13,6 +13,8 @@ export type PostInvoiceInput = {
   discountCents: number;
   note?: string;
   userId?: string | null;
+  /** Only for seeding history; the app always uses the current time. */
+  date?: Date;
 };
 
 /** A business rule was broken; `message` is safe to show to the user. */
@@ -26,6 +28,7 @@ export const invoiceNumber = (id: number) => `INV-${String(id).padStart(6, "0")}
  */
 export function postSalesInvoice(db: PrismaClient, input: PostInvoiceInput) {
   const lines = mergeLines(input.items);
+  const date = input.date ?? new Date();
 
   return db.$transaction(async (tx) => {
     const customer = await tx.customer.findUnique({ where: { id: input.customerId }, select: { id: true } });
@@ -58,6 +61,7 @@ export function postSalesInvoice(db: PrismaClient, input: PostInvoiceInput) {
         number: `TMP-${crypto.randomUUID()}`,
         customerId: input.customerId,
         userId: input.userId ?? null,
+        date,
         subtotal: new Prisma.Decimal(fromCents(totals.subtotalCents)),
         discount: new Prisma.Decimal(fromCents(totals.discountCents)),
         total: new Prisma.Decimal(fromCents(totals.totalCents)),
@@ -103,6 +107,7 @@ export function postSalesInvoice(db: PrismaClient, input: PostInvoiceInput) {
           refId: invoice.id,
           note: `فاتورة بيع ${invoice.number}`,
           userId: input.userId ?? null,
+          createdAt: date,
         },
       });
     }

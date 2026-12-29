@@ -14,7 +14,14 @@ export const purchaseOrderNumber = (id: number) => `PO-${String(id).padStart(6, 
 
 export async function createPurchaseOrder(
   db: PrismaClient,
-  input: { supplierId: number; items: PurchaseLineInput[]; note?: string; userId?: string | null },
+  input: {
+    supplierId: number;
+    items: PurchaseLineInput[];
+    note?: string;
+    userId?: string | null;
+    /** Only for seeding history; the app always uses the current time. */
+    date?: Date;
+  },
 ) {
   if (findDuplicateProduct(input.items) !== null) {
     throw new PurchaseError("الصنف مكرر في أكثر من بند، اجمعه في بند واحد");
@@ -35,6 +42,7 @@ export async function createPurchaseOrder(
         number: `TMP-${crypto.randomUUID()}`,
         supplierId: input.supplierId,
         userId: input.userId ?? null,
+        date: input.date ?? new Date(),
         total: new Prisma.Decimal(fromCents(totals.totalCents)),
         note: input.note,
         items: {
@@ -61,13 +69,14 @@ export async function createPurchaseOrder(
  */
 export function receivePurchaseOrder(
   db: PrismaClient,
-  input: { id: number; updateCost: boolean; userId?: string | null },
+  input: { id: number; updateCost: boolean; userId?: string | null; /** seeding only */ date?: Date },
 ) {
+  const receivedAt = input.date ?? new Date();
   return db.$transaction(async (tx) => {
     // Flipping the status only when it is still OPEN makes a double receive impossible.
     const claimed = await tx.purchaseOrder.updateMany({
       where: { id: input.id, status: "OPEN" },
-      data: { status: "RECEIVED", receivedAt: new Date(), receivedById: input.userId ?? null },
+      data: { status: "RECEIVED", receivedAt, receivedById: input.userId ?? null },
     });
     if (claimed.count === 0) {
       const exists = await tx.purchaseOrder.findUnique({ where: { id: input.id }, select: { status: true } });
@@ -99,6 +108,7 @@ export function receivePurchaseOrder(
           refId: order.id,
           note: `استلام أمر شراء ${order.number}`,
           userId: input.userId ?? null,
+          createdAt: receivedAt,
         },
       });
     }

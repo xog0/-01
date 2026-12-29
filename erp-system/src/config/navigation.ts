@@ -28,6 +28,6 @@ export const navItems: NavItem[] = [
   { title: "العملاء", href: "/customers", icon: UserRound, permission: "customers.read", phase: 4, enabled: true },
   { title: "المشتريات", href: "/purchases", icon: Truck, permission: "purchases.read", phase: 5, enabled: true },
   { title: "الموردون", href: "/suppliers", icon: Factory, permission: "suppliers.read", phase: 5, enabled: true },
-  { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: false },
+  { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: true },
   { title: "المستخدمون", href: "/users", icon: Users, permission: "users.read", phase: 2, enabled: true },
 ];

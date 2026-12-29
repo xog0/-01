@@ -219,6 +219,55 @@ async function seedPurchases() {
   console.log(`Purchases: ${DEMO_SUPPLIERS.length} suppliers, 1 received + 1 open order`);
 }
 
+/**
+ * About two months of sales history so the dashboard has something to show.
+ * Runs once (skipped when invoices older than a week exist). Stock comes from a
+ * backdated received purchase order, so stock and movements stay consistent.
+ */
+async function seedHistory() {
+  const DAY = 24 * 60 * 60 * 1000;
+  const weekAgo = new Date(Date.now() - 7 * DAY);
+  if (await db.salesInvoice.findFirst({ where: { date: { lt: weekAgo } }, select: { id: true } })) {
+    console.log("History: already present");
+    return;
+  }
+
+  const skus = ["LAP-001", "MON-001", "ACC-001", "ACC-003", "NET-001"];
+  const products = await db.product.findMany({ where: { sku: { in: skus } }, select: { id: true, costPrice: true } });
+  const supplier = await db.supplier.findFirstOrThrow({ select: { id: true } });
+  const keeper = await db.user.findUnique({ where: { email: "storekeeper@erp.local" }, select: { id: true } });
+  const sales = await db.user.findUnique({ where: { email: "sales@erp.local" }, select: { id: true } });
+  const customers = await db.customer.findMany({ select: { id: true }, orderBy: { id: "asc" } });
+
+  const restock = await createPurchaseOrder(db, {
+    supplierId: supplier.id,
+    items: products.map((p) => ({ productId: p.id, qty: 40, unitCost: p.costPrice.toFixed(2) })),
+    note: "مخزون افتتاحي للتاريخ التجريبي",
+    date: new Date(Date.now() - 75 * DAY),
+  });
+  await receivePurchaseOrder(db, { id: restock.id, updateCost: false, userId: keeper?.id, date: new Date(Date.now() - 74 * DAY) });
+
+  // Deterministic "random" so every seed produces the same history.
+  let state = 42;
+  const next = (n: number) => {
+    state = (state * 1103515245 + 12345) % 2 ** 31;
+    return state % n;
+  };
+  let created = 0;
+  for (let daysAgo = 70; daysAgo >= 1; daysAgo -= 1 + next(3)) {
+    const lines = Array.from({ length: 1 + next(2) }, () => ({ productId: products[next(products.length)].id, qty: 1 + next(3) }));
+    await postSalesInvoice(db, {
+      customerId: customers[next(customers.length)].id,
+      items: lines,
+      discountCents: next(4) === 0 ? 2500 : 0,
+      userId: sales?.id,
+      date: new Date(Date.now() - daysAgo * DAY + next(8) * 60 * 60 * 1000),
+    });
+    created += 1;
+  }
+  console.log(`History: ${created} invoices over the last 70 days`);
+}
+
 async function main() {
   await syncRolesAndPermissions();
 
@@ -237,6 +286,7 @@ async function main() {
   await seedInventory();
   await seedSales();
   await seedPurchases();
+  await seedHistory();
 }
 
 main()

@@ -33,6 +33,12 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
         <h1 className="text-2xl font-bold">المخزون</h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
+            <Link href="/reports/low-stock">
+              <AlertTriangle aria-hidden />
+              تقرير النواقص
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href="/inventory/categories">
               <Tags aria-hidden />
               التصنيفات

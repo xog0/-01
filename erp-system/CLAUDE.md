@@ -76,3 +76,10 @@
 - اختبارات التكامل بتستخدم `createTestDb()` من `src/lib/testing/test-db.ts`.
 - بعد action بيخفي الفورم بتاعه (زي الاستلام)، اعمل `redirect` بـ `?done=...` واعرض رسالة في الصفحة (مع `Object.hasOwn` للتحقق).
 - `Supplier.balance` موجود بس مش بيتغيّر لحد ما نقرر نظام المدفوعات.
+
+## ملاحظات تقنية (Phase 6 — Dashboard & Reports)
+- `/dashboard` و `/reports/top-customers` بصلاحية `reports.read`؛ `/reports/low-stock` بصلاحية `inventory.read`. الصفحة الرئيسية `/` بتعرض كروت حسب صلاحيات كل مستخدم (`getHomeStats`).
+- **المنطقة الزمنية:** "النهارده" و"الشهر ده" بيتحسبوا بـ `APP_TIMEZONE` (IANA، الافتراضي UTC) عن طريق `src/lib/reports/time.ts`. متستخدمش `new Date().getMonth()` في التقارير.
+- التجميع **دوال صافية** في `src/lib/reports/aggregate.ts` (مختبرة بدون قاعدة بيانات)، والاستعلامات في `src/lib/reports/queries.ts`.
+- الرسم البياني `src/components/charts/column-chart.tsx`: SVG من غير مكتبة، لون واحد `--chart-1` (متحقق منه بـ dataviz validator للوضعين)، tooltip بالـ hover والكيبورد، وجدول بديل. الزمن من الشمال لليمين (`dir="ltr"`).
+- `postSalesInvoice` / `createPurchaseOrder` / `receivePurchaseOrder` بيقبلوا `date` اختياري **للـ seed بس** (التاريخ التجريبي)؛ الـ actions مابتبعتهوش أبداً.

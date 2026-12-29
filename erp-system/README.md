@@ -2,7 +2,7 @@
 
 نظام إدارة موارد المؤسسة، بيتبني على مراحل حسب `ERP-BUILD-GUIDE.md`.
 
-**المرحلة الحالية:** Phase 5 — المشتريات ✅
+**المرحلة الحالية:** Phase 6 — لوحة التحكم والتقارير ✅
 
 ## التشغيل
 
@@ -12,7 +12,7 @@ npm install                 # بيثبّت الحزم ويولّد Prisma Client
 cp .env.example .env        # ملف الإعدادات
 sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=\"$(openssl rand -base64 32)\"|" .env   # المفتاح السري
 npx prisma migrate dev      # ينشئ قاعدة البيانات ويطبّق الـ migrations
-npm run db:seed             # أدوار، مستخدمون، أصناف، عملاء، فواتير، موردون، أوامر شراء تجريبية
+npm run db:seed             # بيانات تجريبية كاملة + حوالي شهرين من المبيعات للوحة التحكم
 npm run dev                 # http://localhost:3000
 ```
 
