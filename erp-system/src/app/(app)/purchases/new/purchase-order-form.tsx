@@ -8,7 +8,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { formatMoney } from "@/lib/inventory/format";
+import { formatCurrency, formatMoney } from "@/lib/inventory/format";
 import { fromCents } from "@/lib/money";
 import { calculatePurchase, findDuplicateProduct } from "@/lib/purchases/calc";
 import { createPurchaseOrderAction, type PurchaseActionState } from "../actions";
@@ -162,7 +162,7 @@ export function PurchaseOrderForm({ suppliers, products }: { suppliers: Supplier
         </div>
         <div className="flex items-center justify-between rounded-lg border p-4 text-base font-bold">
           <span>إجمالي الأمر</span>
-          <span>{formatMoney(fromCents(totals.totalCents))}</span>
+          <span>{formatCurrency(fromCents(totals.totalCents))}</span>
         </div>
       </div>
 

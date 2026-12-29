@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Printer } from "lucide-react";
 
 import { AccessDenied } from "@/components/layout/access-denied";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { formatDateTime, formatMoney, formatQty } from "@/lib/inventory/format";
+import { formatCurrency, formatDateTime, formatMoney, formatQty } from "@/lib/inventory/format";
 import { getInvoice } from "@/lib/sales/queries";
 
 export const metadata: Metadata = { title: "فاتورة بيع | نظام ERP" };
@@ -25,14 +27,22 @@ export default async function InvoicePage({ params }: PageProps<"/sales/[id]">) 
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <div>
-        <Link href="/sales" className="text-sm text-muted-foreground hover:underline">
-          ← فواتير البيع
-        </Link>
-        <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold">
-          فاتورة <bdi className="font-mono">{invoice.number}</bdi>
-          <Badge className="bg-success text-white">مُرحّلة</Badge>
-        </h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Link href="/sales" className="text-sm text-muted-foreground hover:underline">
+            ← فواتير البيع
+          </Link>
+          <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold">
+            فاتورة <bdi className="font-mono">{invoice.number}</bdi>
+            <Badge className="bg-success text-white">مُرحّلة</Badge>
+          </h1>
+        </div>
+        <Button asChild variant="outline">
+          <a href={`/print/sales/${invoice.id}`} target="_blank" rel="noopener">
+            <Printer aria-hidden />
+            طباعة / PDF
+          </a>
+        </Button>
       </div>
 
       <Card>
@@ -91,7 +101,7 @@ export default async function InvoicePage({ params }: PageProps<"/sales/[id]">) 
             </div>
             <div className="flex justify-between border-t pt-2 text-base font-bold">
               <dt>الإجمالي</dt>
-              <dd>{formatMoney(invoice.total)}</dd>
+              <dd>{formatCurrency(invoice.total)}</dd>
             </div>
           </dl>
 

@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { formatMoney, formatQty } from "@/lib/inventory/format";
+import { formatCurrency, formatQty } from "@/lib/inventory/format";
 import { fromCents } from "@/lib/money";
 import { getHomeStats } from "@/lib/reports/queries";
 
@@ -54,7 +54,7 @@ export default async function HomePage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {stats.todaySales && (
           <QuickCard href="/sales" icon={<ShoppingCart className="size-4" aria-hidden />} title="مبيعات اليوم">
-            <p className="text-2xl font-bold tabular-nums">{formatMoney(fromCents(stats.todaySales.valueCents))}</p>
+            <p className="text-2xl font-bold tabular-nums">{formatCurrency(fromCents(stats.todaySales.valueCents))}</p>
             <p className="text-sm text-muted-foreground">{formatQty(stats.todaySales.count)} فاتورة</p>
           </QuickCard>
         )}

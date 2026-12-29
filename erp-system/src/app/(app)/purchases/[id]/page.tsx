@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Printer } from "lucide-react";
 
 import { AccessDenied } from "@/components/layout/access-denied";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { formatDateTime, formatMoney, formatQty } from "@/lib/inventory/format";
+import { formatCurrency, formatDateTime, formatMoney, formatQty } from "@/lib/inventory/format";
 import { getPurchaseOrder } from "@/lib/purchases/queries";
 import { PurchaseStatusBadge } from "../status-badge";
 import { CancelOrderForm, ReceiveOrderForm } from "./order-actions";
@@ -37,14 +38,22 @@ export default async function PurchaseOrderPage({ params, searchParams }: PagePr
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <div>
-        <Link href="/purchases" className="text-sm text-muted-foreground hover:underline">
-          ← أوامر الشراء
-        </Link>
-        <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold">
-          أمر شراء <bdi className="font-mono">{order.number}</bdi>
-          <PurchaseStatusBadge status={order.status} />
-        </h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Link href="/purchases" className="text-sm text-muted-foreground hover:underline">
+            ← أوامر الشراء
+          </Link>
+          <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold">
+            أمر شراء <bdi className="font-mono">{order.number}</bdi>
+            <PurchaseStatusBadge status={order.status} />
+          </h1>
+        </div>
+        <Button asChild variant="outline">
+          <a href={`/print/purchases/${order.id}`} target="_blank" rel="noopener">
+            <Printer aria-hidden />
+            طباعة / PDF
+          </a>
+        </Button>
       </div>
 
       {doneMessage && (
@@ -117,7 +126,7 @@ export default async function PurchaseOrderPage({ params, searchParams }: PagePr
           </table>
           <div className="ms-auto mt-6 flex max-w-xs justify-between border-t pt-2 text-base font-bold">
             <span>الإجمالي</span>
-            <span>{formatMoney(order.total)}</span>
+            <span>{formatCurrency(order.total)}</span>
           </div>
           {order.note && <p className="mt-4 text-sm text-muted-foreground">ملاحظة: {order.note}</p>}
         </CardContent>

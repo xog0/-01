@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { formatDateTime, formatMoney, formatQty } from "@/lib/inventory/format";
+import { formatCurrency, formatDateTime, formatQty } from "@/lib/inventory/format";
 import { getProduct, listMovements } from "@/lib/inventory/queries";
 import { isLowStock } from "@/lib/inventory/stock";
 import { cn } from "@/lib/utils";
@@ -66,8 +66,8 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="الرصيد الحالي" value={formatQty(product.stock)} danger={low} />
         <Stat label="حد الطلب" value={formatQty(product.reorderLevel)} />
-        <Stat label="سعر البيع" value={formatMoney(product.sellPrice)} />
-        {showCost && <Stat label="سعر التكلفة" value={formatMoney(product.costPrice)} />}
+        <Stat label="سعر البيع" value={formatCurrency(product.sellPrice)} />
+        {showCost && <Stat label="سعر التكلفة" value={formatCurrency(product.costPrice)} />}
       </div>
 
       {low && (

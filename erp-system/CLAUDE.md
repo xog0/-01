@@ -83,3 +83,10 @@
 - التجميع **دوال صافية** في `src/lib/reports/aggregate.ts` (مختبرة بدون قاعدة بيانات)، والاستعلامات في `src/lib/reports/queries.ts`.
 - الرسم البياني `src/components/charts/column-chart.tsx`: SVG من غير مكتبة، لون واحد `--chart-1` (متحقق منه بـ dataviz validator للوضعين)، tooltip بالـ hover والكيبورد، وجدول بديل. الزمن من الشمال لليمين (`dir="ltr"`).
 - `postSalesInvoice` / `createPurchaseOrder` / `receivePurchaseOrder` بيقبلوا `date` اختياري **للـ seed بس** (التاريخ التجريبي)؛ الـ actions مابتبعتهوش أبداً.
+
+## ملاحظات تقنية (Phase 7A — الطباعة والعملة)
+- صفحات الطباعة في `src/app/print/` (برّه `(app)` عشان مفيش sidebar): `/print/sales/[id]` (`sales.read`) و `/print/purchases/[id]` (`purchases.read`). الـ PDF من "حفظ كـ PDF" في المتصفح (تشكيل العربي سليم)، مش مكتبة PDF على السيرفر.
+- المكوّنات المشتركة: `src/components/print/print-document.tsx` (`PrintDocument`, `PrintLines`, `PrintTotals`). CSS الطباعة في آخر `globals.css` (`@page A4`، `.no-print`).
+- بيانات الشركة من `.env`: `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_PHONE`, `COMPANY_TAX_NUMBER` عن طريق `getCompany()`.
+- العملة ثابتة في `src/config/app.ts` (`SAR`). `formatCurrency()` للإجماليات والمؤشرات والطباعة؛ `formatMoney()` (رقم بس) لخلايا الجداول.
+- ⚠️ الفاتورة المطبوعة **مش فاتورة ضريبية ZATCA** (مفيش ضريبة قيمة مضافة ولا QR) — ده لو اتطلب يبقى مرحلة لوحده.

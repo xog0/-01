@@ -8,7 +8,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { formatMoney } from "@/lib/inventory/format";
+import { formatCurrency, formatMoney } from "@/lib/inventory/format";
 import { fromCents, toCents } from "@/lib/money";
 import { calculateInvoice, mergeLines } from "@/lib/sales/calc";
 import { createInvoiceAction, type InvoiceActionState } from "../actions";
@@ -193,7 +193,7 @@ export function InvoiceForm({ customers, products }: { customers: Customer[]; pr
           {totals.discountTooLarge && <p className="text-xs text-destructive">الخصم أكبر من المجموع</p>}
           <div className="flex justify-between border-t pt-2 text-base font-bold">
             <dt>الإجمالي</dt>
-            <dd>{formatMoney(fromCents(Math.max(0, totals.totalCents)))}</dd>
+            <dd>{formatCurrency(fromCents(Math.max(0, totals.totalCents)))}</dd>
           </div>
         </dl>
       </div>

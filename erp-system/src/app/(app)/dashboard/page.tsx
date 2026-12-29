@@ -7,7 +7,7 @@ import { ColumnChart } from "@/components/charts/column-chart";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import { formatMoney, formatQty } from "@/lib/inventory/format";
+import { formatCurrency, formatMoney, formatQty } from "@/lib/inventory/format";
 import { fromCents } from "@/lib/money";
 import { dailyPoints, monthName, monthlyPoints } from "@/lib/reports/labels";
 import { getSalesDashboard } from "@/lib/reports/queries";
@@ -52,12 +52,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <Card className="gap-2 py-5 sm:col-span-2 lg:col-span-1">
           <CardContent>
             <p className="text-sm text-muted-foreground">مبيعات الشهر</p>
-            <p className="text-3xl font-bold tabular-nums">{formatMoney(fromCents(thisMonth.totalCents))}</p>
+            <p className="text-3xl font-bold tabular-nums">{formatCurrency(fromCents(thisMonth.totalCents))}</p>
             <Change value={change} previous={formatMoney(fromCents(previousMonth.totalCents))} />
           </CardContent>
         </Card>
         <Kpi label="عدد فواتير الشهر" value={formatQty(thisMonth.count)} sub={`الشهر الماضي: ${formatQty(previousMonth.count)}`} />
-        <Kpi label="متوسط الفاتورة" value={formatMoney(fromCents(avgCents))} sub="هذا الشهر" />
+        <Kpi label="متوسط الفاتورة" value={formatCurrency(fromCents(avgCents))} sub="هذا الشهر" />
         <Card className={cn("gap-2 py-5", data.lowStockCount > 0 && "border-destructive/40")}>
           <CardContent>
             <p className="text-sm text-muted-foreground">أصناف تحت حد الطلب</p>

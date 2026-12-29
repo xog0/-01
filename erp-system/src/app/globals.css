@@ -101,3 +101,22 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Printing (invoices, purchase orders) */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  .no-print,
+  nextjs-portal {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+  .print-sheet {
+    max-width: none;
+  }
+}
