@@ -11,6 +11,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { formatCurrency, formatMoney } from "@/lib/inventory/format";
 import { fromCents, toCents } from "@/lib/money";
 import { calculateInvoice, mergeLines } from "@/lib/sales/calc";
+import { submitWithoutReset } from "@/lib/use-controlled-form";
 import { createInvoiceAction, type InvoiceActionState } from "../actions";
 
 type Product = { id: number; sku: string; name: string; sellPrice: string; stock: number };
@@ -62,7 +63,7 @@ export function InvoiceForm({ customers, products }: { customers: Customer[]; pr
   const removeRow = (key: number) => setRows((current) => current.filter((r) => r.key !== key));
 
   return (
-    <form action={formAction} className="flex flex-col gap-6">
+    <form onSubmit={submitWithoutReset(formAction)} className="flex flex-col gap-6">
       <input type="hidden" name="items" value={JSON.stringify(validLines)} />
 
       <div className="flex max-w-sm flex-col gap-2">

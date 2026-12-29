@@ -42,7 +42,8 @@
 - الاختبارات: `npm test` (node:test عن طريق tsx)، الملفات `*.test.ts` جنب الكود.
 
 ## ملاحظات تقنية (Phase 2 — RBAC)
-- الأدوار والصلاحيات معرّفة في `src/lib/auth/permissions.ts` (مصدر واحد). الـ seed بينسخها لقاعدة البيانات — أي صلاحية جديدة تتضاف هناك وبعدين `npm run db:seed`.
+- **كتالوج الصلاحيات** معرّف في `src/lib/auth/permissions.ts` (مصدر واحد). أي صلاحية جديدة تتضاف هناك وبعدين `npm run db:seed`.
+- **الأدوار بتتدار من الواجهة** (`/roles`): إنشاء/تعديل/حذف. الـ seed **مش** بيمسح تعديلات الأدوار: بيضيف الأدوار الأساسية لو ناقصة بس، ودور `admin` دايماً كل الصلاحيات ومقفل. ⚠️ لو ضفت صلاحية جديدة وعايزها لدور أساسي غير المدير، لازم تتضاف من شاشة الأدوار (أو migration بيانات).
 - `getCurrentUser()` / `requireUser()` بيرجّعوا `role` و `permissions` من قاعدة البيانات في كل request.
 - القاعدة: `can(user, "module.action")` في 3 أماكن:
   - **UI:** إخفاء الروابط/الأزرار (`navItems[].permission` في `src/config/navigation.ts`).
@@ -97,3 +98,7 @@
 - صلاحية جديدة `sales.return` (المدير بس افتراضياً). `npm run db:seed` بيضيفها.
 - التقارير ولوحة التحكم بقت **صافي** (فواتير − مرتجعات بتاريخ المرتجع).
 - ⚠️ **SQLite بيخزّن الـ Decimal كـ float**: أي `SUM()` من قاعدة البيانات ممكن يرجع `506.21999999999997`. استخدم `sqlSumToCents()` لنتائج `_sum`، أو اجمع الصفوف في JS بـ `toCents()` (ده المطلوب في أي منطق فلوس حساس). `toCents()` صارم ومش بيقبل الـ float.
+
+## ملاحظات تقنية (إدارة الأدوار)
+- المنطق في `src/lib/roles/` (`rules.ts`: `normalizePermissions` بيضيف `<module>.read` تلقائياً؛ `mutations.ts`: create/update/delete في transaction مع حماية `admin` والأدوار الأساسية والأدوار المسندة لمستخدمين). صلاحية الإدارة: `users.manage`.
+- ⚠️ **فورمات controlled بالكامل** (checkboxes/selects بـ state): متستخدمش `action={formAction}` — React 19 بيعمل reset للفورم بعد الـ action وده بيفصل الشاشة عن الـ state. استخدم `onSubmit={submitWithoutReset(formAction)}` من `src/lib/use-controlled-form.ts`.

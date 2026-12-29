@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Package,
+  ShieldCheck,
   Factory,
   ShoppingCart,
   Truck,
@@ -30,4 +31,5 @@ export const navItems: NavItem[] = [
   { title: "الموردون", href: "/suppliers", icon: Factory, permission: "suppliers.read", phase: 5, enabled: true },
   { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: true },
   { title: "المستخدمون", href: "/users", icon: Users, permission: "users.read", phase: 2, enabled: true },
+  { title: "الأدوار", href: "/roles", icon: ShieldCheck, permission: "users.read", phase: 2, enabled: true },
 ];

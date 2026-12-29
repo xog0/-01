@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { AccessDenied } from "@/components/layout/access-denied";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { can, PERMISSIONS, type Permission } from "@/lib/auth/permissions";
+import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { listRoles, listUsers } from "@/lib/users/queries";
 import { CreateUserForm } from "./create-user-form";
@@ -87,28 +88,13 @@ export default async function UsersPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>صلاحيات الأدوار</CardTitle>
-          <CardDescription>محددة في النظام (للعرض فقط)</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          {roles.map((role) => (
-            <div key={role.id} className="rounded-lg border p-4">
-              <h3 className="mb-2 font-semibold">{role.description}</h3>
-              <ul className="flex flex-wrap gap-1.5">
-                {role.permissions.map(({ permission }) => (
-                  <li key={permission.key}>
-                    <Badge variant="outline" title={permission.key}>
-                      {PERMISSIONS[permission.key as Permission] ?? permission.key}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <p className="text-sm text-muted-foreground">
+        الأدوار وصلاحياتها تُدار من{" "}
+        <Link href="/roles" className="underline underline-offset-2">
+          صفحة الأدوار
+        </Link>
+        .
+      </p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { formatCurrency, formatMoney } from "@/lib/inventory/format";
 import { fromCents, toCents } from "@/lib/money";
 import { calculateRefund } from "@/lib/sales/returns-calc";
+import { submitWithoutReset } from "@/lib/use-controlled-form";
 import { createReturnAction, type InvoiceActionState } from "../../actions";
 
 type Line = { id: number; name: string; sku: string; qty: number; returnedQty: number; unitPrice: string };
@@ -50,7 +51,7 @@ export function ReturnForm({
   const items = chosen.map((l) => ({ salesItemId: l.id, qty: l.n }));
 
   return (
-    <form action={formAction} className="flex flex-col gap-6">
+    <form onSubmit={submitWithoutReset(formAction)} className="flex flex-col gap-6">
       <input type="hidden" name="invoiceId" value={invoiceId} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
 

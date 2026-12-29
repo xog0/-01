@@ -22,18 +22,27 @@ function envPassword(name: string) {
   return value;
 }
 
-/** Make the permissions and roles tables match src/lib/auth/permissions.ts. */
+/**
+ * Sync the permission catalog and the built-in roles from src/lib/auth/permissions.ts.
+ * - Every permission in the catalog exists in the database.
+ * - "admin" always gets every permission (it is locked in the UI).
+ * - Other built-in roles get their default permissions only when they are
+ *   first created: later edits made in the role editor are kept.
+ */
 async function syncRolesAndPermissions() {
   for (const [key, description] of Object.entries(PERMISSIONS)) {
     await db.permission.upsert({ where: { key }, update: { description }, create: { key, description } });
   }
 
+  let created = 0;
   for (const [name, role] of Object.entries(ROLES)) {
-    const { id: roleId } = await db.role.upsert({
-      where: { name },
-      update: { description: role.label },
-      create: { name, description: role.label },
-    });
+    const existing = await db.role.findUnique({ where: { name }, select: { id: true } });
+    if (existing && name !== "admin") continue;
+
+    const { id: roleId } =
+      existing ?? (await db.role.create({ data: { name, description: role.label }, select: { id: true } }));
+    if (!existing) created += 1;
+
     const permissions = await db.permission.findMany({
       where: { key: { in: [...role.permissions] } },
       select: { id: true },
@@ -45,7 +54,7 @@ async function syncRolesAndPermissions() {
       }),
     ]);
   }
-  console.log(`Synced ${Object.keys(PERMISSIONS).length} permissions and ${Object.keys(ROLES).length} roles`);
+  console.log(`Synced ${Object.keys(PERMISSIONS).length} permissions; ${created} new built-in roles; admin has all permissions`);
 }
 
 /**

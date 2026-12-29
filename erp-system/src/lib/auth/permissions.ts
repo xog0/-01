@@ -70,6 +70,21 @@ export const ROLES = {
 
 export type RoleName = keyof typeof ROLES;
 
+/** Modules shown as groups in the role editor, in display order. */
+export const PERMISSION_MODULES = {
+  users: "المستخدمون والأدوار",
+  inventory: "المخزون",
+  sales: "المبيعات",
+  customers: "العملاء",
+  purchases: "المشتريات",
+  suppliers: "الموردون",
+  reports: "التقارير",
+} as const;
+
+/** Roles defined in code. They cannot be deleted; "admin" cannot be edited either. */
+export const BUILT_IN_ROLES = Object.keys(ROLES) as RoleName[];
+export const LOCKED_ROLE = "admin";
+
 /** Anything that carries a list of permission keys (e.g. the current user). */
 export type HasPermissions = { permissions: readonly string[] };
 

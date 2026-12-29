@@ -11,6 +11,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { formatCurrency, formatMoney } from "@/lib/inventory/format";
 import { fromCents } from "@/lib/money";
 import { calculatePurchase, findDuplicateProduct } from "@/lib/purchases/calc";
+import { submitWithoutReset } from "@/lib/use-controlled-form";
 import { createPurchaseOrderAction, type PurchaseActionState } from "../actions";
 
 type Product = { id: number; sku: string; name: string; costPrice: string; stock: number };
@@ -50,7 +51,7 @@ export function PurchaseOrderForm({ suppliers, products }: { suppliers: Supplier
   const removeRow = (key: number) => setRows((current) => current.filter((r) => r.key !== key));
 
   return (
-    <form action={formAction} className="flex flex-col gap-6">
+    <form onSubmit={submitWithoutReset(formAction)} className="flex flex-col gap-6">
       <input type="hidden" name="items" value={JSON.stringify(validLines)} />
 
       <div className="flex max-w-sm flex-col gap-2">
