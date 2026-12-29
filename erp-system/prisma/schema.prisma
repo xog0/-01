@@ -13,15 +13,16 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id             String          @id @default(cuid())
+  name           String
+  email          String          @unique
+  passwordHash   String          @map("password_hash")
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at")
   /// A user without a role has no permissions at all.
-  roleId       Int?     @map("role_id")
-  role         Role?    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  roleId         Int?            @map("role_id")
+  role           Role?           @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  stockMovements StockMovement[]
 
   @@index([roleId])
   @@map("users")
@@ -54,4 +55,59 @@ model RolePermission {
 
   @@id([roleId, permissionId])
   @@map("role_permissions")
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id           Int             @id @default(autoincrement())
+  sku          String          @unique
+  name         String
+  categoryId   Int             @map("category_id")
+  category     Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  costPrice    Decimal         @map("cost_price")
+  sellPrice    Decimal         @map("sell_price")
+  /// Current quantity on hand. Changed only together with a StockMovement.
+  stock        Int             @default(0)
+  reorderLevel Int             @default(0) @map("reorder_level")
+  isActive     Boolean         @default(true) @map("is_active")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  movements    StockMovement[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUST
+}
+
+/// Every change to Product.stock is recorded here. Invariant:
+/// product.stock == sum(qty) of its movements.
+model StockMovement {
+  id           Int               @id @default(autoincrement())
+  productId    Int               @map("product_id")
+  product      Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  type         StockMovementType
+  /// Signed change: positive adds stock, negative removes it.
+  qty          Int
+  balanceAfter Int               @map("balance_after")
+  /// Source document, e.g. "sales_invoice" + its id (used from Phase 4).
+  refType      String?           @map("ref_type")
+  refId        Int?              @map("ref_id")
+  note         String?
+  userId       String?           @map("user_id")
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  @@index([productId, createdAt])
+  @@map("stock_movements")
 }

@@ -9,7 +9,12 @@ import { db } from "@/lib/db";
 import { countOtherActiveAdmins } from "@/lib/users/queries";
 import { changeRoleSchema, createUserSchema, setActiveSchema } from "@/lib/users/schemas";
 
-export type ActionState = { error?: string; success?: string };
+export type ActionState = {
+  error?: string;
+  success?: string;
+  /** Submitted values (never the password), sent back on error. */
+  values?: { name?: string; email?: string; roleId?: string };
+};
 
 const FORBIDDEN: ActionState = { error: "ليس لديك صلاحية لهذا الإجراء" };
 
@@ -29,15 +34,20 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
   if (!(await requireManager())) return FORBIDDEN;
 
   const parsed = createUserSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة" };
+  const values = {
+    name: String(formData.get("name") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    roleId: String(formData.get("roleId") ?? ""),
+  };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة", values };
   const { name, email, password, roleId } = parsed.data;
 
   const [existing, role] = await Promise.all([
     db.user.findUnique({ where: { email }, select: { id: true } }),
     db.role.findUnique({ where: { id: roleId }, select: { id: true } }),
   ]);
-  if (existing) return { error: "هذا البريد مستخدم بالفعل" };
-  if (!role) return { error: "الدور غير موجود" };
+  if (existing) return { error: "هذا البريد مستخدم بالفعل", values };
+  if (!role) return { error: "الدور غير موجود", values };
 
   await db.user.create({
     data: { name, email, roleId, passwordHash: await hashPassword(password) },

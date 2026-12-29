@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 
-import { PrismaClient } from "../src/generated/prisma/client";
+import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 import { PERMISSIONS, ROLES, type RoleName } from "../src/lib/auth/permissions";
 
@@ -73,6 +73,65 @@ async function seedUser(user: { name: string; email: string; role: RoleName; pas
   console.log(`  ${email} (${user.role}) — created${user.password ? "" : `, password: ${password}`}`);
 }
 
+const DEMO_CATEGORIES = ["أجهزة كمبيوتر", "إكسسوارات", "شبكات", "طابعات وأحبار"];
+
+// [sku, name, category, cost, sell, stock, reorderLevel]
+const DEMO_PRODUCTS: [string, string, string, string, string, number, number][] = [
+  ["LAP-001", "لابتوب Dell Latitude 5440", "أجهزة كمبيوتر", "2800.00", "3350.00", 12, 5],
+  ["LAP-002", "لابتوب HP ProBook 450", "أجهزة كمبيوتر", "2500.00", "2990.00", 3, 5],
+  ["MON-001", "شاشة Samsung 24 بوصة", "أجهزة كمبيوتر", "420.00", "549.00", 18, 6],
+  ["ACC-001", "ماوس لاسلكي Logitech", "إكسسوارات", "45.00", "69.00", 60, 20],
+  ["ACC-002", "لوحة مفاتيح عربي/إنجليزي", "إكسسوارات", "55.00", "85.00", 8, 15],
+  ["ACC-003", "سماعة رأس USB", "إكسسوارات", "70.00", "110.00", 25, 10],
+  ["NET-001", "راوتر TP-Link AX1500", "شبكات", "180.00", "245.00", 9, 4],
+  ["NET-002", "كابل شبكة Cat6 (305م)", "شبكات", "310.00", "399.00", 2, 3],
+  ["PRN-001", "طابعة HP LaserJet M111", "طابعات وأحبار", "390.00", "489.00", 6, 2],
+  ["PRN-002", "حبر HP 150A أسود", "طابعات وأحبار", "95.00", "139.00", 0, 10],
+];
+
+/** Demo categories and products; existing products are left untouched. */
+async function seedInventory() {
+  const admin = await db.user.findFirst({ where: { role: { name: "admin" } }, select: { id: true } });
+
+  for (const name of DEMO_CATEGORIES) {
+    await db.category.upsert({ where: { name }, update: {}, create: { name } });
+  }
+
+  let created = 0;
+  for (const [sku, name, categoryName, cost, sell, stock, reorderLevel] of DEMO_PRODUCTS) {
+    if (await db.product.findUnique({ where: { sku }, select: { id: true } })) continue;
+    const category = await db.category.findUniqueOrThrow({ where: { name: categoryName } });
+
+    await db.$transaction(async (tx) => {
+      const product = await tx.product.create({
+        data: {
+          sku,
+          name,
+          categoryId: category.id,
+          costPrice: new Prisma.Decimal(cost),
+          sellPrice: new Prisma.Decimal(sell),
+          stock,
+          reorderLevel,
+        },
+      });
+      if (stock > 0) {
+        await tx.stockMovement.create({
+          data: {
+            productId: product.id,
+            type: "ADJUST",
+            qty: stock,
+            balanceAfter: stock,
+            note: "رصيد افتتاحي",
+            userId: admin?.id,
+          },
+        });
+      }
+    });
+    created += 1;
+  }
+  console.log(`Inventory: ${DEMO_CATEGORIES.length} categories, ${created} new products`);
+}
+
 async function main() {
   await syncRolesAndPermissions();
 
@@ -87,6 +146,8 @@ async function main() {
   await seedUser({ name: "سارة المحاسبة", email: "accountant@erp.local", role: "accountant", password: demoPassword });
   await seedUser({ name: "خالد أمين المخزن", email: "storekeeper@erp.local", role: "storekeeper", password: demoPassword });
   await seedUser({ name: "منى المبيعات", email: "sales@erp.local", role: "sales", password: demoPassword });
+
+  await seedInventory();
 }
 
 main()

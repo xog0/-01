@@ -49,3 +49,10 @@
   - **الصفحة:** `if (!can(user, p)) return <AccessDenied />`.
   - **Server actions / API:** لازم تتحقق تاني — في الـ API استخدم `authorizeApi(p)` من `src/lib/api.ts` (401/403 JSON).
 - كل صفحة جديدة تحت `(app)` محتاجة `loading.tsx` في نفس المجلد (cacheComponents + التنقّل).
+
+## ملاحظات تقنية (Phase 3 — Inventory)
+- **قاعدة ذهبية:** `Product.stock` مايتغيّرش أبداً إلا مع `StockMovement` في نفس الـ transaction. الثابت: `stock == SUM(movements.qty)`. الـ `qty` بإشارة (+ وارد / − صادر).
+- منطق المخزون في `src/lib/inventory/` (schemas, stock rules, queries, mutations). الـ actions في `src/app/(app)/inventory/actions.ts` بتستخدم `userWithPermission()` من `src/lib/auth/guards.ts`.
+- الفلوس `Decimal` في Prisma، والإدخال نص بحد أقصى منزلتين عشريتين. اعرضها بـ `formatMoney()`.
+- Next.js بيسيب الصفحات اللي اتزارت mounted ومخفية: **استخدم `useId()` لأي `id` في فورم** (مش id ثابت)، وإلا الـ labels تشاور على input غلط.
+- React 19 بيفضّي الفورم بعد أي action: رجّع `values` في الـ state واستخدمها `defaultValue`، و `<select>` محتاج `key` عشان ياخد القيمة.

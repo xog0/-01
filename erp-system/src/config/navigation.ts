@@ -21,7 +21,7 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { title: "المخزون", href: "/inventory", icon: Package, permission: "inventory.read", phase: 3, enabled: false },
+  { title: "المخزون", href: "/inventory", icon: Package, permission: "inventory.read", phase: 3, enabled: true },
   { title: "المبيعات", href: "/sales", icon: ShoppingCart, permission: "sales.read", phase: 4, enabled: false },
   { title: "المشتريات", href: "/purchases", icon: Truck, permission: "purchases.read", phase: 5, enabled: false },
   { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: false },

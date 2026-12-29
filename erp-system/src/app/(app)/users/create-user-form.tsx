@@ -18,11 +18,11 @@ export function CreateUserForm({ roles }: { roles: RoleOption[] }) {
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-name">الاسم</Label>
-        <Input id="new-name" name="name" required />
+        <Input id="new-name" name="name" defaultValue={state.values?.name} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-email">البريد الإلكتروني</Label>
-        <Input id="new-email" name="email" type="email" dir="ltr" required />
+        <Input id="new-email" name="email" type="email" dir="ltr" defaultValue={state.values?.email} required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-password">كلمة المرور</Label>
@@ -30,7 +30,8 @@ export function CreateUserForm({ roles }: { roles: RoleOption[] }) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-role">الدور</Label>
-        <NativeSelect id="new-role" name="roleId" required defaultValue="">
+        {/* key: a <select> ignores new defaults after a form reset, so remount it */}
+        <NativeSelect key={state.values?.roleId ?? ""} id="new-role" name="roleId" required defaultValue={state.values?.roleId ?? ""}>
           <option value="" disabled>
             اختر دوراً
           </option>
