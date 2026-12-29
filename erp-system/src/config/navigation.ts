@@ -1,6 +1,5 @@
 import {
   LayoutDashboard,
-  LogIn,
   Package,
   ShoppingCart,
   Truck,
@@ -17,7 +16,6 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { title: "تسجيل الدخول", href: "/login", icon: LogIn, phase: 1, enabled: false },
   { title: "المخزون", href: "/inventory", icon: Package, phase: 3, enabled: false },
   { title: "المبيعات", href: "/sales", icon: ShoppingCart, phase: 4, enabled: false },
   { title: "المشتريات", href: "/purchases", icon: Truck, phase: 5, enabled: false },

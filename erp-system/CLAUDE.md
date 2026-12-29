@@ -31,3 +31,12 @@
 - Prisma 7 + SQLite عن طريق `@prisma/adapter-better-sqlite3`. الـ client بيتولّد في `src/generated/prisma` (مش متتبّع في git). استخدم `db` من `src/lib/db.ts`.
 - shadcn/ui متجهّز يدوياً (`components.json`) لأن `ui.shadcn.com` محجوب في بيئة السحابة. المكوّنات في `src/components/ui`.
 - روابط الـ sidebar في `src/config/navigation.ts` — فعّل الرابط (`enabled: true`) لما مرحلته تتبني.
+
+## ملاحظات تقنية (Phase 1 — Auth)
+- Auth.js v5 (credentials + JWT). الإعداد المشترك في `src/auth.config.ts`، والكامل (مع قاعدة البيانات) في `src/auth.ts`.
+- `src/proxy.ts` حماية أولى سريعة بس. **كل صفحة/action محمية لازم تنادي `requireUser()`** من `src/lib/auth/session.ts` (بتتأكد إن الحساب لسه مفعّل).
+- الصفحات المحمية جوه `src/app/(app)/`؛ صفحة الدخول برّه في `src/app/login/`.
+- مع `cacheComponents`: أي كود بيقرا session/cookies لازم يكون جوه `<Suspense>` (أو صفحة تحت `loading.tsx`).
+- بعد أي `prisma migrate dev` شغّل `npx prisma generate` (Prisma 7 مش بيولّد تلقائياً).
+- `prisma migrate reset` ممنوع من Claude Code — الـ reset يعمله صاحب المشروع بنفسه.
+- الاختبارات: `npm test` (node:test عن طريق tsx)، الملفات `*.test.ts` جنب الكود.

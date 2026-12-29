@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 
-import { AppHeader } from "@/components/layout/app-header";
-import { AppSidebar } from "@/components/layout/app-sidebar";
 import "./globals.css";
 
 const arabicFont = IBM_Plex_Sans_Arabic({
@@ -19,13 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ar" dir="rtl" className={`${arabicFont.variable} h-full antialiased`}>
-      <body className="flex min-h-full font-sans">
-        <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <AppHeader />
-          <main className="flex-1 p-4 md:p-6">{children}</main>
-        </div>
-      </body>
+      <body className="flex min-h-full font-sans">{children}</body>
     </html>
   );
 }

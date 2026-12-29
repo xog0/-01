@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 
 async function isDatabaseConnected() {
@@ -27,11 +28,13 @@ async function DatabaseStatus() {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const user = await requireUser();
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">Hello ERP 👋</h1>
+        <h1 className="text-2xl font-bold">أهلاً، {user.name} 👋</h1>
         <p className="mt-1 text-muted-foreground">
           أساس النظام جاهز. الأقسام في القائمة الجانبية ستُفعَّل مرحلة بعد مرحلة.
         </p>
@@ -40,7 +43,7 @@ export default function HomePage() {
       <Card>
         <CardHeader>
           <CardTitle>حالة النظام</CardTitle>
-          <CardDescription>المرحلة 0: التأسيس</CardDescription>
+          <CardDescription>المرحلة 1: تسجيل الدخول</CardDescription>
         </CardHeader>
         <CardContent className="flex items-center justify-between">
           <span>قاعدة البيانات</span>
