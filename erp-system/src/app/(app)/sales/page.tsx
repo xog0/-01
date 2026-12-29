@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Undo2 } from "lucide-react";
 
 import { AccessDenied } from "@/components/layout/access-denied";
 import { Button } from "@/components/ui/button";
@@ -25,14 +25,22 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">فواتير البيع</h1>
-        {can(user, "sales.create") && (
-          <Button asChild>
-            <Link href="/sales/new">
-              <Plus aria-hidden />
-              فاتورة جديدة
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href="/sales/returns">
+              <Undo2 aria-hidden />
+              المرتجعات
             </Link>
           </Button>
-        )}
+          {can(user, "sales.create") && (
+            <Button asChild>
+              <Link href="/sales/new">
+                <Plus aria-hidden />
+                فاتورة جديدة
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <form className="flex gap-3" role="search">

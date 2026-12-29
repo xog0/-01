@@ -51,9 +51,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="gap-2 py-5 sm:col-span-2 lg:col-span-1">
           <CardContent>
-            <p className="text-sm text-muted-foreground">مبيعات الشهر</p>
+            <p className="text-sm text-muted-foreground">صافي مبيعات الشهر</p>
             <p className="text-3xl font-bold tabular-nums">{formatCurrency(fromCents(thisMonth.totalCents))}</p>
             <Change value={change} previous={formatMoney(fromCents(previousMonth.totalCents))} />
+            {thisMonth.returnsCents > 0 && (
+              <p className="text-xs text-muted-foreground">بعد خصم مرتجعات {formatMoney(fromCents(thisMonth.returnsCents))}</p>
+            )}
           </CardContent>
         </Card>
         <Kpi label="عدد فواتير الشهر" value={formatQty(thisMonth.count)} sub={`الشهر الماضي: ${formatQty(previousMonth.count)}`} />
@@ -95,7 +98,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <Card>
         <CardHeader>
           <CardTitle>أعلى الأصناف مبيعاً</CardTitle>
-          <CardDescription>{monthName(thisMonth.key)} — حسب الكمية</CardDescription>
+          <CardDescription>{monthName(thisMonth.key)} — حسب الكمية بعد المرتجعات</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {data.topProducts.length === 0 ? (

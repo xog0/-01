@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { fromCents, sqlSumToCents } from "@/lib/money";
 import { rankCustomers, suggestedOrderQty, summarizeSales } from "@/lib/reports/aggregate";
 import { businessTimeZone, dayKey, monthKey } from "@/lib/reports/time";
 
@@ -14,30 +15,58 @@ function invoicesSince(days: number | null) {
   });
 }
 
+/** Returns since `days` ago, with the customer of their invoice. */
+async function returnsSince(days: number | null) {
+  const rows = await db.salesReturn.findMany({
+    where: days === null ? undefined : { date: { gte: new Date(Date.now() - (days + 2) * DAY_MS) } },
+    select: { id: true, date: true, total: true, invoice: { select: { customerId: true } } },
+  });
+  return rows.map((r) => ({ id: r.id, date: r.date, total: r.total, customerId: r.invoice.customerId }));
+}
+
 export async function getSalesDashboard() {
   const timeZone = businessTimeZone();
   const now = new Date();
-  const summary = summarizeSales(await invoicesSince(400), now, timeZone);
+  const returns = await returnsSince(400);
+  const summary = summarizeSales(await invoicesSince(400), now, timeZone, returns);
+  const thisMonthReturnIds = returns.filter((r) => monthKey(r.date, timeZone) === summary.thisMonth.key).map((r) => r.id);
 
-  const [topRows, lowStockCount] = await Promise.all([
+  const [topRows, returnedRows, lowStockCount] = await Promise.all([
     db.salesItem.groupBy({
       by: ["productId"],
       where: { invoiceId: { in: summary.thisMonthIds } },
       _sum: { qty: true, lineTotal: true },
-      orderBy: { _sum: { qty: "desc" } },
-      take: 5,
+    }),
+    db.salesReturnItem.groupBy({
+      by: ["productId"],
+      where: { returnId: { in: thisMonthReturnIds } },
+      _sum: { qty: true, lineTotal: true },
     }),
     countLowStock(),
   ]);
+  // Net per product this month: sold minus returned (by the return's date).
+  const returned = new Map(returnedRows.map((r) => [r.productId, r]));
+  const net = topRows
+    .map((r) => {
+      const back = returned.get(r.productId);
+      return {
+        productId: r.productId,
+        qty: (r._sum.qty ?? 0) - (back?._sum.qty ?? 0),
+        revenueCents: sqlSumToCents(r._sum.lineTotal) - sqlSumToCents(back?._sum.lineTotal),
+      };
+    })
+    .filter((r) => r.qty > 0)
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 5);
   const products = await db.product.findMany({
-    where: { id: { in: topRows.map((r) => r.productId) } },
+    where: { id: { in: net.map((r) => r.productId) } },
     select: { id: true, name: true, sku: true },
   });
   const byId = new Map(products.map((p) => [p.id, p]));
-  const topProducts = topRows.map((r) => ({
+  const topProducts = net.map((r) => ({
     product: byId.get(r.productId)!,
-    qty: r._sum.qty ?? 0,
-    revenue: r._sum.lineTotal?.toFixed(2) ?? "0.00",
+    qty: r.qty,
+    revenue: fromCents(r.revenueCents),
   }));
 
   return { ...summary, topProducts, lowStockCount, timeZone };
@@ -96,7 +125,14 @@ export async function getTopCustomers(period: CustomerPeriod) {
         ? invoices.filter((i) => dayKey(i.date, timeZone).slice(0, 4) === dayKey(now, timeZone).slice(0, 4))
         : invoices;
 
-  const ranked = rankCustomers(inPeriod, 10);
+  const returns = await returnsSince(period === "month" ? 32 : period === "year" ? 367 : null);
+  const returnsInPeriod =
+    period === "month"
+      ? returns.filter((r) => monthKey(r.date, timeZone) === monthKey(now, timeZone))
+      : period === "year"
+        ? returns.filter((r) => dayKey(r.date, timeZone).slice(0, 4) === dayKey(now, timeZone).slice(0, 4))
+        : returns;
+  const ranked = rankCustomers(inPeriod, 10, returnsInPeriod);
   const customers = await db.customer.findMany({
     where: { id: { in: ranked.map((r) => r.customerId) } },
     select: { id: true, name: true, phone: true },
@@ -111,7 +147,7 @@ export async function getHomeStats(options: { sales: boolean; inventory: boolean
   const now = new Date();
   const [todaySales, lowStock, openOrders] = await Promise.all([
     options.sales
-      ? invoicesSince(1).then((rows) => summarizeSales(rows, now, timeZone).today)
+      ? Promise.all([invoicesSince(1), returnsSince(1)]).then(([rows, rets]) => summarizeSales(rows, now, timeZone, rets).today)
       : null,
     options.inventory ? countLowStock() : null,
     options.purchases ? db.purchaseOrder.count({ where: { status: "OPEN" } }) : null,

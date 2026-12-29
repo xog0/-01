@@ -60,3 +60,34 @@ export const updateCustomerSchema = customerSchema.extend({ id: z.coerce.number(
 export const invoiceFiltersSchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
 });
+
+export const createReturnSchema = z.object({
+  invoiceId: z.coerce.number().int().positive(),
+  /** The form sends the lines as JSON text: [{ salesItemId, qty }]. */
+  items: z
+    .string()
+    .transform((text, ctx) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "بنود المرتجع غير صالحة" });
+        return z.NEVER;
+      }
+    })
+    .pipe(
+      z
+        .array(
+          z.object({
+            salesItemId: z.coerce.number().int().positive(),
+            qty: z.coerce.number().int({ error: "الكمية يجب أن تكون رقماً صحيحاً" }).min(0).max(100_000),
+          }),
+        )
+        .max(100),
+    ),
+  reason: z.string().trim().min(3, { error: "اكتب سبب الإرجاع" }).max(200, { error: "السبب طويل جداً" }),
+  restock: z.enum(["on"]).optional().transform((v) => v === "on"),
+});
+
+export const returnFiltersSchema = z.object({
+  q: z.string().trim().max(100).optional().catch(undefined),
+});

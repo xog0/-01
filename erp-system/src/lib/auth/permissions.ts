@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   "inventory.adjust": "تعديل أرصدة المخزون",
   "sales.read": "عرض فواتير البيع",
   "sales.create": "إنشاء فواتير البيع",
+  "sales.return": "إنشاء مرتجعات البيع",
   "customers.read": "عرض العملاء",
   "customers.manage": "إدارة العملاء",
   "purchases.read": "عرض أوامر الشراء",

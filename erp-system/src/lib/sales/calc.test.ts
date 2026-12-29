@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { fromCents, toCents } from "@/lib/money";
+import { fromCents, sqlSumToCents, toCents } from "@/lib/money";
 import { calculateInvoice, mergeLines } from "./calc";
 
 test("money converts exactly between text and cents", () => {
@@ -12,6 +12,13 @@ test("money converts exactly between text and cents", () => {
   assert.equal(fromCents(5), "0.05");
   assert.throws(() => toCents("1.234"));
   assert.throws(() => toCents("abc"));
+});
+
+test("database float sums are rounded to the cent", () => {
+  assert.equal(sqlSumToCents(506.21999999999997), 50622);
+  assert.equal(sqlSumToCents("0.30000000000000004"), 30);
+  assert.equal(sqlSumToCents(null), 0);
+  assert.throws(() => sqlSumToCents("abc"));
 });
 
 test("0.1 + 0.2 style sums stay exact", () => {

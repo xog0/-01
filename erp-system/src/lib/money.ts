@@ -13,6 +13,18 @@ export function toCents(value: string | number | { toString(): string }): number
   return sign ? -cents : cents;
 }
 
+/**
+ * For SUM() results from the database only. SQLite keeps these decimals as
+ * floating point, so a sum can come back as 506.21999999999997. Rounds to the
+ * nearest cent. For stored single amounts, keep using the strict toCents().
+ */
+export function sqlSumToCents(value: number | { toString(): string } | null | undefined): number {
+  if (value === null || value === undefined) return 0;
+  const n = Number(value.toString());
+  if (!Number.isFinite(n)) throw new Error(`Invalid money sum: ${value.toString()}`);
+  return Math.round(n * 100);
+}
+
 /** 1250 → "12.50" (for storing as Decimal or showing in inputs). */
 export function fromCents(cents: number): string {
   const sign = cents < 0 ? "-" : "";

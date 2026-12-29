@@ -8,6 +8,7 @@ import { hashPassword } from "../src/lib/auth/password";
 import { PERMISSIONS, ROLES, type RoleName } from "../src/lib/auth/permissions";
 import { createPurchaseOrder, receivePurchaseOrder } from "../src/lib/purchases/posting";
 import { postSalesInvoice } from "../src/lib/sales/posting";
+import { postSalesReturn } from "../src/lib/sales/returns";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
@@ -268,6 +269,42 @@ async function seedHistory() {
   console.log(`History: ${created} invoices over the last 70 days`);
 }
 
+/** Two sample returns (one restocked, one written off), only when none exist. */
+async function seedReturns() {
+  if ((await db.salesReturn.count()) > 0) {
+    console.log("Returns: already present");
+    return;
+  }
+  const admin = await db.user.findFirst({ where: { role: { name: "admin" } }, select: { id: true } });
+  // Oldest invoices with at least 2 units on their first line.
+  const invoices = await db.salesInvoice.findMany({
+    orderBy: { id: "asc" },
+    take: 2,
+    where: { items: { some: { qty: { gte: 2 } } } },
+    include: { items: { where: { qty: { gte: 2 } }, take: 1 } },
+  });
+  const [first, second] = invoices;
+  if (first) {
+    await postSalesReturn(db, {
+      invoiceId: first.id,
+      items: [{ salesItemId: first.items[0].id, qty: 1 }],
+      reason: "العميل غيّر رأيه",
+      restock: true,
+      userId: admin?.id,
+    });
+  }
+  if (second) {
+    await postSalesReturn(db, {
+      invoiceId: second.id,
+      items: [{ salesItemId: second.items[0].id, qty: 1 }],
+      reason: "تالف أثناء الشحن",
+      restock: false,
+      userId: admin?.id,
+    });
+  }
+  console.log(`Returns: ${invoices.length} sample returns`);
+}
+
 async function main() {
   await syncRolesAndPermissions();
 
@@ -287,6 +324,7 @@ async function main() {
   await seedSales();
   await seedPurchases();
   await seedHistory();
+  await seedReturns();
 }
 
 main()

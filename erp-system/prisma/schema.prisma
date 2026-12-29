@@ -24,6 +24,7 @@ model User {
   role                   Role?           @relation(fields: [roleId], references: [id], onDelete: Restrict)
   stockMovements         StockMovement[]
   salesInvoices          SalesInvoice[]
+  salesReturns           SalesReturn[]
   purchaseOrdersCreated  PurchaseOrder[] @relation("PurchaseOrderCreatedBy")
   purchaseOrdersReceived PurchaseOrder[] @relation("PurchaseOrderReceivedBy")
 
@@ -69,21 +70,22 @@ model Category {
 }
 
 model Product {
-  id            Int             @id @default(autoincrement())
-  sku           String          @unique
-  name          String
-  categoryId    Int             @map("category_id")
-  category      Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  costPrice     Decimal         @map("cost_price")
-  sellPrice     Decimal         @map("sell_price")
+  id               Int               @id @default(autoincrement())
+  sku              String            @unique
+  name             String
+  categoryId       Int               @map("category_id")
+  category         Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  costPrice        Decimal           @map("cost_price")
+  sellPrice        Decimal           @map("sell_price")
   /// Current quantity on hand. Changed only together with a StockMovement.
-  stock         Int             @default(0)
-  reorderLevel  Int             @default(0) @map("reorder_level")
-  isActive      Boolean         @default(true) @map("is_active")
-  createdAt     DateTime        @default(now()) @map("created_at")
-  movements     StockMovement[]
-  salesItems    SalesItem[]
-  purchaseItems PurchaseItem[]
+  stock            Int               @default(0)
+  reorderLevel     Int               @default(0) @map("reorder_level")
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  movements        StockMovement[]
+  salesItems       SalesItem[]
+  purchaseItems    PurchaseItem[]
+  salesReturnItems SalesReturnItem[]
 
   @@index([categoryId])
   @@map("products")
@@ -149,6 +151,7 @@ model SalesInvoice {
   total      Decimal
   note       String?
   items      SalesItem[]
+  returns    SalesReturn[]
 
   @@index([customerId])
   @@index([date])
@@ -156,14 +159,15 @@ model SalesInvoice {
 }
 
 model SalesItem {
-  id        Int          @id @default(autoincrement())
-  invoiceId Int          @map("invoice_id")
-  invoice   SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  productId Int          @map("product_id")
-  product   Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
-  qty       Int
-  unitPrice Decimal      @map("unit_price")
-  lineTotal Decimal      @map("line_total")
+  id          Int               @id @default(autoincrement())
+  invoiceId   Int               @map("invoice_id")
+  invoice     SalesInvoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   Int               @map("product_id")
+  product     Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  qty         Int
+  unitPrice   Decimal           @map("unit_price")
+  lineTotal   Decimal           @map("line_total")
+  returnItems SalesReturnItem[]
 
   @@index([invoiceId])
   @@index([productId])
@@ -224,4 +228,47 @@ model PurchaseItem {
   @@index([poId])
   @@index([productId])
   @@map("purchase_items")
+}
+
+/// A return against one sales invoice. Quantities can never exceed what is
+/// still returnable on each invoice line.
+model SalesReturn {
+  id        Int               @id @default(autoincrement())
+  /// Human-readable number, e.g. RET-000001 (derived from id).
+  number    String            @unique
+  invoiceId Int               @map("invoice_id")
+  invoice   SalesInvoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  userId    String?           @map("user_id")
+  user      User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  date      DateTime          @default(now())
+  reason    String
+  /// true: goods went back to sellable stock (IN movements); false: written off.
+  restocked Boolean           @default(true)
+  /// Amount refunded, after the invoice discount share.
+  total     Decimal
+  items     SalesReturnItem[]
+
+  @@index([invoiceId])
+  @@index([date])
+  @@map("sales_returns")
+}
+
+model SalesReturnItem {
+  id          Int         @id @default(autoincrement())
+  returnId    Int         @map("return_id")
+  salesReturn SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  /// The original invoice line being returned.
+  salesItemId Int         @map("sales_item_id")
+  salesItem   SalesItem   @relation(fields: [salesItemId], references: [id], onDelete: Restrict)
+  productId   Int         @map("product_id")
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  qty         Int
+  /// Original unit price from the invoice line.
+  unitPrice   Decimal     @map("unit_price")
+  /// Refunded amount for this line (discount share included).
+  lineTotal   Decimal     @map("line_total")
+
+  @@index([returnId])
+  @@index([salesItemId])
+  @@map("sales_return_items")
 }

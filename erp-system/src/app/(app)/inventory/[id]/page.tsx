@@ -34,6 +34,7 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
   const refLink = (refType: string | null, refId: number | null) => {
     if (!refId) return null;
     if (refType === "sales_invoice" && can(user, "sales.read")) return `/sales/${refId}`;
+    if (refType === "sales_return" && can(user, "sales.read")) return `/sales/returns/${refId}`;
     if (refType === "purchase_order" && can(user, "purchases.read")) return `/purchases/${refId}`;
     return null;
   };

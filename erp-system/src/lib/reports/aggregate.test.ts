@@ -32,6 +32,29 @@ test("summarizeSales: an invoice late on Nov 30 UTC belongs to December in Riyad
   assert.equal(s.previousMonth.totalCents, 0);
 });
 
+test("returns are subtracted on the day they happen (net sales)", () => {
+  const s = summarizeSales(
+    [inv(1, "2026-11-20T10:00:00Z", "300")],
+    now,
+    "UTC",
+    [{ date: new Date("2026-12-29T09:00:00Z"), total: "100", customerId: 1 }],
+  );
+  assert.equal(s.previousMonth.totalCents, 30000, "November keeps its sale");
+  assert.equal(s.thisMonth.totalCents, -10000, "December carries the refund");
+  assert.equal(s.thisMonth.returnsCents, 10000);
+  assert.equal(s.thisMonth.count, 0);
+  assert.equal(s.today.valueCents, -10000);
+});
+
+test("rankCustomers subtracts returns", () => {
+  const ranked = rankCustomers(
+    [inv(1, "2026-12-01T00:00:00Z", "100", 7), inv(2, "2026-12-02T00:00:00Z", "80", 8)],
+    10,
+    [{ date: new Date("2026-12-03T00:00:00Z"), total: "40", customerId: 7 }],
+  );
+  assert.deepEqual(ranked.map((r) => [r.customerId, r.totalCents]), [[8, 8000], [7, 6000]]);
+});
+
 test("rankCustomers orders by total and counts invoices", () => {
   const ranked = rankCustomers([
     inv(1, "2026-12-01T00:00:00Z", "10", 7),
