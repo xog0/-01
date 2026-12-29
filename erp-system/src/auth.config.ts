@@ -14,6 +14,9 @@ export const authConfig = {
       // The login page stays reachable even with a cookie, so a user whose
       // account was deactivated is not bounced between /login and /.
       if (request.nextUrl.pathname === "/login") return true;
+      // API routes answer with 401/403 JSON themselves (see src/lib/api.ts)
+      // instead of being redirected to an HTML login page.
+      if (request.nextUrl.pathname.startsWith("/api/")) return true;
       return Boolean(auth?.user); // false → redirect to /login?callbackUrl=...
     },
     jwt({ token, user }) {

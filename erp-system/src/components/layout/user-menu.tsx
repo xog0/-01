@@ -9,7 +9,10 @@ export async function UserMenu() {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="text-sm">{user.name}</span>
+      <div className="flex flex-col items-end leading-tight">
+        <span className="text-sm">{user.name}</span>
+        <span className="text-xs text-muted-foreground">{user.role?.label ?? "بدون دور"}</span>
+      </div>
       <form action={logoutAction}>
         <Button type="submit" variant="outline" size="sm">
           <LogOut aria-hidden />

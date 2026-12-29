@@ -3,21 +3,27 @@ import {
   Package,
   ShoppingCart,
   Truck,
+  Users,
   type LucideIcon,
 } from "lucide-react";
+
+import type { Permission } from "@/lib/auth/permissions";
 
 export type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
-  /** Phase that will build this section. Items stay disabled until then. */
+  /** Users without this permission do not see the link. */
+  permission: Permission;
+  /** Phase that builds this section. Items stay disabled until then. */
   phase: number;
   enabled: boolean;
 };
 
 export const navItems: NavItem[] = [
-  { title: "المخزون", href: "/inventory", icon: Package, phase: 3, enabled: false },
-  { title: "المبيعات", href: "/sales", icon: ShoppingCart, phase: 4, enabled: false },
-  { title: "المشتريات", href: "/purchases", icon: Truck, phase: 5, enabled: false },
-  { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, phase: 6, enabled: false },
+  { title: "المخزون", href: "/inventory", icon: Package, permission: "inventory.read", phase: 3, enabled: false },
+  { title: "المبيعات", href: "/sales", icon: ShoppingCart, permission: "sales.read", phase: 4, enabled: false },
+  { title: "المشتريات", href: "/purchases", icon: Truck, permission: "purchases.read", phase: 5, enabled: false },
+  { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: false },
+  { title: "المستخدمون", href: "/users", icon: Users, permission: "users.read", phase: 2, enabled: true },
 ];

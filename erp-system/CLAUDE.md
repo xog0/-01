@@ -40,3 +40,12 @@
 - بعد أي `prisma migrate dev` شغّل `npx prisma generate` (Prisma 7 مش بيولّد تلقائياً).
 - `prisma migrate reset` ممنوع من Claude Code — الـ reset يعمله صاحب المشروع بنفسه.
 - الاختبارات: `npm test` (node:test عن طريق tsx)، الملفات `*.test.ts` جنب الكود.
+
+## ملاحظات تقنية (Phase 2 — RBAC)
+- الأدوار والصلاحيات معرّفة في `src/lib/auth/permissions.ts` (مصدر واحد). الـ seed بينسخها لقاعدة البيانات — أي صلاحية جديدة تتضاف هناك وبعدين `npm run db:seed`.
+- `getCurrentUser()` / `requireUser()` بيرجّعوا `role` و `permissions` من قاعدة البيانات في كل request.
+- القاعدة: `can(user, "module.action")` في 3 أماكن:
+  - **UI:** إخفاء الروابط/الأزرار (`navItems[].permission` في `src/config/navigation.ts`).
+  - **الصفحة:** `if (!can(user, p)) return <AccessDenied />`.
+  - **Server actions / API:** لازم تتحقق تاني — في الـ API استخدم `authorizeApi(p)` من `src/lib/api.ts` (401/403 JSON).
+- كل صفحة جديدة تحت `(app)` محتاجة `loading.tsx` في نفس المجلد (cacheComponents + التنقّل).

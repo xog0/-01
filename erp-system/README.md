@@ -2,7 +2,7 @@
 
 نظام إدارة موارد المؤسسة، بيتبني على مراحل حسب `ERP-BUILD-GUIDE.md`.
 
-**المرحلة الحالية:** Phase 1 — تسجيل الدخول ✅
+**المرحلة الحالية:** Phase 2 — الأدوار والصلاحيات ✅
 
 ## التشغيل
 
@@ -12,7 +12,7 @@ npm install                 # بيثبّت الحزم ويولّد Prisma Client
 cp .env.example .env        # ملف الإعدادات
 sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=\"$(openssl rand -base64 32)\"|" .env   # المفتاح السري
 npx prisma migrate dev      # ينشئ قاعدة البيانات ويطبّق الـ migrations
-npm run db:seed             # ينشئ حساب المدير ويطبع كلمة مروره مرة واحدة
+npm run db:seed             # الأدوار + المدير + 3 مستخدمين تجريبيين (كلمات المرور تُطبع مرة واحدة)
 npm run dev                 # http://localhost:3000
 ```
 
@@ -25,7 +25,7 @@ npm run dev                 # http://localhost:3000
 | `npm run lint` | فحص الكود |
 | `npm run typecheck` | فحص أنواع TypeScript |
 | `npm run db:migrate` | إنشاء/تطبيق migration |
-| `npm run db:seed` | إنشاء حساب المدير |
+| `npm run db:seed` | مزامنة الأدوار والصلاحيات وإنشاء المستخدمين التجريبيين |
 | `npm test` | تشغيل الاختبارات |
 | `npm run db:studio` | فتح Prisma Studio لاستعراض البيانات |
 
