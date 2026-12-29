@@ -8,8 +8,7 @@
 
 ```bash
 npm install                 # بيثبّت الحزم ويولّد Prisma Client
-# لو npm 11+ طلب موافقة على install scripts:
-#   npm install-scripts approve better-sqlite3 prisma @prisma/engines esbuild && npm rebuild
+# الموافقة على install scripts (npm 11+) موجودة في package.json تحت allowScripts
 cp .env.example .env        # ملف الإعدادات
 sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=\"$(openssl rand -base64 32)\"|" .env   # المفتاح السري
 npx prisma migrate dev      # ينشئ قاعدة البيانات ويطبّق الـ migrations

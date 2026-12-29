@@ -47,5 +47,11 @@
   "overrides": {
     "mysql2": "^3.27.0",
     "effect": "^3.22.6"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
   }
 }
