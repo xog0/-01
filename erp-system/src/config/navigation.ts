@@ -3,6 +3,7 @@ import {
   Package,
   ShoppingCart,
   Truck,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -22,7 +23,8 @@ export type NavItem = {
 
 export const navItems: NavItem[] = [
   { title: "المخزون", href: "/inventory", icon: Package, permission: "inventory.read", phase: 3, enabled: true },
-  { title: "المبيعات", href: "/sales", icon: ShoppingCart, permission: "sales.read", phase: 4, enabled: false },
+  { title: "المبيعات", href: "/sales", icon: ShoppingCart, permission: "sales.read", phase: 4, enabled: true },
+  { title: "العملاء", href: "/customers", icon: UserRound, permission: "customers.read", phase: 4, enabled: true },
   { title: "المشتريات", href: "/purchases", icon: Truck, permission: "purchases.read", phase: 5, enabled: false },
   { title: "لوحة التحكم", href: "/dashboard", icon: LayoutDashboard, permission: "reports.read", phase: 6, enabled: false },
   { title: "المستخدمون", href: "/users", icon: Users, permission: "users.read", phase: 2, enabled: true },

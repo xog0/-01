@@ -30,6 +30,7 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
 
   const low = product.isActive && isLowStock(product.stock, product.reorderLevel);
   const showCost = can(user, "inventory.update") || can(user, "reports.read");
+  const canSeeSales = can(user, "sales.read");
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -115,7 +116,15 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
                         <bdi dir="ltr">{m.qty > 0 ? `+${m.qty}` : m.qty}</bdi>
                       </td>
                       <td className="py-2">{formatQty(m.balanceAfter)}</td>
-                      <td className="py-2">{m.note ?? "—"}</td>
+                      <td className="py-2">
+                        {m.refType === "sales_invoice" && m.refId && canSeeSales ? (
+                          <Link href={`/sales/${m.refId}`} className="underline-offset-2 hover:underline">
+                            {m.note}
+                          </Link>
+                        ) : (
+                          (m.note ?? "—")
+                        )}
+                      </td>
                       <td className="py-2 text-muted-foreground">{m.user?.name ?? "—"}</td>
                     </tr>
                   ))}

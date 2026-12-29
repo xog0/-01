@@ -56,3 +56,12 @@
 - الفلوس `Decimal` في Prisma، والإدخال نص بحد أقصى منزلتين عشريتين. اعرضها بـ `formatMoney()`.
 - Next.js بيسيب الصفحات اللي اتزارت mounted ومخفية: **استخدم `useId()` لأي `id` في فورم** (مش id ثابت)، وإلا الـ labels تشاور على input غلط.
 - React 19 بيفضّي الفورم بعد أي action: رجّع `values` في الـ state واستخدمها `defaultValue`، و `<select>` محتاج `key` عشان ياخد القيمة.
+
+## ملاحظات تقنية (Phase 4 — Sales)
+- **ترحيل الفاتورة** في `src/lib/sales/posting.ts` (`postSalesInvoice(db, input)`): transaction واحدة فيها: التحقق من الرصيد → إنشاء الفاتورة والبنود → خصم المخزون (بشرط `stock >= qty`) → حركة `OUT` لكل بند بـ `refType: "sales_invoice"`. أي فشل = rollback كامل. أخطاء العمل بترمي `SalesError` (رسالتها آمنة للعرض).
+- الملف ده **مفيهوش `server-only`** وبياخد `db` كـ parameter، عشان الـ seed واختبارات التكامل يستخدموه.
+- **الأسعار دايماً من المنتج في السيرفر**؛ الفورم بيبعت `productId` و `qty` بس.
+- الفلوس في الحسابات = **سنتات (integer)** عن طريق `src/lib/money.ts` (`toCents`/`fromCents`)، والتخزين `Decimal`.
+- رقم الفاتورة `INV-000001` مشتق من الـ id (مفيش تكرار حتى مع حفظ متزامن).
+- اختبار تكامل حقيقي على قاعدة SQLite مؤقتة مبنية من الـ migrations: `src/lib/sales/posting.test.ts` — استخدم نفس النمط لأي منطق transaction جديد.
+- `Customer.balance` موجود بس **مش بيتغيّر** مع الفواتير لحد ما نقرر نظام المدفوعات.

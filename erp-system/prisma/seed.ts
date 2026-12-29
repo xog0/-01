@@ -6,6 +6,7 @@ import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 import { PERMISSIONS, ROLES, type RoleName } from "../src/lib/auth/permissions";
+import { postSalesInvoice } from "../src/lib/sales/posting";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
@@ -132,6 +133,47 @@ async function seedInventory() {
   console.log(`Inventory: ${DEMO_CATEGORIES.length} categories, ${created} new products`);
 }
 
+const DEMO_CUSTOMERS: [string, string | null, string | null][] = [
+  ["شركة النور للتجارة", "+966 11 222 3344", "info@alnoor.example"],
+  ["مؤسسة الأفق", "+966 55 123 4567", null],
+  ["أحمد محمد", "0501234567", null],
+  ["مدرسة المستقبل", "+966 12 333 4455", "it@future-school.example"],
+  ["عميل نقدي", null, null],
+];
+
+/** Demo customers and, only on an empty database, a few sample invoices. */
+async function seedSales() {
+  for (const [name, phone, email] of DEMO_CUSTOMERS) {
+    const exists = await db.customer.findFirst({ where: { name }, select: { id: true } });
+    if (!exists) await db.customer.create({ data: { name, phone, email } });
+  }
+
+  if ((await db.salesInvoice.count()) > 0) {
+    console.log(`Sales: ${DEMO_CUSTOMERS.length} customers, invoices already exist`);
+    return;
+  }
+
+  const sales = await db.user.findUnique({ where: { email: "sales@erp.local" }, select: { id: true } });
+  const customer = (name: string) => db.customer.findFirstOrThrow({ where: { name }, select: { id: true } });
+  const product = (sku: string) => db.product.findUniqueOrThrow({ where: { sku }, select: { id: true } });
+
+  // Uses the same posting logic as the app, so stock and movements stay consistent.
+  const samples: [string, [string, number][], number][] = [
+    ["شركة النور للتجارة", [["LAP-001", 2], ["ACC-001", 5]], 5000],
+    ["مدرسة المستقبل", [["MON-001", 3], ["ACC-003", 4]], 0],
+    ["أحمد محمد", [["ACC-001", 1]], 0],
+  ];
+  for (const [customerName, lines, discountCents] of samples) {
+    await postSalesInvoice(db, {
+      customerId: (await customer(customerName)).id,
+      items: await Promise.all(lines.map(async ([sku, qty]) => ({ productId: (await product(sku)).id, qty }))),
+      discountCents,
+      userId: sales?.id,
+    });
+  }
+  console.log(`Sales: ${DEMO_CUSTOMERS.length} customers, ${samples.length} sample invoices`);
+}
+
 async function main() {
   await syncRolesAndPermissions();
 
@@ -148,6 +190,7 @@ async function main() {
   await seedUser({ name: "منى المبيعات", email: "sales@erp.local", role: "sales", password: demoPassword });
 
   await seedInventory();
+  await seedSales();
 }
 
 main()

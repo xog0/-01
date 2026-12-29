@@ -23,6 +23,7 @@ model User {
   roleId         Int?            @map("role_id")
   role           Role?           @relation(fields: [roleId], references: [id], onDelete: Restrict)
   stockMovements StockMovement[]
+  salesInvoices  SalesInvoice[]
 
   @@index([roleId])
   @@map("users")
@@ -79,6 +80,7 @@ model Product {
   isActive     Boolean         @default(true) @map("is_active")
   createdAt    DateTime        @default(now()) @map("created_at")
   movements    StockMovement[]
+  salesItems   SalesItem[]
 
   @@index([categoryId])
   @@map("products")
@@ -110,4 +112,57 @@ model StockMovement {
 
   @@index([productId, createdAt])
   @@map("stock_movements")
+}
+
+model Customer {
+  id        Int            @id @default(autoincrement())
+  name      String
+  phone     String?
+  email     String?
+  /// Amount the customer owes. Not changed by invoices yet (payments come later).
+  balance   Decimal        @default(0)
+  createdAt DateTime       @default(now()) @map("created_at")
+  invoices  SalesInvoice[]
+
+  @@map("customers")
+}
+
+enum SalesInvoiceStatus {
+  POSTED
+}
+
+model SalesInvoice {
+  id         Int                @id @default(autoincrement())
+  /// Human-readable number, e.g. INV-000001 (derived from id).
+  number     String             @unique
+  customerId Int                @map("customer_id")
+  customer   Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  userId     String?            @map("user_id")
+  user       User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  date       DateTime           @default(now())
+  status     SalesInvoiceStatus @default(POSTED)
+  subtotal   Decimal
+  discount   Decimal            @default(0)
+  total      Decimal
+  note       String?
+  items      SalesItem[]
+
+  @@index([customerId])
+  @@index([date])
+  @@map("sales_invoices")
+}
+
+model SalesItem {
+  id        Int          @id @default(autoincrement())
+  invoiceId Int          @map("invoice_id")
+  invoice   SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId Int          @map("product_id")
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  qty       Int
+  unitPrice Decimal      @map("unit_price")
+  lineTotal Decimal      @map("line_total")
+
+  @@index([invoiceId])
+  @@index([productId])
+  @@map("sales_items")
 }
