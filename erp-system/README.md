@@ -8,7 +8,10 @@
 
 ```bash
 npm install                 # بيثبّت الحزم ويولّد Prisma Client
-cp .env.example .env        # ثم ضع قيمة AUTH_SECRET (npx auth secret)
+# لو npm 11+ طلب موافقة على install scripts:
+#   npm install-scripts approve better-sqlite3 prisma @prisma/engines esbuild && npm rebuild
+cp .env.example .env        # ملف الإعدادات
+sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=\"$(openssl rand -base64 32)\"|" .env   # المفتاح السري
 npx prisma migrate dev      # ينشئ قاعدة البيانات ويطبّق الـ migrations
 npm run db:seed             # ينشئ حساب المدير ويطبع كلمة مروره مرة واحدة
 npm run dev                 # http://localhost:3000
