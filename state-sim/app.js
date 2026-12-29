@@ -20,13 +20,19 @@ import * as Y from './intel.js';
 import * as K from './forge.js';
 import * as V from './government.js';
 import * as J from './agenda.js';
+import * as Rg from './regions.js';
+import * as X from './mega.js';
+import * as Q from './brief.js';
+import * as Z from './slots.js';
 import { LEVELS, NATIONS, PLANS_OF_WAR, FACE, BADGES } from './trials.js';
 
-const KEY = 'state-sim-save';
+/** Browser storage, or a stand-in when the page may not use it. */
+const store = (() => { try { localStorage.getItem('x'); return localStorage; } catch { return { getItem: () => null, setItem() {}, removeItem() {} }; } })();
 const COLORS = [['#0f766e', 'أخضر مزرق'], ['#b4234a', 'قرمزي'], ['#6d3fc0', 'بنفسجي'], ['#1d5fa8', 'أزرق'], ['#c2620c', 'برتقالي']];
-const TABS = { office: 'المكتب', court: 'القصر', ministries: 'الوزارات', staff: 'الفريق والمهام', reports: 'التقارير', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'السياسة', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
+const TABS = { office: 'المكتب', court: 'القصر', ministries: 'الوزارات', staff: 'الفريق والمهام', reports: 'التقارير', talk: 'المراسلات', invest: 'الدخل والاستثمار', politics: 'السياسة', regions: 'الأقاليم', people: 'الشعب', army: 'الجيش والعالم', research: 'الأبحاث' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ENDINGS = {
+  dissolved: ['تفككت البلاد', 'ثلاثة أقاليم رفعت أعلامًا أخرى. بقي لك القصر، والشارع الذي أمامه.'],
   mission: ['المهمة أُنجزت', 'فعلت ما قال الجميع إنه لا يُفعل، وفي الوقت المحدد.'], missed: ['انتهى الوقت', 'لم يتحقق الهدف. لكنك الآن تعرف أين أخطأت.'], weekly: ['انتهى تحدي الأسبوع', 'أكملت الأشهر الأربعة والعشرين. الآن قارن نفسك بالآخرين.'],
   crowned: ['الكرسي لك', 'دخلت القصر من الباب الأمامي، والحشود خلفك.'], beaten: ['لم تصل', 'فاز الحاكم مرة أخرى. اتصل بك ليهنئك على «حملة محترمة»، وكان هذا أقسى ما في الليلة.'], passed: ['سقط الحاكم، وجلس غيرك', 'انهارت الحكومة قبل أن تكون مستعدًا. رأيت الفرصة تمر من أمامك.'], exiled: ['المنفى', 'بعد الاعتقال الثالث خيّروك بين زنزانة وطائرة. الطائرة كانت بلا نافذة.'],
   died: ['رحيل على رأس العمل', 'توقف قلبك قبل أن تنهي آخر ملف. كان الطبيب قد حذرك.'],
@@ -55,11 +61,13 @@ const FACES = {
 const TOOLS = { health: ['campaign', 'حملة صحية'], justice: ['audit', 'حملة نزاهة'], media: ['press', 'مؤتمر صحفي'], finance: ['collect', 'تحصيل المتأخرات'], interior: ['sweep', 'حملة أمنية'], foreign: ['tour', 'جولة دبلوماسية'], social: ['aid', 'مساعدات عاجلة'], housing: ['fix', 'صيانة عاجلة'], state: ['align', 'جلسة تنسيق'], security: ['drill', 'مناورات'], energy: ['grid', 'محطات احتياطية'], industry: ['lines', 'خط إنتاج إضافي'], agriculture: ['harvest', 'دعم الحصاد'], tourism: ['season', 'موسم سياحي'], planning: ['review', 'مراجعة المتعثر'], transport: ['roads', 'فتح الطرق'], telecom: ['wifi', 'إنترنت للمدارس'], environment: ['clean', 'حملة نظافة'], labour: ['fair', 'معرض توظيف'], culture: ['festival', 'مهرجان وطني'], sports: ['cup', 'بطولة وطنية'], awqaf: ['charity', 'يوم التكافل'] };
 
 const app = document.getElementById('app'), say = document.getElementById('say');
-let s = null, tab = 'office', sure = false, timer = 0;
+let s = null, tab = 'office', timer = 0;
+let slot = Z.activeSlot(store), shelf = null, dropping = 0; // the slot in play, the saved games read for the start page, the slot about to be deleted
+let region = 'capital', opened = ''; // the region shown, the great project whose details are open
 // Conversations: who is open, unsent text per contact, who is being waited for, last failure.
 let contact = 'economy', boxes = {}, waitingFor = null, fault = '', era = 0;
 let house = 'gov'; // which part of the politics tab is open
-let desk = 'revenue'; // which half of the investment tab is open
+let desk = 'revenue'; // which part of the investment tab is open
 let dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; // the open report, list filter, unsent message, text being edited
 let board = { state: 'idle', link: null, rows: [], sent: '' }; // the shared weekly board
 let room = 'life', topic = '', words = '', reel = null, story = null, issueNo = 0; // the palace: open room, drafts, epilogue slide, narrated ending, paper shown
@@ -161,17 +169,27 @@ function goal() {
 const blocTag = b => `<span class="dot" style="--c:${BLOCS[b].color}"></span> ${BLOCS[b].name}`;
 const promiseText = p => (p.kind === 'post' ? `وزارة ${POSTS[p.what].name} لوزير من ${BLOCS[p.bloc].of}` : `إقرار ${LAWS.find(l => l.id === p.what).name}`);
 
-/** Political matters that need attention, shown above the desk. */
-function notices() {
-  const out = [];
-  if (s.plot?.known) out.push(`مؤامرة مكشوفة يقودها ${esc(s.ministers[s.plot.leader].name)}: جمع الأصوات بلغ ${num(s.plot.progress, 0, '%')}`);
-  for (const p of s.promises) if (p.due - s.month <= 2) out.push(`وعدك ينتهي ${p.due - s.month <= 1 ? 'هذا الشهر' : 'بعد شهرين'}: ${promiseText(p)}`);
-  const pm = V.premierOf(s);
-  if (pm && pm.loyal < 42 && s.gov.fame > G.approval(s) + 4) out.push(`${esc(pm.name)}، رئيس وزرائك، أشهر منك الآن وولاؤه ضعيف`);
-  for (const b of s.gov.coalition) if ((s.gov.warned[b] ?? 0) > 0) out.push(`${BLOCS[b].name} غير راضين عن حصتهم في الائتلاف`);
-  const mail = G.waiting(s).map(id => who(id).name);
-  if (!out.length && !mail.length) return '';
-  return `<section class="card">${out.map(t => `<p><b class="down">انتبه:</b> ${t}</p>`).join('')}${mail.length ? `<p><b>بريدك:</b> رسائل تنتظر ردك من ${mail.join('، ')}</p>` : ''}<div class="row">${out.length ? btn('tab', 'politics', 'فتح صفحة السياسة') : ''}${mail.length ? btn('tab', 'people', 'قراءة الرسائل') : ''}</div></section>`;
+const PREFS = 'state-sim-prefs';
+const prefs = () => { try { return JSON.parse(store.getItem(PREFS)) ?? {}; } catch { return {}; } };
+const setPref = (k, v) => { try { store.setItem(PREFS, JSON.stringify({ ...prefs(), [k]: v })); } catch { /* storage blocked */ } };
+
+/** Opens the month: what needs the ruler, what is getting dangerous, what got done. */
+function briefCard() {
+  const b = Q.briefing(s), each3 = b.urgent.map((x, i) => btn('jump', x.to, `<b class="nth">${i + 1}</b><span><b>${esc(x.title)}</b><span class="soft">${esc(x.text)}</span></span>`, { cls: 'matter' })).join('');
+  const watch = b.watch.map(x => btn('jump', x.to, `<span class="row sp"><b>${esc(x.title)}</b><b>${num(x.value, 0, '%')}</b></span><i class="rail"><i style="width:${x.value.toFixed(0)}%"></i></i><span class="soft">${esc(x.text)}</span>`, { cls: 'watch' })).join('');
+  const auto = prefs().brief !== false;
+  return `<section class="brief"><div class="row sp"><h2>موجز الصباح</h2><span class="soft">${date(s.month)}</span></div>
+<div class="briefing"><div class="stackd"><h3>يحتاج قرارك</h3>${each3 || '<p>لا شيء عاجل. هذا شهر للبناء، لا للإطفاء.</p>'}${b.more ? `<p class="soft">وأمور أخرى أقل إلحاحًا: ${b.more}.</p>` : ''}</div>
+<div class="stackd">${watch ? `<h3>يقترب من الخطر</h3>${watch}` : ''}<h3>أنجزته حكومتك</h3>${b.done.length ? `<ul>${b.done.slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${b.done.length > 4 ? `<p class="soft">وبرامج أخرى: ${b.done.length - 4}.</p>` : ''}` : '<p class="soft">لم يكتمل برنامج هذا الشهر.</p>'}</div></div>
+<div>${btn('briefauto', auto ? 0 : 1, auto ? 'يُفتح في بداية كل شهر: نعم' : 'يُفتح في بداية كل شهر: لا', { cls: 'seg', attr: `aria-pressed="${auto}"` })}</div></section>`;
+}
+
+/** A short list for a first rule; it ticks itself and goes away when finished or dismissed. */
+function guideCard() {
+  if (s.month - s.since > 3 || s.dynasty.length || s.scenario || prefs().guided) return '';
+  const g = Q.guide(s), left = g.filter(x => !x.done);
+  if (!left.length) return '';
+  return `<section class="card"><div class="row sp"><h2>خطواتك الأولى</h2><span class="soft">${g.length - left.length} من ${g.length}</span></div><div class="steps">${g.map(x => (x.done ? `<p class="step1 ok"><b>✓</b><span>${x.title}</span></p>` : btn('jump', x.to, `<b>○</b><span><b>${x.title}</b><span class="soft">${x.text}</span></span>`, { cls: 'step1' }))).join('')}</div><div>${btn('guided', '', 'أعرف اللعبة، أخفِ الخطوات')}</div></section>`;
 }
 
 /** Half-circle chamber: one dot per seat, filled when the seat backs the president. */
@@ -469,11 +487,11 @@ function reelView() {
 
 function office() {
   const e = G.eventOf(s), m = e && s.ministers[s.event.post];
-  const fill = t => esc(t).replace('{جارة}', W.nationOf(s.event.nation)?.name ?? 'دولة مجاورة').replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name).replace('{كتلة}', BLOCS[s.event.bloc]?.name ?? 'الشركاء');
+  const fill = t => esc(t).replace('{جارة}', W.nationOf(s.event.nation)?.name ?? 'دولة مجاورة').replace('{وزير}', esc(m.name)).replace('{وزارة}', POSTS[s.event.post].name).replace('{كتلة}', BLOCS[s.event.bloc]?.name ?? 'الشركاء').replace('{إقليم}', Rg.regionOf(s.event.region)?.name ?? 'بعيد');
   const file = e
     ? `<section class="file" id="file"><span class="tag">ملف عاجل: ${e.cat}</span><h2>${fill(e.title)}</h2><p>${fill(e.text)}</p>${e.choices.map((c, i) => btn('choose', i, `<b>${c.label}</b><span class="fx">${effects(c)}</span>`, { cls: 'choice' })).join('')}${V.premierOf(s) ? btn('delegate', '', `<b>إحالة الملف إلى رئيس الوزراء</b><span class="soft">${G.cannotDelegate(s) ?? `${esc(V.premierOf(s).name)} يقرر عنك، وتزيد شهرته`}</span>`, { cls: 'choice', off: !!G.cannotDelegate(s), why: G.cannotDelegate(s) }) : ''}</section>`
     : `<section class="file calm" id="file"><h2>لا ملفات عاجلة على مكتبك</h2><p>راجع الميزانية والوزراء، ثم انتقل إلى الشهر التالي.</p></section>`;
-  return `${sceneCard()}${crisisCard()}${warCard(true)}${s.life.secret ? '' : `<section class="card"><p><b>لكل حاكم سر.</b> لم تختر ماضيك بعد.</p><div>${btn('room', 'life', 'اختر ماضيك')}</div></section>`}${notices()}${goals()}<div class="two"><div class="col">${file}${newReports()}
+  return `${briefCard()}${guideCard()}${sceneCard()}${crisisCard()}${warCard(true)}${s.life.secret ? '' : `<section class="card"><p><b>لكل حاكم سر.</b> لم تختر ماضيك بعد.</p><div>${btn('room', 'life', 'اختر ماضيك')}</div></section>`}${goals()}<div class="two"><div class="col">${file}${newReports()}
 <div class="row">${action('speech', 'خطاب إلى الشعب')}${s.feud ? action('reconcile', 'مصالحة الوزيرين المتخاصمين') : ''}${s.mode === 'open' ? action('retire', 'التقاعد وتقييم الإرث') : ''}</div>
 ${digest()}<section class="stackd"><h2>تأييد الشعب</h2>${history()}</section>${levelPicker()}</div>
 <div class="col"><section class="stackd"><h2>حال الدولة</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], { ...d, prev: s.prev?.metrics[k] }))}</section>
@@ -509,7 +527,7 @@ ${ally ? `<p class="card"><b class="down">تحالف ضدك:</b> ${ally.map(k =>
 ${V.premierOf(s) ? `<p class="card"><b>رئيس الوزراء: ${esc(V.premierOf(s).name)}</b> يتابع الوزراء. ${btn('tab', 'politics', 'فتح ملفه')}</p>` : `<p class="card">منصب رئيس الوزراء شاغر. ${btn('tab', 'politics', 'اختيار رئيس للوزراء')}</p>`}<div class="two cabinet"><section class="card"><div class="row sp"><h2>مجلس الوزراء</h2><span class="soft">${Object.keys(POSTS).length} وزارة</span></div><div class="row">${each(SECTORS, (k, n) => { const low = inSector(k).filter(p => s.ministers[p].loyal < 35).length; return btn('sector', k, `${n}${low ? ` <span class="n" title="ولاء منخفض">${low}</span>` : ''}`, { cls: 'seg', attr: `aria-pressed="${sector === k}"` }); })}</div>
 <div class="row sp"><span class="soft">اضغط اسم الوزارة لتفتح ملف وزيرها.</span><div class="row">${btn('allbudget', -1, 'خفض ميزانيات القطاع', { off: inSector(sector).every(k => s.budget[k] <= 0), why: 'كلها عند الصفر' })}${btn('allbudget', 1, 'رفع ميزانيات القطاع', { off: inSector(sector).every(k => s.budget[k] >= 10), why: 'كلها عند الحد الأعلى' })}</div></div>${inSector(sector).map(k => { const p = POSTS[k]; const m = s.ministers[k]; return `<div class="seat">${btn('post', k, `${mini(lookOf(m.name))}<span><b>${p.name}</b><span class="soft">${esc(m.name)} · الولاء <span class="${m.loyal < 35 ? 'down' : ''}">${num(m.loyal)}</span></span><span class="soft">${S.taskOf(s, k) ? 'في مهمة خاصة' : J.jobOf(s, k) ? `يعمل على: ${J.jobOf(s, k).title}` : 'بلا برنامج الآن'}${s.plot?.known && s.plot.leader === k ? ' · <span class="down">يتآمر عليك</span>' : ''}</span></span>`, { attr: `aria-pressed="${post === k}"` })}${stepper('budget', k, s.budget[k], '', `ميزانية ${p.short}`, 0, 10)}</div>`; }).join('')}</section>
 ${ministerFile(honesty)}</div>
-<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${line('السياحة والاتصالات والزراعة', f.output)}${vat ? line(`ضريبة القيمة المضافة (${R.vatRate(s)}%)`, vat) : ''}${f.levies - vat > 0 ? line('الرسوم والإيرادات الأخرى', f.levies - vat) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}<dt>رواتب الوزراء والمسؤولين</dt><dd>${signed(-f.team * 1000)} مليون</dd>${f.lab ? line('تمويل البحوث', -f.lab) : ''}${f.pacts ? line('الاتفاقات التجارية', f.pacts) : ''}${f.tribute ? line('الجزية من الدول المهزومة', f.tribute) : ''}${f.war ? line('كلفة الحرب', f.war) : ''}${f.arsenal ? line('صيانة الرؤوس النووية', -f.arsenal) : ''}${f.forge >= 0.05 ? line('صيانة السلاح', -f.forge) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
+<div class="two"><section class="card"><h2>الميزانية الشهرية بالمليار</h2><dl>${line('الضرائب', f.taxes)}${line(`دخل ${RESOURCES[s.country.resource].name}`, f.resource)}${line('السياحة والاتصالات والزراعة', f.output)}${vat ? line(`ضريبة القيمة المضافة (${R.vatRate(s)}%)`, vat) : ''}${f.levies - vat > 0 ? line('الرسوم والإيرادات الأخرى', f.levies - vat) : ''}${f.firms ? line('الشركات الوطنية', f.firms) : ''}${f.projects ? line('المشاريع والتصدير', f.projects) : ''}${Math.abs(f.research) > 0 ? line('الأبحاث والقوانين', f.research) : ''}${line('الوزارات', -f.ministries)}${f.works ? line('أقساط المشاريع', f.works) : ''}${line('فوائد الدين', -f.interest)}<dt>رواتب الوزراء والمسؤولين</dt><dd>${signed(-f.team * 1000)} مليون</dd>${f.lab ? line('تمويل البحوث', -f.lab) : ''}${f.great ? line('دخل مشاريع القرن', f.great) : ''}${f.local ? line('مخصصات الأقاليم', -f.local) : ''}${f.pacts ? line('الاتفاقات التجارية', f.pacts) : ''}${f.tribute ? line('الجزية من الدول المهزومة', f.tribute) : ''}${f.war ? line('كلفة الحرب', f.war) : ''}${f.arsenal ? line('صيانة الرؤوس النووية', -f.arsenal) : ''}${f.forge >= 0.05 ? line('صيانة السلاح', -f.forge) : ''}${line('مصاريف ثابتة', -f.fixed)}<dt class="total">الصافي</dt><dd class="total ${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)}</dd></dl></section>
 <section class="card"><h2>الضرائب والدين</h2><div class="row sp"><span>نسبة الضريبة</span>${stepper('tax', 'tax', s.tax, '%', 'الضريبة', 5, 45)}</div><p class="soft">فوق 22% يغضب التجار والعمال ويتباطأ الاقتصاد.</p>
 <h3>ضريبة القيمة المضافة</h3><div class="row">${R.VAT.map((rate, n) => btn('vat', n, rate ? `<b>${rate}%</b><span class="soft"> · ${signed(R.levyIncome(s, 'vat', n), 1)}</span>` : 'بلا ضريبة', { cls: 'seg', attr: `aria-pressed="${R.levelOf(s, 'vat') === n}"` })).join('')}</div><p class="soft">الدخل بالمليار شهريًا، ويبدأ فورًا. كلما ارتفعت النسبة زاد الغلاء وضيق العمال والمتقاعدين.</p>${bar(`الدين من حد الإفلاس (${G.debtLimit(s) === 1000 ? 'تريليون' : `${G.debtLimit(s)} مليار`})، %`, s.debt / G.debtLimit(s) * 100, { good: -1 })}<p>الدين الحالي ${num(s.debt)} مليار</p><div class="row">${(G.debtLimit(s) === 1000 ? [10, 50, 100] : [10, 50]).map(n => action('borrow', `اقتراض ${n}`, String(n))).join('')}</div><div class="row">${[10, 50].map(n => action('repay', `سداد ${n}`, String(n))).join('')}</div>${G.debtLimit(s) === 1000 ? '' : '<p class="soft">بحث كبير في الطاقة، مثل المصافي الحديثة، يرفع الحد إلى تريليون.</p>'}</section></div>`;
 }
@@ -713,7 +731,45 @@ function revenuePage() {
 
 function invest() {
   const half = (k, n) => btn('desk', k, n, { cls: 'seg', attr: `aria-pressed="${desk === k}"` });
-  return `<div class="row">${half('revenue', 'إيرادات الدولة')}${half('projects', `المشاريع والعقود${badge('invest') ? ` <span class="badge">${badge('invest')}</span>` : ''}`)}</div>${desk === 'revenue' ? revenuePage() : projectsPage()}`;
+  return `<div class="row">${half('revenue', 'إيرادات الدولة')}${half('projects', `المشاريع والعقود${badge('invest') - greatBadge() ? ` <span class="badge">${badge('invest') - greatBadge()}</span>` : ''}`)}${half('great', `مشاريع القرن${greatBadge() ? ` <span class="badge">${greatBadge()}</span>` : ''}`)}</div>${{ revenue: revenuePage, projects: projectsPage, great: greatPage }[desk]()}`;
+}
+
+const greatBadge = () => Object.values(s.mega.works).filter(w => w.trouble || (w.ready && w.opened === null)).length;
+
+/** Projects of the century: under way first, then the standing ones, then those only imagined. */
+function greatPage() {
+  const all = Object.entries(s.mega.works), live = all.filter(([, w]) => w.opened === null), up = all.filter(([, w]) => w.opened !== null), spend = X.megaSpend(s);
+  const what = p => effects({ fx: p.mods });
+  const site = ([id, w]) => {
+    const p = X.PROJECTS[id], at = X.phaseOf(id, w), t = X.troubleOf(w);
+    const state = w.ready ? '' : t ? `<div class="stackd site"><span class="tag">العمل متوقف</span><h3>${t.title}</h3><p class="says">${t.text}</p>${t.choices.map((c, i) => { const why = X.cannotAnswer(s, id, i), cost = Math.round((c.cost ?? 0) * p.cost); return btn('siteanswer', `${id}|${i}`, `<b>${c.label}</b><span class="fx">${cost ? `<span class="${cost > 0 ? 'down' : 'up'}">${cost > 0 ? `${num(cost)} مليار` : `توفير ${num(-cost)} مليار`}</span>` : ''}${c.delay ? `<span class="down">التأخير: ${I.span(c.delay)}</span>` : ''}${c.q ? `<span class="${c.q > 0 ? 'up' : 'down'}">الجودة ${signed(c.q)}</span>` : ''}${effects({ fx: c.fx ?? {} })}</span>`, { cls: 'choice', off: !!why, why }); }).join('')}</div>` : w.broke ? '<p class="down">لا مال في الخزينة، فتوقف العمل.</p>' : w.paused ? '<p class="soft">متوقف بأمرك.</p>' : w.delay ? `<p class="soft">تأخير متبقٍ: ${I.span(w.delay)}.</p>` : `<p class="soft">يكلف الآن ${num(X.monthly(id, w))} مليار في الشهر.</p>`;
+    const cut = w.ready ? `<div class="stackd site"><h3>اكتمل. باسم من تفتتحه؟</h3><div class="three">${X.NAMES.map((x, i) => btn('ribbon', `${id}|${i}`, `<b>${x.label}</b><span class="fx">${effects({ fx: x.fx })}</span>`, { cls: 'choice' })).join('')}</div></div>` : '';
+    return `<section class="file great"><div class="row sp"><div><span class="tag">إقليم ${Rg.regionOf(p.region).name}</span><h2>${p.name}</h2></div><b class="huge">${num(X.progress(id, w), 0, '%')}</b></div><div class="phases">${p.phases.map((n, i) => `<span class="${w.ready || i < at ? 'past' : i === at ? 'now' : ''}">${n}</span>`).join('')}</div>${bar('جودة البناء', w.quality)}<p class="soft">أُنفق حتى الآن ${num(w.paid)} مليار.</p>${state}${cut}
+${w.ready || t ? '' : `<div class="row">${each(X.PACES, (k, x) => btn('pace', `${id}|${k}`, `${x.name}<span class="soft"> · ${x.note}</span>`, { cls: 'seg', attr: `aria-pressed="${w.pace === k}"` }))}</div><div class="row">${btn('sitepause', id, w.paused ? 'استئناف العمل' : 'إيقاف مؤقت')}${btn('sitedrop', id, opened === id ? 'تأكيد: إلغاء المشروع وخسارة ما أُنفق' : 'إلغاء المشروع')}</div>`}</section>`;
+  };
+  return `<section class="stackd"><h2>مشاريع القرن</h2><p class="soft">سنوات من العمل، ومشكلات في الطريق، ثم أثر يبقى في أفق العاصمة وفي خاتمة حكمك. مشروعان في وقت واحد كحد أقصى.${spend ? ` تنفق عليها الآن ${num(spend)} مليار في الشهر.` : ''}</p></section>
+${live.map(site).join('')}
+${up.length ? `<section class="stackd"><h2>قائمة وتعمل</h2><div class="laws">${up.map(([id, w]) => { const p = X.PROJECTS[id]; return `<section class="card"><h3>${p.name}</h3><p>${X.NAMES[w.dedicated].label} · ${date(w.opened)}</p><p><b class="up">${signed(p.income * Math.min(1.35, Math.max(0.4, w.quality / 70)), 1)}</b> مليار شهريًا</p><p class="fx">${what(p)}</p><p class="${w.quality < 40 ? 'down' : 'soft'}">الجودة ${num(w.quality)}${w.quality < 40 ? '. قد تظهر شقوق.' : ''}</p></section>`; }).join('')}</div></section>` : ''}
+<section class="stackd"><h2>ما لم يُبنَ بعد</h2><div class="letters">${Object.entries(X.PROJECTS).filter(([id]) => !s.mega.works[id]).map(([id, p]) => { const why = X.cannotLaunch(s, id); return `<section class="card"><h3>${p.name}</h3><p>${p.note}.</p><p class="soft">${num(p.cost)} مليار على ${I.span(p.months)} · إقليم ${Rg.regionOf(p.region).name} · دخل نحو ${num(p.income)} شهريًا</p><p class="fx">${what(p)}</p><div>${btn('groundbreak', id, 'وضع حجر الأساس', { cls: why ? '' : 'go', off: !!why, why })}</div>${why ? `<p class="soft">${why}.</p>` : ''}</section>`; }).join('')}</div></section>`;
+}
+
+// ---------- Regions ----------
+
+const moodColor = x => (x.lost ? '#7d858a' : x.unrest >= 50 ? '#9c2436' : x.mood < 32 ? '#c4553a' : x.mood < 46 ? '#d9983f' : x.mood < 62 ? '#5f9e94' : '#0f766e');
+const moodWord = x => (x.lost ? 'منفصل' : x.unrest >= 50 ? 'احتجاجات' : x.mood < 32 ? 'غاضب' : x.mood < 46 ? 'متذمر' : x.mood < 62 ? 'هادئ' : 'راضٍ');
+function regionMap() {
+  return `<svg class="map" viewBox="20 12 560 372" role="group" aria-label="خريطة الأقاليم">${Rg.REGIONS.map(x => { const y = s.regions[x.id], on = x.id === region; return `<g data-a="region" data-v="${x.id}" role="button" tabindex="0" aria-label="إقليم ${x.name}: ${moodWord(y)}، الرضا ${Math.round(y.mood)}" aria-pressed="${on}"><path d="${x.path}" fill="${moodColor(y)}"/><text x="${x.at[0]}" y="${x.at[1]}">${x.name}</text><text class="v" x="${x.at[0]}" y="${x.at[1] + 24}">${y.lost ? '—' : Math.round(y.mood)}</text>${y.demand && !y.lost ? `<circle cx="${x.at[0] + 44}" cy="${x.at[1] - 24}" r="9"/>` : ''}</g>`; }).join('')}<path class="ring" d="${Rg.regionOf(region).path}"/></svg>`;
+}
+function regionsPage() {
+  const r = Rg.regionOf(region), x = s.regions[region], heading = Rg.aim(s, region), d = x.demand && Rg.demandText(x.demand), gov = Rg.cannotGovern(s, region), back = Rg.cannotReunite(s, region), host = Object.entries(s.mega.works).filter(([, w]) => w.region === region).map(([id]) => X.PROJECTS[id].name);
+  const body = x.lost ? `<p>انفصل هذا الإقليم. لا يدفع ضرائب ولا ينتظر منك شيئًا.</p><div>${btn('reunite', region, 'التفاوض على العودة · 60 مليار و2 نفوذ', { off: !!back, why: back })}</div>${back ? `<p class="soft">${back}.</p>` : ''}` : `
+${bar('رضا الناس', x.mood)}${x.unrest > 0 ? bar('الاضطراب', x.unrest, { good: -1 }) : ''}<p class="soft">${heading > x.mood + 3 ? 'الرضا في صعود' : heading < x.mood - 3 ? 'الرضا في هبوط' : 'الرضا مستقر'}. أكثر ما يهمهم: ${r.cares.map(k => METRICS[k].name).join(' و')}. ينافسهم إقليم ${Rg.regionOf(r.rival).name}.${host.length ? ` عندهم: ${host.join('، ')}.` : ''}</p>
+${d ? `<div class="stackd ask"><h3>يطلبون: ${d.title}</h3><p class="soft">المهلة: ${date(x.demand.due)}</p><div class="row">${btn('demandyes', region, `الموافقة · ${d.cost} مليار`, { cls: 'go', off: s.treasury < d.cost, why: `يحتاج ${d.cost} مليار` })}${btn('demandno', region, 'الرفض')}</div></div>` : ''}
+<h3>نصيبهم من المال</h3><div class="row">${Rg.FUNDS.map((f, i) => btn('fundregion', `${region}|${i}`, `${f.name}<span class="soft"> · ${f.cost ? `${signed(-f.cost)} مليار` : 'بلا زيادة'}</span>`, { cls: 'seg', attr: `aria-pressed="${x.fund === i}"` })).join('')}</div>
+<h3>خطوة هذا الشهر</h3><div class="stackd">${each(Rg.STEPS, (k, t) => { const why = Rg.cannotAct(s, region, k); return btn('regionstep', `${region}|${k}`, `<b>${t.name} · ${t.treasury ? `${t.treasury} مليار` : `${t.influence} نفوذ`}</b><span class="soft">${why ?? t.note}</span>`, { cls: 'act', off: !!why, why }); })}</div>
+<h3>المحافظ</h3><div class="row">${mini(lookOf(x.governor.name))}<div><b>${esc(x.governor.name)}</b><p class="soft">كفاءة ${num(x.governor.skill)} · ${blocTag(x.governor.bloc)}</p></div></div><div class="row">${btn('newgovernor', region, 'تعيين محافظ أفضل · 1 نفوذ', { off: !!gov, why: gov })}${btn('autonomy', region, x.autonomy ? 'إلغاء الحكم الذاتي' : 'منح حكم ذاتي · يدفعون 80% من الضرائب')}</div>`;
+  return `<section class="stackd"><h2>${Rg.lostCount(s) ? `البلاد بعد انفصال ${Rg.lostCount(s) === 1 ? 'إقليم' : 'إقليمين'}` : 'بلد واحد، وستة أمزجة'}</h2><p class="soft">اضغط إقليمًا لتفتح ملفه. الرقم هو رضا أهله. ما تنفقه على إقليم يراه منافسه. انفصال ثلاثة أقاليم ينهي حكمك.</p></section>
+<div class="two mapped"><section class="stackd">${regionMap()}<p class="soft">الأقاليم تدفع الآن ${num(Rg.taxFactor(s) * 100, 0, '%')} من ضرائبها المعتادة.</p></section><section class="card" id="region"><div class="row sp"><h2>إقليم ${r.name}</h2><b class="${x.lost || x.mood < 46 ? 'down' : 'up'}">${moodWord(x)}</b></div><p>${r.note}.</p>${body}</section></div>`;
 }
 
 function projectsPage() {
@@ -855,7 +911,7 @@ ${s.dynasty.length ? `<section class="stackd"><h2>من حكموا قبلك</h2><
 function shadowView() {
   const o = s.shadow, v = O.share(s), d = o.decision, act = (a, val, label, key, money, extra = '') => { const why = O.cannotAct(s, key, money); return btn(a, val, `<b>${label}</b><span class="soft">${money > 0 ? `${money} مليون` : money < 0 ? `+${-money} مليون` : 'بلا مال'}${extra}</span>`, { cls: 'act', off: !!why, why }); };
   const kpi = (n, x, warn) => `<div class="${warn ? 'warn' : ''}"><b>${x}</b><span>${n}</span></div>`;
-  return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(o.name)}</h1><p>زعيم المعارضة في ${esc(s.country.name)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذه الحملة' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
+  return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(o.name)}</h1><p>زعيم المعارضة في ${esc(s.country.name)} · ${date(s.month)}</p></div>${btn('restart', '', 'الألعاب المحفوظة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
 <div class="wrap kpis">${kpi('تأييدك في الشارع', num(s.rival.support, 0, '%'))}${kpi('تأييد الحاكم', num(G.approval(s), 0, '%'))}${kpi('مصداقيتك', num(o.credit), o.credit < 35)}${kpi('مال الحملة، مليون', num(o.money), o.money < 6)}${kpi('خطر الاعتقال', num(o.heat, 0, '%'), o.heat > 60)}</div></header>
 <div class="wrap page"><section class="file"><span class="tag">الانتخابات بعد ${I.span(O.monthsLeft(s))}</span><div class="row sp"><h2>لو صوّت الناس اليوم</h2><b class="huge">${num(v, 0, '%')}</b></div><div class="meter"><i style="width:${v.toFixed(0)}%"></i></div><p>${o.jail ? 'أنت في زنزانة. الشارع يهتف باسمك، ولا تملك إلا الانتظار.' : v >= 50 ? 'أنت في المقدمة. حافظ على مصداقيتك ولا تعطهم سببًا.' : 'تحتاج أكثر من 50%. ابحث عما يؤلم الناس، وتكلم عنه.'}</p></section>
 ${d ? `<section class="alarm"><span class="tag">قرار الحكومة هذا الشهر</span><h2>${esc(d.title)}</h2><p>اختار الحاكم: <b>${esc(d.label)}</b>. ما موقفك؟ مهاجمة قرار جيد تكلفك مصداقيتك.</p><div class="three">${each(O.REPLIES, (k, n) => { const why = O.cannotAct(s, 'respond', k === 'offer' ? 4 : 0); return btn('respond', k, `<b>${n}</b><span class="soft">${k === 'offer' ? '4 مليون' : 'بلا مال'}</span>`, { cls: 'choice', off: !!why, why }); })}</div></section>` : ''}
@@ -875,9 +931,9 @@ function ending() {
 ${s.mode === 'weekly' ? sendCard() : ''}${s.shadow ? '' : heirView()}<div class="two"><section class="stackd"><h2>${s.shadow ? 'تأييد الحاكم خلال حملتك' : 'تأييد الشعب خلال حكمك'}</h2>${history()}</section><section class="stackd"><h2>ماذا بقي بعدك</h2>${each(METRICS, (k, d) => bar(d.name, s.metrics[k], d))}</section></div>${s.shadow ? '' : `${badges()}<section class="stackd"><h2>من عاشوا في عهدك</h2>${lives()}</section>`}`;
 }
 
-const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, war: !!s.war, crisis: !!s.crisis, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs });
+const cityOf = () => scene({ mood: G.approval(s), ...s.metrics, war: !!s.war, crisis: !!s.crisis, building: s.invest.works.some(w => !w.done), port: s.invest.works.some(w => w.done && w.project === 'port'), color: s.country.color, techs: s.techs, mega: Object.entries(s.mega.works).filter(([, w]) => w.opened !== null).map(([k]) => k), rising: Object.entries(s.mega.works).filter(([, w]) => w.opened === null).map(([k]) => k) });
 
-const badge = k => (k === 'office' ? +!!s.crisis + !!s.event + !!s.life.scene : k === 'reports' ? openReports().length : k === 'army' ? +!!s.war + s.intel.spies.length + s.forge.offers.length : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
+const badge = k => (k === 'office' ? +!!s.crisis + !!s.event + !!s.life.scene : k === 'reports' ? openReports().length : k === 'army' ? +!!s.war + s.intel.spies.length + s.forge.offers.length : k === 'regions' ? Rg.REGIONS.filter(x => !s.regions[x.id].lost && (s.regions[x.id].demand || s.regions[x.id].unrest >= 50)).length : k === 'people' ? G.waiting(s).length : k === 'talk' ? s.demands.length : k === 'staff' ? s.results.filter(r => r.month === s.month).length : k === 'invest' ? greatBadge() + new Set(s.invest.bids.map(b => b.project)).size + s.invest.offers.length : 0);
 
 function gameView() {
   if (s.shadow && !s.over) return shadowView();
@@ -885,10 +941,10 @@ function gameView() {
   if (G.cannotTalk(s, contact) === 'جهة غير معروفة') contact = 'economy'; // the offer they spoke for is gone
   const f = G.forecast(s), a = G.approval(s), r = G.coupRisk(s);
   const kpi = (n, v, warn) => `<div class="${warn ? 'warn' : ''}"><b>${v}</b><span>${n}</span></div>`;
-  return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', sure ? 'تأكيد: حذف هذا الحكم' : 'لعبة جديدة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
+  return `<header class="view">${cityOf()}<div class="title wrap"><div><h1>${esc(s.country.name)}</h1><p>${esc(s.country.leader)} · ${date(s.month)}</p></div>${btn('restart', '', 'الألعاب المحفوظة', { attr: 'style="color:#fff;border-color:#ffffff55"' })}</div>
 <div class="wrap kpis">${kpi('تأييد الشعب', num(a, 0, '%'), a < 40)}${kpi('الخزينة، مليار', num(s.treasury), s.treasury < 10)}${kpi('الدين، مليار', num(s.debt), s.debt > G.debtLimit(s) * 0.65)}${kpi('النفوذ من 10', num(s.influence, 1), s.influence < 2)}${kpi('خطر الانقلاب', num(r), r > 55)}</div></header>
 ${s.over ? '' : `<nav><div class="wrap" role="tablist">${each(TABS, (k, n) => btn('tab', k, badge(k) ? `${n} <span class="badge">${badge(k)}</span>` : n, { attr: `role="tab" aria-selected="${k === tab}"` }))}</div></nav>`}
-<div class="wrap page">${s.over ? ending() : { office, court: courtPage, ministries, staff, reports: reportsPage, talk, invest, politics, people, army, research: researchPage }[tab]()}</div>
+<div class="wrap page">${s.over ? ending() : { office, court: courtPage, ministries, staff, reports: reportsPage, talk, invest, politics, regions: regionsPage, people, army, research: researchPage }[tab]()}</div>
 ${s.over ? '' : `<div class="foot"><div class="wrap"><p class="soft">${goal()}<br>صافي هذا الشهر <span class="${f.net <= -0.05 ? 'down' : 'up'}">${signed(f.net, 1)} مليار</span></p>${btn('next', '', s.event ? 'احسم الملف أولًا' : 'الشهر التالي', { cls: 'go' })}</div></div>`}`;
 }
 
@@ -903,11 +959,18 @@ function weeklySetup(pick) {
 }
 const shadowSetup = pick => `<fieldset><legend>في أي دولة تعارض؟</legend><div class="three">${PRESETS.map(x => pick('preset', x.id, `<b><span class="dot" style="--c:${x.color}"></span> ${x.name}</b><span class="soft">${x.note}</span>`)).join('')}</div></fieldset><fieldset><legend>مستوى الصعوبة</legend><div class="four">${each(LEVELS, (k, l) => pick('level', k, `<b>${l.name}</b>`))}</div></fieldset>${whoFields(pick)}`;
 
+/** Saved games on the start page. */
+function shelfCard() {
+  const games = shelfOf(); if (!games.some(Boolean)) return '';
+  return `<section class="stackd"><h2>ألعابك المحفوظة</h2><div class="three">${games.map((g, i) => { const n = i + 1; if (!g) return `<section class="card empty"><h3>خانة ${n}</h3><p class="soft">فارغة. اللعبة القادمة تُحفظ في أول خانة فارغة.</p></section>`; return `<section class="card"><div><h3><span class="dot" style="--c:${g.country.color}"></span> ${esc(g.shadow ? g.shadow.name : g.country.leader)}</h3><p class="soft">${esc(g.country.name)} · ${MODES[g.mode].name}</p></div><p>${g.over ? `<b>${g.over.win ? 'انتهت بانتصار' : 'انتهت'}</b>` : `${date(g.month)} · التأييد ${num(G.approval(g), 0, '%')}`}</p><div class="row">${btn('open', n, g.over ? 'فتح الخاتمة' : 'متابعة', { cls: 'go' })}${btn('dropslot', n, dropping === n ? 'تأكيد الحذف نهائيًا' : 'حذف')}</div></section>`; }).join('')}</div></section>`;
+}
+
 function setupView() {
   const pick = (f, k, body) => btn('pick', `${f}|${k}`, body, { cls: 'pick', attr: `aria-pressed="${draft[f] === k}"` });
   const p = PRESETS.find(x => x.id === draft.preset);
   return `<header class="poster">${scene({ mood: 75, economy: 70, services: 70, color: p?.color ?? draft.color })}</header>
 <div class="wrap setup"><div><h1>كرسي الحكم</h1><p>قُد دولة خيالية شهرًا بعد شهر: وزراء يتصارعون، وجيش يراقبك، وناس ينتظرون قراراتك.</p></div>
+${shelfCard()}
 <fieldset><legend>كيف تريد أن تلعب؟</legend><div class="three">${each(MODES, (k, g) => pick('mode', k, `<b>${g.name}</b><span class="soft">${g.note}</span>`))}</div>${draft.mode === 'vision' ? `<div class="three">${each(VISIONS, (k, g) => pick('vision', k, `<b>${g.name}</b><span class="soft">${g.goal}</span>`))}</div>` : ''}</fieldset>
 ${draft.mode === 'scenario' ? scenarioSetup(pick) : draft.mode === 'weekly' ? weeklySetup(pick) : draft.mode === 'shadow' ? shadowSetup(pick) : `<fieldset><legend>اختر دولتك</legend><div class="four">${pick('preset', 'custom', '<b>دولة من تصميمك</b><span class="soft">أنت تحدد الاسم والعلم ونظام الحكم والمورد.</span>')}${PRESETS.map(x => pick('preset', x.id, `<b><span class="dot" style="--c:${x.color}"></span> ${x.name}</b><span>صعوبة ${x.level}</span><span class="soft">${x.note}</span>`)).join('')}</div></fieldset>
 ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))"><label>اسم الدولة<input id="name" maxlength="30" placeholder="دولتي" value="${esc(draft.name)}"></label><label>اسم الحاكم ولقبه<input id="leader" maxlength="30" placeholder="الرئيس" value="${esc(draft.leader)}"></label></div>
@@ -920,7 +983,7 @@ ${p ? '' : `<fieldset><legend>صمم الدولة</legend><div class="two" style
 <fieldset><legend>مستوى الصعوبة</legend><div class="four">${each(LEVELS, (k, l) => pick('level', k, `<b>${l.name}</b><span class="soft">${l.note}</span>`))}</div></fieldset>
 <fieldset><legend>خزينة البداية</legend><div class="three">${pick('purse', 'vast', '<b>خزينة هائلة</b><span class="soft">100,000 مليار. افعل ما تشاء.</span>')}${pick('purse', 'grant', '<b>رصد افتتاحي</b><span class="soft">1000 مليار لأي دولة تختارها.</span>')}${pick('purse', 'own', `<b>خزينة الدولة كما هي</b><span class="soft">${p ? p.start.treasury : 50} مليار. تحدٍّ أصعب.</span>`)}</div></fieldset>
 `}
-<div>${btn('start', '', draft.mode === 'shadow' ? 'ابدأ الحملة' : draft.mode === 'weekly' ? 'ابدأ التحدي' : 'تولي الحكم', { cls: 'go', attr: 'style="font-size:20px;padding:12px 40px"' })}</div></div>`;
+<div>${Z.freeSlot(shelfOf()) ? '' : '<p class="down">الخانات الثلاث فيها ألعاب جارية. احذف واحدة من أعلى الصفحة لتبدأ لعبة جديدة.</p>'}${btn('start', '', draft.mode === 'shadow' ? 'ابدأ الحملة' : draft.mode === 'weekly' ? 'ابدأ التحدي' : 'تولي الحكم', { cls: 'go', off: !Z.freeSlot(shelfOf()), why: 'احذف لعبة محفوظة أولًا', attr: 'style="font-size:20px;padding:12px 40px"' })}</div></div>`;
 }
 
 function render() {
@@ -936,11 +999,12 @@ function render() {
   const log = document.getElementById('thread'); if (log) log.scrollTop = log.scrollHeight;
 }
 
-function save() { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* storage blocked: play on without saving */ } }
-function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+function save() { if (s) Z.saveSlot(store, slot, s); }
+/** The three saved games, read once each time the start page opens. */
+const shelfOf = () => (shelf ??= Z.SLOTS.map(n => G.loadSave(Z.loadSlot(store, n))));
 function toast(t) { say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 2600); }
 
-function reset() { house = 'gov'; nuke = { make: 1, send: 1, at: '', sure: false }; spyAt = 'castor'; sector = 'state'; post = 'finance'; front = 'army'; gun = { type: 'armour', make: 1, use: 1 }; tab = 'office'; contact = 'economy'; agent = 'economy'; room = 'life'; topic = ''; words = ''; reel = null; story = null; issueNo = 0; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
+function reset() { shelf = null; dropping = 0; region = 'capital'; opened = ''; house = 'gov'; nuke = { make: 1, send: 1, at: '', sure: false }; spyAt = 'castor'; sector = 'state'; post = 'finance'; front = 'army'; gun = { type: 'armour', make: 1, use: 1 }; tab = 'office'; contact = 'economy'; agent = 'economy'; room = 'life'; topic = ''; words = ''; reel = null; story = null; issueNo = 0; menu = null; dossier = { id: null, filter: 'open', box: '', edit: null, author: 'economy' }; boxes = {}; waitingFor = null; fault = ''; era += 1; }
 
 // What each choice list changes.
 const PICKED = {
@@ -1097,8 +1161,30 @@ const go = {
   haggle: v => { const n = s.invest.offers.length, was = s.invest.offers.find(o => o.id === +v)?.monthly; s = I.haggle(s, v); toast(s.invest.offers.length < n ? s.news[0].text : s.invest.offers.find(o => o.id === +v).monthly > was ? 'وافق المشتري على سعر أعلى' : 'رفض المشتري رفع السعر، والعرض قائم'); },
   revoke: v => { s = G.revoke(s, +v); toast('أُلغي الأمر'); },
   pick: v => { const [k, x] = v.split('|'); draft[k] = x; if (k === 'mode' && x === 'shadow' && draft.preset === 'custom') draft.preset = 'riwa'; if (k === 'mode' && x === 'weekly') openBoard(); },
-  start: () => { const seed = crypto.getRandomValues(new Int32Array(1))[0], { leader, look, mode } = draft; s = mode === 'scenario' ? G.newScenario(draft.scenario, { seed, leader, look }) : mode === 'weekly' ? G.newWeekly(thisWeek(), { leader, look }) : mode === 'shadow' ? O.newShadow({ name: leader, level: draft.level, preset: draft.preset === 'custom' ? 'riwa' : draft.preset, seed }) : G.newGame({ ...draft, seed }); reset(); scrollTo(0, 0); },
-  restart: () => { if (!sure) { sure = true; return 'keep'; } s = null; reset(); scrollTo(0, 0); },
+  start: () => { const free = Z.freeSlot(shelfOf()); if (!free) return; slot = free; Z.setActive(store, slot); const seed = crypto.getRandomValues(new Int32Array(1))[0], { leader, look, mode } = draft; s = mode === 'scenario' ? G.newScenario(draft.scenario, { seed, leader, look }) : mode === 'weekly' ? G.newWeekly(thisWeek(), { leader, look }) : mode === 'shadow' ? O.newShadow({ name: leader, level: draft.level, preset: draft.preset === 'custom' ? 'riwa' : draft.preset, seed }) : G.newGame({ ...draft, seed }); reset(); scrollTo(0, 0); },
+  restart: () => { s = null; reset(); scrollTo(0, 0); },
+  open: v => { const g = shelfOf()[+v - 1]; if (!g) return; slot = +v; Z.setActive(store, slot); reset(); s = g; scrollTo(0, 0); },
+  dropslot: v => { if (dropping !== +v) { dropping = +v; return 'keep'; } Z.clearSlot(store, +v); shelf = null; dropping = 0; toast('حُذفت اللعبة'); },
+  jump: v => {
+    const [page, part] = v.split(':'), into = { politics: x => { house = x; }, army: x => { front = x; }, invest: x => { desk = x; }, court: x => { room = x; }, regions: x => { region = x; } }[page];
+    tab = page; if (part) into?.(part); return page === 'office' && part ? `spot-${part}` : 'top';
+  },
+  briefauto: v => { setPref('brief', v === '1'); toast(v === '1' ? 'يُفتح الموجز في بداية كل شهر' : 'تبقى في صفحتك عند بداية الشهر'); },
+  guided: () => { setPref('guided', true); },
+  region: v => { region = v; return 'region'; },
+  fundregion: v => { const [id, n] = v.split('|'); s = Rg.setFund(s, id, +n); },
+  regionstep: v => { const [id, k] = v.split('|'); s = Rg.act(s, id, k); toast(s.news[0].text); },
+  demandyes: v => { s = Rg.answer(s, v, true); toast(s.news[0].text); },
+  demandno: v => { s = Rg.answer(s, v, false); toast(s.news[0].text); },
+  newgovernor: v => { s = Rg.newGovernor(s, v); toast(s.news[0].text); },
+  autonomy: v => { s = Rg.setAutonomy(s, v, !s.regions[v].autonomy); toast(s.news[0].text); },
+  reunite: v => { s = Rg.reunite(s, v); toast(s.news[0].text); },
+  groundbreak: v => { s = X.launch(s, v); toast(s.news[0].text); return 'top'; },
+  pace: v => { const [id, k] = v.split('|'); s = X.setPace(s, id, k); },
+  sitepause: v => { s = X.pause(s, v); },
+  sitedrop: v => { if (opened !== v) { opened = v; return; } s = X.drop(s, v); opened = ''; toast(s.news[0].text); },
+  siteanswer: v => { const [id, i] = v.split('|'); s = X.answer(s, id, +i); toast(s.news[0].text); },
+  ribbon: v => { const [id, i] = v.split('|'); s = X.open(s, id, +i); toast(s.news[0].text); return 'top'; },
   fresh: () => { s = null; reset(); scrollTo(0, 0); },
   choose: v => { s = G.choose(s, +v); if (s.over) return 'file'; toast('نُفّذ قرارك'); },
   reply: v => { const [id, i] = v.split('|'); s = G.reply(s, id, +i); toast(`وصل ردك إلى ${who(id).name}`); },
@@ -1112,6 +1198,7 @@ const go = {
     if (s.crisis?.since === s.month || (s.war && s.war.since === s.month)) { tab = 'office'; toast(s.news[0].text); return 'top'; }
     if (s.over) { if (s.stars) keepStars(); board = { ...board, sent: '', state: 'idle' }; if (s.mode === 'weekly') openBoard(true); reel = 0; tab = 'office'; scrollTo(0, 0); return; }
     if (s.life.scene?.month === s.month && !s.event) { tab = 'office'; return 'top'; }
+    if (prefs().brief !== false) { tab = 'office'; toast(date(s.month)); return 'top'; }
     if (s.event) { tab = 'office'; return 'file'; }
     toast(date(s.month));
   },
@@ -1127,7 +1214,7 @@ app.addEventListener('click', e => {
   }
   let r;
   try { r = go[b.dataset.a](b.dataset.v); } catch (err) { toast(err.message); }
-  if (r !== 'keep') sure = false;
+  if (r !== 'keep') dropping = 0;
   if (r !== 'menu') menu = null;
   render(); save();
   if (r === 'file') (document.getElementById('file') ?? app.querySelector('.file'))?.scrollIntoView({ block: 'center' });
@@ -1137,10 +1224,13 @@ app.addEventListener('click', e => {
   if (r === 'top') app.querySelector('nav')?.scrollIntoView({ block: 'start' });
   if (r === 'post' && innerWidth < 861) document.getElementById('minister')?.scrollIntoView({ block: 'start' });
   if (r === 'gun' && innerWidth < 861) document.getElementById('gun')?.scrollIntoView({ block: 'start' });
+  if (r === 'region' && innerWidth < 861) document.getElementById('region')?.scrollIntoView({ block: 'start' });
+  if (r?.startsWith?.('spot-')) app.querySelector({ 'spot-file': '#file', 'spot-crisis': '.alarm', 'spot-home': '.scene' }[r])?.scrollIntoView({ block: 'center' });
   if (r === 'agent') app.querySelector('[data-f=menu-agent]')?.scrollIntoView({ block: 'center' });
   if (r === 'chat') app.querySelector('.chat')?.scrollIntoView({ block: 'start' });
 });
 app.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[data-a]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   if (e.key === 'Escape' && menu) { const id = menu; menu = null; render(); app.querySelector(`[data-f="menu-${id}"]`)?.focus(); return; }
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   if (e.target.id === 'box') { e.preventDefault(); send(contact, e.target.value); }
@@ -1151,7 +1241,7 @@ app.addEventListener('keydown', e => {
 app.addEventListener('input', e => { if (e.target.id === 'box') boxes[contact] = e.target.value; if (e.target.id === 'topic') topic = e.target.value; if (e.target.id === 'words') words = e.target.value; if (e.target.id === 'docbox') dossier.box = e.target.value; if (e.target.id === 'docedit') dossier.edit = e.target.value; if (e.target.id in draft) draft[e.target.id] = e.target.value; });
 
 function boot(d) {
-  s = G.loadSave(d?.s ?? load());
+  slot = d?.slot ?? slot; s = G.loadSave(d?.s ?? Z.loadSlot(store, slot));
   if (d?.draft) draft = { ...draft, ...d.draft };
   if (d?.tab in TABS) tab = d.tab;
   if (s && d?.contact && !G.cannotTalk(s, d.contact)) contact = d.contact;
@@ -1160,6 +1250,6 @@ function boot(d) {
   render();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ s, tab, draft, contact, boxes, dossier }));
+hot?.snapshot?.(() => ({ s, slot, tab, draft, contact, boxes, dossier }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
 window.claude?.use?.('sample').then(ask => { claude = ask; if (s && tab === 'talk') render(); }).catch(() => { /* stays in the simple mode */ });

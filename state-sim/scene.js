@@ -4,7 +4,19 @@ const FAR = [[30,190,60],[110,230,44],[180,170,70],[290,250,40],[370,200,56],[45
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const G = 372;
 
-export function scene({ mood = 60, economy = 50, security = 50, services = 50, threat = 30, color = '#0f766e', techs = [], building = false, port = false, war = false, crisis = false } = {}) {
+/** Great projects on the horizon: finished ones stand, those under way are frames with a crane. */
+const GREAT = {
+  tower: `<path d="M386 ${G}V176l14-46 14 46V${G}z" fill="#e9eef0"/><path d="M400 ${G}V130l14 46V${G}z" fill="#b9c6cb"/><path d="M400 130V104" stroke="#e9eef0" stroke-width="4"/><circle cx="400" cy="102" r="5" fill="#e2492f"/>`,
+  capital: `<g fill="#f4e7c8"><path d="M880 ${G}V170l26-22 26 22v202zM940 ${G}V120h34v252zM984 ${G}V196q22-34 44 0v176z"/></g><g fill="#0002"><path d="M906 ${G}V148l26 22v202zM958 ${G}V120h16v252zM1006 ${G}V180q14 0 22 16v176z"/></g>`,
+  library: `<path d="M84 ${G}V286h124v86z" fill="#efe6da"/><path d="M84 286a62 54 0 0 1 124 0z" fill="#3f7f8c"/><path d="M146 232v-20" stroke="#efe6da" stroke-width="4"/><g fill="#c9b8a4"><path d="M98 300h10v72H98zM122 300h10v72h-10zM160 300h10v72h-10zM184 300h10v72h-10z"/></g>`,
+  space: `<path d="M1096 ${G}V210h12v162z" fill="#8a949c"/><path d="M1120 330V196q14-46 28 0v134z" fill="#fff"/><path d="M1120 300l-16 34h16zM1148 300l16 34h-16z" fill="#e2492f"/><circle cx="1134" cy="216" r="8" fill="#3f7f8c"/><path d="M1122 334h24l-6 34h-12z" fill="#f0a93a"/>`,
+  island: `<path d="M20 392q90-26 180 0z" fill="#d9c08f"/><path d="M58 384v-46h20v46zM86 384v-70h22v70zM116 384v-54h18v54zM142 384v-30h18v30z" fill="#e9eef0"/>`,
+  river: '', sun: '',
+};
+const FRAME = { tower: 380, capital: 930, library: 120, space: 1110, island: 90, river: 230, sun: 860 };
+const skyline = (done, rising) => done.map(k => GREAT[k] ?? '').join('') + rising.map(k => `<g stroke="#c98b3a" stroke-width="3" fill="none"><path d="M${FRAME[k]} ${G}V236h44v136M${FRAME[k]} 270h44M${FRAME[k]} 304h44M${FRAME[k]} 338h44"/><path d="M${FRAME[k] + 58} ${G}V206M${FRAME[k] + 20} 212h84" stroke="#e2492f"/></g>`).join('');
+
+export function scene({ mood = 60, economy = 50, security = 50, services = 50, threat = 30, color = '#0f766e', techs = [], building = false, port = false, war = false, crisis = false, mega = [], rising = [] } = {}) {
   const t = Math.min(1, Math.max(0, (mood - 22) / 45));
   const top = mix('#3b3340', '#1b6f86', t), low = mix('#a5787a', '#ffd9b0', t), hill = mix('#5d4a57', '#5a9aa3', t);
   const wall = mix('#2f2a38', '#134b5a', t), far = mix('#6b5663', '#4c8d99', t), ground = mix('#4a3f49', '#dcb58c', t);
@@ -35,7 +47,7 @@ export function scene({ mood = 60, economy = 50, security = 50, services = 50, t
 ${economy > 54 || building ? crane(250) : ''}${economy > 66 || building ? crane(1000) : ''}
 <g>${BUILDINGS.map(([x, h, w]) => `<path d="M${x} ${G}V${G - h}h${w}V${G}z" fill="${wall}"/><path d="M${x} ${G}V${G - h}h7V${G}z" fill="#0004"/>`).join('')}</g>
 <g fill="#ffe3a6">${windows}</g>
-${techs.includes('radar') ? '<g fill="none" stroke="#fff" stroke-width="5"><path d="M900 158V136M880 116a25 25 0 0 0 42 20z" fill="#fff"/></g>' : ''}
+${skyline(mega, rising)}${techs.includes('radar') ? '<g fill="none" stroke="#fff" stroke-width="5"><path d="M900 158V136M880 116a25 25 0 0 0 42 20z" fill="#fff"/></g>' : ''}
 ${war ? '<g fill="#2b2530"><path d="M330 96l34 8 20-14 4 16 26 6-26 4-6 12-20-12-34 2z"/><path d="M930 70l34 8 20-14 4 16 26 6-26 4-6 12-20-12-34 2z"/></g><path d="M0 330Q120 250 210 340T430 330V372H0z" fill="#e2492f" opacity=".55"/>' : ''}${war || security < 40 ? smoke(150) : ''}${war || security < 28 ? smoke(940) : ''}
 <g><path d="M452 ${G}V262h296V${G}z" fill="#f3ebe2"/><path d="M452 ${G}V262h70V${G}z" fill="#d8c8bb"/><path d="M436 262h328l-14-18H450z" fill="#fff"/>
 <path d="M534 244v-22h132v22z" fill="#e6d9cd"/><path d="M540 222a60 66 0 0 1 120 0z" fill="${color}"/><path d="M540 222a60 66 0 0 1 60-66 92 92 0 0 0-26 66z" fill="#0003"/>
@@ -44,7 +56,7 @@ ${[470, 512, 554, 632, 674, 716].map(x => `<path d="M${x} 274h16v84h-16z" fill="
 <path d="M586 ${G}v-58a14 14 0 0 1 28 0v58z" fill="${wall}"/><path d="M430 ${G}h340l22 14H408z" fill="#fff"/></g>
 <path d="M0 ${G + 14}H1200V460H0z" fill="${ground}"/><path d="M560 ${G + 14}h80l70 74H490z" fill="#fff5"/>
 ${trees}
-${port ? '<g><path d="M40 440h190l-18 20H62z" fill="#7a2230"/><path d="M66 418h40v22H66zM150 418h40v22h-40z" fill="#e2492f"/><path d="M108 418h40v22h-40zM88 396h40v22H88z" fill="#1b6f86"/><path d="M196 410h22v30h-22z" fill="#fff"/></g>' : ''}
+${mega.includes('river') ? '<path d="M0 404Q150 388 330 412T500 446L470 460H0z" fill="#3a9ab0"/><path d="M30 414q60-10 120 2M190 424q60-6 110 8" stroke="#bfe6ee" stroke-width="3" fill="none"/>' : ''}${mega.includes('sun') ? Array.from({ length: 9 }, (_, i) => `<path d="M${730 + i * 50} 446l10-20h34l-10 20z" fill="#17406e"/><path d="M${735 + i * 50} 436h34" stroke="#8fc3e8" stroke-width="2"/>`).join('') : ''}${port ? '<g><path d="M40 440h190l-18 20H62z" fill="#7a2230"/><path d="M66 418h40v22H66zM150 418h40v22h-40z" fill="#e2492f"/><path d="M108 418h40v22h-40zM88 396h40v22H88z" fill="#1b6f86"/><path d="M196 410h22v30h-22z" fill="#fff"/></g>' : ''}
 ${techs.includes('solar') ? [300, 372, 780, 852].map(x => `<path d="M${x} 428l12-26h48l-12 26z" fill="#163a63"/><path d="M${x + 6} 415h48M${x + 28} 402l-10 26" stroke="#8fc3e8" stroke-width="2"/>`).join('') : ''}
 ${war || threat > 58 ? [70, 1080].map(x => `<g fill="#4a5038"><rect x="${x}" y="412" width="78" height="17" rx="8"/><path d="M${x + 14} 412l8-15h34l8 15z"/><path d="M${x + 52} 401h42v5H${x + 52}z"/></g>`).join('') : ''}
 ${mood < 47 ? crowd(Math.round(10 + (47 - mood) * 1.4)) : ''}

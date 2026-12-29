@@ -4,6 +4,8 @@ import { SECRETS } from './lifedata.js';
 import { nationOf } from './world.js';
 import { crisisOf, rivalOf } from './drama.js';
 import { reign } from './core.js';
+import { PROJECTS as GREAT, NAMES as DEDICATIONS } from './mega.js';
+import { REGIONS } from './regions.js';
 
 /** The paper's voice: free papers bite, watched ones flatter. */
 export function toneOf(s) {
@@ -49,7 +51,7 @@ ${facts}
 
 // ---------- The closing story ----------
 
-const FINALE = { bankrupt: 'وقّع الدائنون على كل باب في القصر، حتى باب المطبخ.', revolution: 'سمعت الهتاف يقترب، ثم صار داخل الممر.', coup: 'كان وزير الدفاع مهذبًا جدًا. وهذا ما أخافك.', ousted: 'عدّوا الأيدي مرتين، بطلب منك. لم يتغير العدد.', invaded: 'آخر ما رأيته من النافذة كان علمًا لا تعرف ألوانه.', lost: 'اتصلت بخصمك وهنأته. صمت الهاتف طويلًا بعدها.', timeout: 'مرت السنوات الخمس أسرع مما يعد به أي خطاب.', vision: 'لم يعد أحد يذكر أن هذا كان مستحيلًا.', elected: 'فزت للمرة الثانية. في الليلة نفسها سألت: ماذا بعد؟', retired: 'سلّمت المفتاح بيدك، ومشيت إلى الباب دون حراسة.', mission: 'قالوا إنها مهمة مستحيلة. ثم صمتوا.', missed: 'انتهى الوقت، والمهمة على الطاولة كما تركتها أول يوم.', weekly: 'أربعة وعشرون شهرًا، وحاكم واحد في مواجهة كل من سيجلس مكانه.', died: 'وجدوك على مكتبك صباحًا، والقلم ما زال في يدك.' };
+const FINALE = { dissolved: 'لم يسقط القصر. سقطت الخريطة من حوله، قطعة بعد قطعة.', bankrupt: 'وقّع الدائنون على كل باب في القصر، حتى باب المطبخ.', revolution: 'سمعت الهتاف يقترب، ثم صار داخل الممر.', coup: 'كان وزير الدفاع مهذبًا جدًا. وهذا ما أخافك.', ousted: 'عدّوا الأيدي مرتين، بطلب منك. لم يتغير العدد.', invaded: 'آخر ما رأيته من النافذة كان علمًا لا تعرف ألوانه.', lost: 'اتصلت بخصمك وهنأته. صمت الهاتف طويلًا بعدها.', timeout: 'مرت السنوات الخمس أسرع مما يعد به أي خطاب.', vision: 'لم يعد أحد يذكر أن هذا كان مستحيلًا.', elected: 'فزت للمرة الثانية. في الليلة نفسها سألت: ماذا بعد؟', retired: 'سلّمت المفتاح بيدك، ومشيت إلى الباب دون حراسة.', mission: 'قالوا إنها مهمة مستحيلة. ثم صمتوا.', missed: 'انتهى الوقت، والمهمة على الطاولة كما تركتها أول يوم.', weekly: 'أربعة وعشرون شهرًا، وحاكم واحد في مواجهة كل من سيجلس مكانه.', died: 'وجدوك على مكتبك صباحًا، والقلم ما زال في يدك.' };
 
 /** Slides of the epilogue. Every line refers to something that happened in this rule. */
 export function epilogue(s) {
@@ -65,6 +67,9 @@ export function epilogue(s) {
   if (bad.length) slides.push({ art: 'rain', title: `من خذلتهم (${bad.length})`, lines: bad.slice(0, 3).map(c => `${c.name}: ${last(c)}`) });
   slides.push({ art: 'home', title: 'البيت', lines: [v.alone ? 'عدت إلى بيت فيه كرسي واحد.' : v.spouse > 65 ? 'كان هناك من ينتظرك على العشاء، كما كل ليلة.' : v.spouse > 35 ? 'جلستما طويلًا تحاولان تذكر آخر حديث ليس عن الدولة.' : 'الطاولة ممدودة، والحديث قصير.', v.kids > 65 ? 'وكريم وجنى يتجادلان بصوت عالٍ، فعرفت أنك في بيتك.' : v.kids > 35 ? 'وأولادك كبروا في غيابك أكثر مما كنت تظن.' : 'واسم جنى على هاتفك، مكالمة لم تُجب عليها منذ شهور.', ...family.slice(-1).map(c => c.text)] });
   if (x) slides.push({ art: 'mask', title: SECRETS[x.id].name, lines: [SECRETS[x.id].truth, x.state === 'hidden' ? 'لم يعرف أحد. وأنت الوحيد الذي لم ينسَ يومًا واحدًا.' : x.state === 'confessed' ? 'قلتها بصوتك أمام الجميع. خسرت كثيرًا تلك الليلة، ونمت لأول مرة منذ سنين.' : 'عرفها الناس من الجريدة، لا منك.'] });
+  const built = Object.entries(s.mega.works).filter(([, w]) => w.opened !== null), left = Object.entries(s.mega.works).filter(([, w]) => w.opened === null), gone = REGIONS.filter(r => s.regions[r.id].lost);
+  if (built.length || left.length) slides.push({ art: 'sun', title: 'ما سيبقى واقفًا بعدك', lines: [...built.map(([id, w]) => `${GREAT[id].name}، ${DEDICATIONS[w.dedicated]?.label ?? 'باسم الشعب'}.`), ...left.map(([id]) => `${GREAT[id].name}: رافعات واقفة، ولافتة كُتب عليها «قريبًا».`)].slice(0, 4) });
+  if (gone.length) slides.push({ art: 'rain', title: 'خرائط جديدة في المدارس', lines: gone.map(r => `إقليم ${r.name} صار له علم آخر.`) });
   if (s.dynasty.length) slides.push({ art: 'palace', title: 'من جلسوا قبلك', lines: s.dynasty.slice(-3).map(d => `${d.leader}: حكم ${d.to - d.from} شهرًا، وترك إرثًا قدره ${d.score} من 100.`) });
   slides.push({ art: 'end', title: approvalOf(s) >= 60 ? 'يذكرونك بخير' : approvalOf(s) >= 42 ? 'يختلفون عليك حتى اليوم' : 'لا يذكرون اسمك إلا همسًا', lines: [`ترك عهدك تعليمًا عند ${Math.round(s.metrics.education)}، وصحة عند ${Math.round(s.metrics.health)}، وفسادًا عند ${Math.round(s.metrics.corruption)}.`, `أما خصمك ${rivalOf(s).name}، فكتب في مذكراته فصلًا كاملًا عنك.`] });
   return slides;

@@ -100,6 +100,8 @@ export const BADGES = [
   { id: 'overlord', name: 'سيد المنطقة', note: 'دولتان تدفعان لك الجزية', when: s => Object.values(s.nations).filter(n => n.tribute > 0).length >= 2 },
   { id: 'ghost', name: 'رجل الظل', note: '5 عمليات سرية ناجحة', when: s => s.intel.wins >= 5 },
   { id: 'dealer', name: 'تاجر السلاح', note: 'صدّر سلاحًا بـ300 مليار', when: s => s.forge.exported >= 300 },
+  { id: 'pharaoh', name: 'باني القرن', note: 'افتتح مشروعين من مشاريع القرن', when: s => Object.values(s.mega.works).filter(w => w.opened !== null).length >= 2 },
+  { id: 'united', name: 'بلد واحد', note: 'كل الأقاليم فوق 65 معًا', when: s => Object.values(s.regions).every(r => !r.lost && r.mood > 65) },
   { id: 'medic', name: 'رجل المهمات الصعبة', note: 'احتوِ 3 أزمات كبرى', when: s => s.crises.won >= 3 },
   { id: 'beloved', name: 'محبوب الناس', note: 'تأييد 75% أو أكثر', when: (s, f) => f.approval >= 75 },
   { id: 'clean', name: 'أيدٍ نظيفة', note: 'الفساد تحت 15', when: s => s.metrics.corruption < 15 },

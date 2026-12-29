@@ -118,3 +118,14 @@ textarea{font:inherit;font-size:16px;color:inherit;width:100%;border:1px solid v
 #minister,#gun{scroll-margin-top:70px;align-self:start}
 @media(max-width:520px){.seat{gap:6px}.seat>button{padding:8px 10px;gap:8px}.seat .face{width:34px;height:34px;flex:none}.seat .step{gap:2px;}.seat .step b{min-width:24px;text-align:center}}
 .seatline+.seatline{margin-top:4px}
+
+.brief{border:2px solid var(--main);border-radius:10px;padding:clamp(16px,2.6vw,26px);display:grid;gap:16px}.briefing{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 32px}.briefing>.stackd{align-content:start}
+.matter,.step1{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:start}.matter>span,.step1>span{display:grid;gap:2px}.nth{font:700 26px/1 Alexandria,sans-serif;color:var(--hot);min-width:1ch}.watch{display:grid;gap:6px;text-align:start}
+.rail{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.rail>i{display:block;height:100%;background:var(--hot)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px}p.step1{padding:10px 14px;margin:0}.step1.ok{color:var(--ok)}
+.map{width:100%;height:auto;display:block}.map g{cursor:pointer}.map g>path{stroke:var(--bg);stroke-width:5;stroke-linejoin:round}.map text{fill:#fff;text-anchor:middle;font:600 19px "IBM Plex Sans Arabic",sans-serif;pointer-events:none}.map .v{font:700 20px Alexandria,sans-serif}.map circle{fill:#fff;stroke:#c93a20;stroke-width:5}.map .ring{fill:none;stroke:var(--ink);stroke-width:4;stroke-linejoin:round;pointer-events:none}.map g:focus{outline:0}.map g:focus-visible>path{stroke:var(--hot)}
+.mapped{align-items:start}#region{scroll-margin-top:70px}.ask{border-inline-start:4px solid var(--hot);padding-inline-start:14px}.empty{opacity:.75}
+.phases{display:flex;flex-wrap:wrap;gap:6px}.phases span{flex:1 1 110px;border-top:5px solid #ffffff3d;padding-top:6px;font-size:14px;color:#ffffffa8}.phases .past{border-color:#59c3a6;color:#fff}.phases .now{border-color:#f0a93a;color:#fff;font-weight:600}
+.great .soft{color:#ffffffc4}.great .seg,.great .row>button{color:var(--ink)}.great .seg[aria-pressed=true]{background:#fff;color:#102a31;border-color:#f0a93a}.great .seg .soft,.great .choice .soft{color:inherit}
+@media(max-width:860px){.briefing{grid-template-columns:minmax(0,1fr)}}
+.great{--main:#59c3a6;--line:#ffffff3d;--panel:#fff}

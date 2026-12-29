@@ -44,7 +44,7 @@ export const anyBloc = s => BLOC_IDS[Math.floor(rnd(s) * BLOC_IDS.length)];
 
 /** A new political figure whose name nobody in the state already has. */
 export function makePerson(s, easy = false) {
-  const used = new Set([...Object.values(s.ministers), ...Object.values(s.pool).flat(), ...(s.staff ?? []), ...(s.search?.list ?? [])].map(m => m.name));
+  const used = new Set([...Object.values(s.ministers), ...Object.values(s.pool).flat(), ...(s.staff ?? []), ...(s.search?.list ?? []), ...Object.values(s.regions ?? {}).map(r => r.governor)].map(m => m.name));
   const free = NAMES.filter(n => !used.has(n));
   return {
     name: (free.length ? free : NAMES)[Math.floor(rnd(s) * (free.length || NAMES.length))],

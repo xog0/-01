@@ -463,6 +463,12 @@ export const EVENTS = [
       { label: 'لقاؤهم ودعم الفكرة', fx: { youth: 8, trust: 5, influence: -2, 'bloc:guard': -5 }, news: 'الحاكم يدعم تحديد الفترات' },
       { label: 'توزيعهم على لجان بعيدة', fx: { influence: 1, youth: -6, 'bloc:guard': 3 }, news: 'النواب الشباب إلى لجان فرعية' },
       { label: 'ترك زعمائهم يتولون أمرهم', fx: { 'bloc:reform': 3, 'bloc:market': 3, youth: -3 }, news: 'زعماء الكتل يعيدون نوابهم إلى الصف' } ] },
+  { id: 'secede', cat: 'أقاليم', chained: true, title: 'إقليم {إقليم} يرفع علمًا جديدًا',
+    text: 'رفعوه فوق مبنى المحافظة عند الظهر، وغنوا نشيدًا كتبه معلم المدرسة. رسالتهم إليك مهذبة جدًا، وهذا ما يخيف فيها.', w: () => 0,
+    choices: [
+      { label: 'حكم ذاتي، ونبقى بلدًا واحدًا', act: 'regionfree', fx: { trust: 3, 'bloc:guard': -7, 'bloc:reform': 4 }, news: 'اتفاق ينهي أزمة الإقليم' },
+      { label: 'الجيش يعيد العلم القديم', act: 'regionforce', fx: { military: 4, trust: -8, youth: -7, 'bloc:guard': 5 }, news: 'دبابات في شوارع الإقليم' },
+      { label: 'استفتاء، وليقرر أهله', act: 'regionvote', fx: { trust: 4, influence: -1 }, news: 'صناديق الاقتراع في الإقليم' } ] },
   { id: 'exposed', cat: 'مخابرات', chained: true, title: '{جارة} تعرض رجالك على الشاشات',
     text: 'ثلاثة رجال بأسماء مستعارة وجوازات من عندك. المذيع يقرأ الأوامر التي وصلتهم، وفي آخر الورقة توقيع يعرفه الجميع.', w: () => 0,
     choices: [
