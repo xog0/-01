@@ -25,11 +25,15 @@ export function staffMod(s, k) {
 
 // ---------- Posts ----------
 
+/** The research chief and the prime minister have seats of their own. */
+const seated = s => s.staff.filter(p => !['research', 'premier'].includes(p.office)).length;
+
 export function cannotSearch(s, office) {
   if (s.over) return 'انتهت اللعبة';
+  if (officeOf(office)?.vote) return 'يحتاج ثقة البرلمان، من صفحة السياسة';
   if (office && s.staff.some(p => p.office === office)) return 'المنصب مشغول';
   // The research chief has a seat of their own, so a full team never blocks the lab.
-  if (office !== 'research' && s.staff.filter(p => p.office !== 'research').length >= MAX_STAFF) return `عيّنت ${MAX_STAFF} مسؤولًا، وهذا الحد. أعفِ أحدهم أولًا`;
+  if (office !== 'research' && seated(s) >= MAX_STAFF) return `عيّنت ${MAX_STAFF} مسؤولًا، وهذا الحد. أعفِ أحدهم أولًا`;
   return null;
 }
 
@@ -91,8 +95,8 @@ const NO_BOSS = 'عيّن رئيس ديوان التعيينات أولًا';
 const note = (s, text) => { s.hiring.log = [{ month: s.month, text }, ...s.hiring.log].slice(0, 8); };
 /** Posts from the list that nobody holds and that still fit in the team. */
 export function vacancies(s) {
-  let room = MAX_STAFF - s.staff.filter(p => p.office !== 'research').length;
-  return OFFICES.filter(o => o.id !== 'recruiter' && !s.staff.some(p => p.office === o.id) && (o.id === 'research' || room-- > 0));
+  let room = MAX_STAFF - seated(s);
+  return OFFICES.filter(o => o.id !== 'recruiter' && !o.vote && !s.staff.some(p => p.office === o.id) && (o.id === 'research' || room-- > 0));
 }
 /** Finds and hires the best person for a post in one step. The head of appointments can be hired this way without one. */
 export function appointBest(prev, id) {
@@ -123,11 +127,11 @@ export function reviewTeam(prev) {
   need(!why, why);
   const s = copy(prev), kept = s.search; let changed = 0;
   s.hiring.reviewed = s.month;
-  for (const p of s.staff.filter(x => x.office !== 'recruiter' && !taskOf(s, `staff:${x.id}`))) {
+  for (const p of s.staff.filter(x => !['recruiter', 'premier'].includes(x.office) && !taskOf(s, `staff:${x.id}`))) {
     open(s, p);
     const better = s.search.list[0];
     if (scoreOf(s, better) < scoreOf(s, p) + CLEARLY) continue;
-    remove(s, p.id); applyFx(s, { [`bloc:${p.bloc}`]: -3 });
+    dropPerson(s, p.id); applyFx(s, { [`bloc:${p.bloc}`]: -3 });
     const n = place(s, better); changed += 1;
     note(s, `${n.title}: ${n.name} (${n.skill}) بدل ${p.name} (${Math.round(p.skill)})`);
   }
@@ -145,7 +149,7 @@ export function setHiring(prev, { auto, by }) {
   return s;
 }
 
-function remove(s, id) {
+export function dropPerson(s, id) {
   const p = s.staff.find(x => x.id === id);
   s.staff = s.staff.filter(x => x !== p);
   dropTask(s, `staff:${id}`);
@@ -156,8 +160,10 @@ function remove(s, id) {
 
 export function dismissStaff(prev, id) {
   playable(prev);
-  need(prev.staff.some(p => p.id === Number(id)), 'لا أحد في هذا المنصب');
-  const s = copy(prev), p = remove(s, Number(id));
+  const who = prev.staff.find(p => p.id === Number(id));
+  need(who, 'لا أحد في هذا المنصب');
+  need(who.office !== 'premier', 'إقالة رئيس الوزراء من صفحة السياسة');
+  const s = copy(prev), p = dropPerson(s, Number(id));
   applyFx(s, { [`bloc:${p.bloc}`]: -3 });
   report(s, `إعفاء ${p.name} من منصب ${p.title}`);
   return s;
@@ -263,7 +269,7 @@ export function stepStaff(s) {
   const left = [];
   for (const p of s.staff.slice()) {
     p.loyal = clamp(p.loyal - p.ambition / 110 + 0.35);
-    if (p.loyal < 8) { remove(s, p.id); report(s, `استقالة ${p.name} من منصب ${p.title}`); if (!p.office) left.push(p); }
+    if (p.loyal < 8) { dropPerson(s, p.id); report(s, `استقالة ${p.name} من منصب ${p.title}`); if (!p.office) left.push(p); }
   }
   if (!s.hiring.auto || !recruiterOf(s) || s.treasury <= 0) return;
   const done = fill(s, [...left.map(p => ({ title: p.title, domain: p.domain })), ...vacancies(s)].slice(0, MAX_STAFF));

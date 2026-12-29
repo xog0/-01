@@ -7,6 +7,8 @@ import * as R from './revenue.js';
 import * as S from './staff.js';
 import * as W from './world.js';
 import * as D from './drama.js';
+import * as V from './government.js';
+import * as J from './agenda.js';
 import * as P from './reports.js';
 
 const ACTS = { drill: 'مناورات عسكرية', raise: 'زيادة رواتب العسكريين', campaign: 'حملة صحية', audit: 'حملة نزاهة', press: 'مؤتمر صحفي', fund: 'تمويل البحث الحالي' };
@@ -218,6 +220,7 @@ export function facts(s) {
 المؤشرات (0-100): ${Object.entries(METRICS).map(([k, m]) => `${m.name} ${round(s.metrics[k])}`).join('، ')}.
 رضا الفئات: ${Object.entries(GROUPS).map(([k, g]) => `${g.name} ${Math.round(s.groups[k])}`).join('، ')}.
 مشاريع الدولة: ${s.invest.works.map(w => `${I.projectOf(w.project).name} (${w.done ? 'يعمل' : 'قيد الإنشاء'})`).join('، ') || 'لا شيء'}.
+رئيس الوزراء: ${V.premierOf(s)?.name ?? 'المنصب شاغر'}. الائتلاف الحاكم: ${s.gov.coalition.map(b => BLOCS[b].name).join('، ') || 'لا ائتلاف'}.
 آخر الأخبار: ${s.news.slice(0, 4).map(n => n.text).join(' | ')}`;
 }
 
@@ -225,7 +228,7 @@ export const STYLE = 'اكتب بعربية بسيطة وطبيعية، من ج�
 
 export function ministerPrompt(s, post, message) {
   const m = s.ministers[post], level = v => (v > 65 ? 'عالٍ' : v > 40 ? 'متوسط' : 'منخفض');
-  const uneasy = s.plot?.leader === post ? 'تبدو متحفظًا ومراوغًا قليلًا عند السؤال عن ولائك.' : '';
+  const uneasy = `${s.plot?.leader === post ? 'تبدو متحفظًا ومراوغًا قليلًا عند السؤال عن ولائك.' : ''}${J.jobOf(s, post) ? ` تعمل وزارتك الآن على برنامج: ${J.jobOf(s, post).title}.` : ''}`;
   const free = TECHS.filter(t => !s.techs.includes(t.id) && (!t.needs || s.techs.includes(t.needs)));
   const rules = `أنت ${m.name}، على رأس وزارة ${POSTS[post].name} في لعبة محاكاة. تنتمي إلى ${BLOCS[m.bloc].of}. الكفاءة ${level(m.skill)}، والولاء ${level(m.loyal)}، والطموح ${level(m.ambition)}. ${uneasy}
 ${facts(s)}

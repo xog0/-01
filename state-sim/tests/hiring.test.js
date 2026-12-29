@@ -17,14 +17,14 @@ test('the head of appointments is hired in one step, and is needed for the rest'
 });
 
 test('one press fills every vacant post, each with a single person', () => {
-  const s = S.fillAll(withBoss()), held = s.staff.map(p => p.office); assert.equal(new Set(held).size, held.length); assert.deepEqual([...held].sort(), OFFICES.map(o => o.id).sort()); assert.equal(S.vacancies(s).length, 0);
+  const s = S.fillAll(withBoss()), held = s.staff.map(p => p.office); assert.equal(new Set(held).size, held.length); assert.deepEqual([...held].sort(), OFFICES.filter(o => !o.vote).map(o => o.id).sort()); assert.equal(S.vacancies(s).length, 0);
   assert.throws(() => S.fillAll(s)); assert.ok(save(s)); assert.equal(new Set(s.staff.map(p => p.name)).size, s.staff.length); assert.ok(G.chiefOf(s), 'the research chief too');
 });
 
 test('the people chosen are better than taking the first candidate, and a better head finds better people', () => {
   let auto = 0, hand = 0, weak = 0; for (let seed = 1; seed <= 12; seed++) {
     auto += mean(S.fillAll(S.setHiring(withBoss({ seed }), { by: 'skill' })), 'skill'); weak += mean(S.fillAll(S.setHiring(withBoss({ seed }, 5), { by: 'skill' })), 'skill');
-    let s = game({ seed }); for (const o of OFFICES.filter(o => o.id !== 'recruiter')) s = S.hire(S.search(s, o.id), 0); hand += mean(s, 'skill'); }
+    let s = game({ seed }); for (const o of OFFICES.filter(o => o.id !== 'recruiter' && !o.vote)) s = S.hire(S.search(s, o.id), 0); hand += mean(s, 'skill'); }
   assert.ok(auto / 12 > hand / 12 + 12, `${auto / 12} ${hand / 12}`); assert.ok(auto > weak + 12 * 2);
 });
 

@@ -46,7 +46,7 @@ test('the player can invent a post; its title is bounded and its domain checked'
 
 test('posts are limited, names never clash, dismissal frees the post and its mission', () => {
   let s = game();
-  for (const o of OFFICES.filter(o => o.id !== 'research')) s = S.hire(S.search(s, o.id), 0);
+  for (const o of OFFICES.filter(o => o.id !== 'research' && !o.vote)) s = S.hire(S.search(s, o.id), 0);
   while (s.staff.length < S.MAX_STAFF) s = S.hire(S.search(s, { title: `مستشار ${s.staff.length}`, domain: 'media' }), 0);
   assert.throws(() => S.search(s, { title: 'منصب', domain: 'media' }));
   assert.equal(S.hire(S.search(s, 'research'), 0).staff.length, S.MAX_STAFF + 1, 'the research chief always has a seat');

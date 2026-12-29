@@ -8,7 +8,8 @@ import { POSTS, ORDERS, DOMAINS, CONCERNS, SECTORS } from '../data.js';
 
 const NEW = ['finance', 'interior', 'foreign', 'social', 'housing', 'state'];
 const LINE = ['energy', 'agriculture', 'industry', 'transport', 'telecom', 'labour', 'planning', 'tourism', 'environment', 'culture', 'sports', 'awqaf'];
-const game = (o = {}) => ({ ...G.newGame({ mode: 'open', seed: 7, ...o }), event: null, influence: 10, treasury: 900 });
+// Programmes are switched off here, so that only the ministry's own steady effect is measured.
+const game = (o = {}) => { const s = { ...G.newGame({ mode: 'open', seed: 7, ...o }), event: null, influence: 10, treasury: 900 }; s.agenda.auto = false; return s; };
 const best = (s, p) => { Object.assign(s.ministers[p], { skill: 95, honest: 95, loyal: 90 }); s.budget[p] = 10; return s; };
 const worst = (s, p) => { Object.assign(s.ministers[p], { skill: 20, honest: 20, loyal: 60 }); s.budget[p] = 0; return s; };
 const run = (s, n) => { for (let i = 0; i < n; i++) s = { ...G.nextMonth({ ...s, event: null, crisis: null, war: null }), over: null }; return s; };

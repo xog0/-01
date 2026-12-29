@@ -44,7 +44,7 @@ export const weekStart = week => (week * 7 - 3) * 864e5;
 
 /** Everything about a week's challenge follows from its number: country, secret, and what happens in which month. */
 export function challenge(week) {
-  const r = { seed: (week * 2654435761) | 0 }, pick = list => list[Math.floor(rnd(r) * list.length)], pool = EVENTS.filter(e => !e.chained && !['sitestrike', 'plot', 'defector'].includes(e.id)).map(e => e.id);
+  const r = { seed: (week * 2654435761) | 0 }, pick = list => list[Math.floor(rnd(r) * list.length)], pool = EVENTS.filter(e => !e.chained && !['sitestrike', 'plot', 'defector', 'pmstar', 'pmclash'].includes(e.id)).map(e => e.id);
   const events = Array.from({ length: CHALLENGE_MONTHS + 1 }, (_, m) => (m === 0 || rnd(r) < 0.2 ? null : pool.splice(Math.floor(rnd(r) * pool.length), 1)[0]));
   const first = 5 + Math.floor(rnd(r) * 4), second = 15 + Math.floor(rnd(r) * 4), a = pick(CRISES).id, b = pick(CRISES.filter(c => c.id !== a)).id;
   return { seed: Math.floor(rnd(r) * 2 ** 31), preset: pick(PRESETS).id, secret: pick(Object.keys(SECRETS)), level: 'hard', purse: 'own', script: { events, crises: { [first]: a, [second]: b } } };

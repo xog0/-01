@@ -421,6 +421,48 @@ export const EVENTS = [
       { label: 'فرض جزية شهرية', act: 'levy', fx: { military: 5, trust: 2, threat: 4 }, news: 'فرض الجزية على الدولة المهزومة' },
       { label: 'تعويضات تُدفع مرة واحدة', act: 'indemnity', fx: { treasury: 160, workers: 3, retirees: 3 }, news: 'تعويضات حرب بقيمة 160 مليارًا' },
       { label: 'صلح كريم بين جارين', act: 'pardon', fx: { trust: 6, youth: 5, military: -4, threat: -8 }, news: 'صلح يفاجئ العالم' } ] },
+  { id: 'pmstar', cat: 'حكومة', title: 'رئيس الوزراء على غلاف كل مجلة',
+    text: 'صورته وهو يحمل طفلًا من تحت الأنقاض. تحتها سؤال واحد: «ومن يحكم فعلًا؟»', w: s => (s.staff.some(p => p.office === 'premier') && s.gov.fame > 56 ? 1.4 : 0),
+    choices: [
+      { label: 'تهنئته أمام الكاميرات', act: 'pmpowers', fx: { trust: 3, influence: -1 }, news: 'الحاكم يشيد برئيس وزرائه' },
+      { label: 'تذكير الجميع بمن يوقّع', act: 'pmclip', fx: { influence: 1, trust: -3, youth: -2 }, news: 'القصر يقلص صلاحيات رئيس الوزراء' },
+      { label: 'غلاف لك في الأسبوع التالي', fx: { treasury: -5, retirees: 3, trust: -1 }, news: 'صور جديدة للحاكم بين الناس' } ] },
+  { id: 'pmclash', cat: 'حكومة', title: 'رئيس الوزراء يخالفك على الهواء',
+    text: 'سأله المذيع عن قرارك الأخير، فابتسم وقال: «كنت سأفعل غير ذلك.» انتشر المقطع قبل أن تنتهي النشرة.', w: s => { const p = s.staff.find(x => x.office === 'premier'); return p && p.loyal < 55 ? 1.6 : 0; },
+    choices: [
+      { label: 'دعوته إلى القصر وتسوية الأمر', act: 'pmdeal', fx: { influence: -1, business: 1, corruption: 1 }, news: 'لقاء مغلق ينهي الخلاف بين الحاكم ورئيس الوزراء' },
+      { label: 'إقالته قبل نشرة المساء', act: 'sackpm', fx: { trust: -4, military: 2 }, news: 'إقالة رئيس الوزراء على الهواء' },
+      { label: 'الاختلاف دليل على الديمقراطية', fx: { trust: 5, military: -3, 'bloc:reform': 3, 'bloc:guard': -4 }, news: 'القصر: نرحب بالآراء المختلفة' } ] },
+  { id: 'pmrebel', cat: 'حكومة', chained: true, title: 'رئيس الوزراء يريد كرسيك',
+    text: 'لم يعد يهمس. جمع النواب في بيته ليلة أمس، وعلى الطاولة ورقة فيها أسماء حكومتك القادمة، واسمه في مكان اسمك.', w: () => 0,
+    choices: [
+      { label: 'مواجهته في البرلمان غدًا', act: 'pmvote', fx: {}, news: 'مواجهة علنية بين الحاكم ورئيس الوزراء' },
+      { label: 'منحه صلاحيات كاملة مقابل الهدوء', act: 'pmpowers', fx: { influence: -2, trust: -2 }, news: 'صلاحيات واسعة لرئيس الوزراء' },
+      { label: 'صفقة سرية تشمل عائلته', act: 'pmdeal', fx: { treasury: -25, corruption: 5 }, news: 'رئيس الوزراء يعلن ولاءه الكامل' } ] },
+  { id: 'partners', cat: 'ائتلاف', chained: true, title: '{كتلة}: شركاء أم زينة؟',
+    text: 'شركاؤك في الائتلاف يقولون إنك وعدتهم بحصة في الحكم وأعطيتهم مقاعد في الصور. أمامك حتى الصباح.', w: () => 0,
+    choices: [
+      { label: 'تلبية مطالبهم الليلة', act: 'keepally', fx: { influence: -1, treasury: -15, corruption: 1 }, news: 'اتفاق في الفجر ينقذ الائتلاف' },
+      { label: 'ليذهبوا', act: 'dropally', fx: { influence: 1, trust: -2 }, news: 'انهيار الائتلاف الحاكم' },
+      { label: 'انتخابات مبكرة، والشعب يحكم', act: 'snap', fx: { treasury: -20, trust: 4, business: -3 }, news: 'حل البرلمان والدعوة إلى انتخابات مبكرة' } ] },
+  { id: 'ghost', cat: 'فساد', post: 'crooked', title: 'برنامج {وزارة} موجود على الورق فقط',
+    text: 'صحفية زارت المكان الذي افتتحه {وزير} الشهر الماضي. وجدت لافتة وحارسًا، والحارس لا يعرف ماذا يحرس.', w: s => (s.metrics.corruption > 30 ? 1 : 0.3),
+    choices: [
+      { label: 'تحقيق علني واسترداد المال', fx: { treasury: 6, corruption: -4, trust: 4, 'loyal:@': -14 }, news: 'تحقيق في برنامج وهمي' },
+      { label: 'إقالة الوزير وإغلاق الملف', act: 'fire', fx: { influence: -1, trust: 2 }, news: 'إقالة وزير بعد برنامج وهمي' },
+      { label: 'إكمال البرنامج بصمت', fx: { treasury: -8, services: 2, corruption: 2 }, news: 'افتتاح البرنامج نفسه للمرة الثانية' } ] },
+  { id: 'minutes', cat: 'حكومة', title: 'محضر مجلس الوزراء منشور كاملًا',
+    text: 'كل كلمة، وكل شتيمة، وحتى النكتة التي قلتها عن السفير. الورقة صُوّرت من فوق الطاولة، فمن كان يجلس هناك؟', w: () => 0.9,
+    choices: [
+      { label: 'الاعتذار والضحك مع الناس', fx: { trust: 5, youth: 4, military: -2, influence: -1 }, news: 'الحاكم يعلق على المحضر المسرب بابتسامة' },
+      { label: 'أجهزة كشف الكذب للجميع', fx: { security: 3, trust: -5, 'loyal:@': -10 }, news: 'تحقيقات داخل مجلس الوزراء' },
+      { label: 'نشر كل المحاضر من الآن', fx: { trust: 7, corruption: -3, 'bloc:reform': 6, 'bloc:guard': -7, business: -2 }, news: 'جلسات الحكومة صارت علنية' } ] },
+  { id: 'caucus', cat: 'برلمان', title: 'نواب شباب من كل الكتل يجتمعون بلا زعمائهم',
+    text: 'أحد عشر نائبًا، أصغرهم عمره 27 سنة. لا يريدون مناصب، بل قانونًا واحدًا يحد من فترات الجميع، وأنت أولهم.', w: () => 0.8,
+    choices: [
+      { label: 'لقاؤهم ودعم الفكرة', fx: { youth: 8, trust: 5, influence: -2, 'bloc:guard': -5 }, news: 'الحاكم يدعم تحديد الفترات' },
+      { label: 'توزيعهم على لجان بعيدة', fx: { influence: 1, youth: -6, 'bloc:guard': 3 }, news: 'النواب الشباب إلى لجان فرعية' },
+      { label: 'ترك زعمائهم يتولون أمرهم', fx: { 'bloc:reform': 3, 'bloc:market': 3, youth: -3 }, news: 'زعماء الكتل يعيدون نوابهم إلى الصف' } ] },
   { id: 'exposed', cat: 'مخابرات', chained: true, title: '{جارة} تعرض رجالك على الشاشات',
     text: 'ثلاثة رجال بأسماء مستعارة وجوازات من عندك. المذيع يقرأ الأوامر التي وصلتهم، وفي آخر الورقة توقيع يعرفه الجميع.', w: () => 0,
     choices: [
@@ -1078,6 +1120,7 @@ export const DOMAINS = {
 };
 
 export const OFFICES = [
+  { id: 'premier', name: 'رئيس الوزراء', domain: 'politics', mods: { services: 1.5, trust: 1 }, vote: true, note: 'يقود الحكومة ويتابع الوزراء. يحتاج ثقة البرلمان' },
   { id: 'recruiter', name: 'رئيس ديوان التعيينات', domain: 'politics', mods: { corruption: -1 }, note: 'يفرز المرشحين ويعيّن الأفضل نيابة عنك' },
   { id: 'deputy', name: 'نائب الحاكم', domain: 'politics', mods: { trust: 2, business: 1 }, note: 'يخفف عنك ويصلح بين الأطراف' },
   { id: 'envoy', name: 'المبعوث الخاص', domain: 'diplomacy', mods: { threat: -4 }, note: 'صوتك لدى الجيران' },
