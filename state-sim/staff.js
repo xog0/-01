@@ -14,8 +14,9 @@ const staffId = who => (String(who).startsWith('staff:') ? Number(who.slice(6)) 
 export const personOf = (s, who) => (Object.hasOwn(s.ministers, who) ? s.ministers[who] : s.staff.find(p => p.id === staffId(who)) ?? null);
 export const fieldOf = (s, who) => (Object.hasOwn(POSTS, who) ? POSTS[who].field : null) ?? personOf(s, who)?.domain;
 export const taskOf = (s, who) => s.tasks.find(t => t.who === who) ?? null;
-export const salaryOf = p => 0.2 + p.skill / 250;
-export const salaries = s => sum(s.staff.map(salaryOf));
+/** A month's pay in billions: between half a million and a million and a half. */
+export const salaryOf = p => (0.5 + p.skill / 100) / 1000;
+export const salaries = s => sum([...s.staff, ...Object.values(s.ministers)].map(salaryOf));
 
 /** Officials shift levels a little by skill; finished missions keep half their effect for a year. */
 export function staffMod(s, k) {

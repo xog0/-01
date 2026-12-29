@@ -7,6 +7,9 @@ export const freshRevenue = () => ({ levies: {}, firms: {}, fund: { balance: 0, 
 const levyOf = id => LEVIES.find(l => l.id === id);
 export const firmOf = id => FIRMS.find(f => f.id === id);
 export const levelOf = (s, id) => s.revenue.levies[id] ?? 0;
+/** Value added tax, in percent, at each level of its levy. */
+export const VAT = [0, 5, 10, 15];
+export const vatRate = s => VAT[levelOf(s, 'vat')];
 const tenth = v => Math.round(v * 10) / 10;
 
 /** Monthly income of a levy at a level; corruption leaks part of it. */
