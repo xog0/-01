@@ -110,11 +110,9 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
                       <td className="py-2">
                         <Badge variant="outline">{MOVEMENT_LABELS[m.type]}</Badge>
                       </td>
-                      <td
-                        className={cn("py-2 font-semibold", m.qty > 0 ? "text-success" : "text-destructive")}
-                        dir="ltr"
-                      >
-                        <span className="block text-end">{m.qty > 0 ? `+${m.qty}` : m.qty}</span>
+                      <td className={cn("py-2 font-semibold", m.qty > 0 ? "text-success" : "text-destructive")}>
+                        {/* bdi keeps the sign before the number inside RTL text */}
+                        <bdi dir="ltr">{m.qty > 0 ? `+${m.qty}` : m.qty}</bdi>
                       </td>
                       <td className="py-2">{formatQty(m.balanceAfter)}</td>
                       <td className="py-2">{m.note ?? "—"}</td>
