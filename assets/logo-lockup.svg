@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 52" width="600" height="104" direction="rtl" role="img" aria-label="مؤسسة منارة الخليج للزجاج السيكوريت">
-  <title>مؤسسة منارة الخليج للزجاج السيكوريت</title>
-  <g transform="translate(256 10)">
-    <path d="M11 13h10l-5 16z" fill="#A9640F"/>
-    <path d="M8 5h16l5 8-13 16L3 13z" fill="none" stroke="#1C4640" stroke-width="1.7" stroke-linejoin="round"/>
-    <path d="M3 13h26M8 5l3 8M24 5l-3 8M11 13l5 16M21 13l-5 16" fill="none" stroke="#1C4640" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 52" width="560" height="104" direction="rtl" role="img" aria-label="منارة الخليج للزجاج السيكوريت">
+  <title>منارة الخليج للزجاج السيكوريت</title>
+  <g transform="translate(240 10)">
+    <path d="M9.5 9 16 4l6.5 5z" fill="#1C4640"/>
+    <path d="M10.5 9h11v4h-11z" fill="#A9640F"/>
+    <path d="M12 13h8l2.5 13h-13z" fill="#1C4640"/>
+    <path d="M7 26h18v2.2H7z" fill="#1C4640"/>
   </g>
-  <text x="246" y="24" text-anchor="end" font-family="Cairo, 'Segoe UI', Tahoma, sans-serif" font-size="17" font-weight="800" fill="#14191A">مؤسسة منارة الخليج</text>
-  <text x="246" y="41" text-anchor="end" font-family="Cairo, 'Segoe UI', Tahoma, sans-serif" font-size="12" font-weight="700" fill="#A9640F">للزجاج السيكوريت</text>
+  <text x="230" y="24" text-anchor="end" font-family="Cairo, 'Segoe UI', Tahoma, sans-serif" font-size="18" font-weight="800" fill="#14191A">منارة الخليج</text>
+  <text x="230" y="41" text-anchor="end" font-family="Cairo, 'Segoe UI', Tahoma, sans-serif" font-size="12" font-weight="700" fill="#A9640F">للزجاج السيكوريت</text>
 </svg>

@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" role="img" aria-label="شعار مؤسسة منارة الخليج">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" role="img" aria-label="شعار منارة الخليج للزجاج السيكوريت">
   <title>منارة الخليج</title>
-  <path d="M11 13h10l-5 16z" fill="#A9640F"/>
-  <path d="M8 5h16l5 8-13 16L3 13z" fill="none" stroke="#1C4640" stroke-width="1.7" stroke-linejoin="round"/>
-  <path d="M3 13h26M8 5l3 8M24 5l-3 8M11 13l5 16M21 13l-5 16" fill="none" stroke="#1C4640" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M9.5 9 16 4l6.5 5z" fill="#1C4640"/>
+  <path d="M10.5 9h11v4h-11z" fill="#A9640F"/>
+  <path d="M12 13h8l2.5 13h-13z" fill="#1C4640"/>
+  <path d="M7 26h18v2.2H7z" fill="#1C4640"/>
 </svg>
