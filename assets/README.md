@@ -4,13 +4,13 @@
 
 | # | الملف | المشروع |
 |---|---|---|
-| — | `hero.jpg` | صورة أعلى الصفحة — واجهة محل مطعم بسيكوريت وباب زجاجي |
+| — | `hero.jpg` | صورة أعلى الصفحة — تزجيج سطح بأبواب سحب زجاجية |
 | ١ | `01-villa-annex-facade.jpg` | ملحق فيلا — واجهة ريفلكتف ومشربية |
 | ٢ | `02-stair-railing-lit.jpg` | درابزين درج — مع إضاءة الدرجات |
 | ٣ | `03-villa-entrance-sliding-door.jpg` | مدخل فيلا — باب سحب بإطار أسود |
 | ٤ | `04-office-partitions-stripes.jpg` | قواطع مكتب — شرائح مصنفرة ومفصلات ستانلس |
 | ٥ | `05-corner-shower-enclosure.jpg` | كابينة استحمام ركنية — إطار أسود |
-| ٦ | `06-roof-terrace-glazing.jpg` | تزجيج سطح — أبواب سحب زجاجية |
+| ٦ | `06-storefront-restaurant.jpg` | واجهة محل مطعم — سيكوريت وباب زجاجي |
 | ٧ | `07-gold-handle-glass-doors.jpg` | أبواب زجاجية — إكسسوارات ذهبية |
 | ٨ | `08-storefront-double-height.jpg` | واجهة محل — بارتفاع دورين |
 | ٩ | `09-stair-railing-smoked.jpg` | درابزين درج — زجاج دخاني |
