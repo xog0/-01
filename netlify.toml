@@ -1,6 +1,7 @@
 # إعدادات النشر على Netlify
+# بلا أمر بناء: مجلد site/ جاهز ومحفوظ في المستودع، فيُرفع كما هو
+# ولا يستهلك دقائق بناء. لتحديثه بعد أي تعديل: bash tools/build-site.sh
 [build]
-  command = "bash tools/build-site.sh"
   publish = "site"
 
 # ترويسات أمان وتخزين مؤقت
